@@ -17,6 +17,10 @@ function readClock() {
 export type SectionNavigator = {
   index: number;
   direction: 1 | -1;
+  /** The section the current transition started from. */
+  from: number;
+  /** Increments with every transition, so callers can tell one from the next. */
+  transitionId: number;
   stepped: boolean;
   transitioning: boolean;
   goTo(i: number): void;
@@ -29,6 +33,8 @@ export function useSectionNavigator(ids: readonly string[]): SectionNavigator {
   const count = ids.length;
   const [index, setIndexState] = useState(0);
   const [direction, setDirection] = useState<1 | -1>(1);
+  const [from, setFrom] = useState(0);
+  const [transitionId, setTransitionId] = useState(0);
   const [stepped, setStepped] = useState(false);
   const [transitioning, setTransitioning] = useState(false);
 
@@ -42,6 +48,7 @@ export function useSectionNavigator(ids: readonly string[]): SectionNavigator {
 
   const commit = useCallback((i: number) => {
     setDirection(i >= indexRef.current ? 1 : -1);
+    setFrom(indexRef.current);
     indexRef.current = i;
     setIndexState(i);
   }, []);
@@ -60,6 +67,7 @@ export function useSectionNavigator(ids: readonly string[]): SectionNavigator {
       commit(i);
       transitioningRef.current = true;
       setTransitioning(true);
+      setTransitionId((n) => n + 1);
       clearTimeout(timer.current);
       // A transition that never reports back must not trap the visitor.
       timer.current = setTimeout(endTransition, TRANSITION_TIMEOUT_MS);
@@ -149,5 +157,5 @@ export function useSectionNavigator(ids: readonly string[]): SectionNavigator {
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  return { index, direction, stepped, transitioning, goTo, setActive, endTransition };
+  return { index, direction, from, transitionId, stepped, transitioning, goTo, setActive, endTransition };
 }

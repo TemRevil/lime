@@ -1,0 +1,437 @@
+/* Layout follows the reference mockup: big title bottom-left, short paragraph beside it,
+   one image on the right, small nav top-right, logo top-left. */
+
+.deck {
+  --title: clamp(56px, 10.2vw, 188px);
+  position: relative;
+}
+
+.deck[data-mode="stepped"] {
+  height: 100svh;
+  overflow: hidden;
+}
+
+/* ---------- chrome ---------- */
+
+.chrome {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 5;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: clamp(16px, 2.2vw, 32px) var(--pad);
+  pointer-events: none;
+}
+
+.chrome a {
+  pointer-events: auto;
+  text-decoration: none;
+}
+
+.logo {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1.5px solid var(--ink);
+  font-weight: 800;
+  font-size: 14px;
+  letter-spacing: -0.02em;
+}
+
+.chrome nav ul {
+  display: flex;
+  gap: clamp(14px, 2vw, 32px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chrome nav a {
+  position: relative;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 4px 8px;
+  transition: background-color 0.4s ease;
+}
+
+.chrome nav a[aria-current="true"] {
+  background: var(--accent);
+}
+
+.deck[data-mode="natural"] .chrome {
+  background: var(--bg);
+  padding-block: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.counter {
+  position: fixed;
+  right: var(--pad);
+  bottom: var(--pad);
+  z-index: 5;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+/* ---------- slides ---------- */
+
+.slide {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: clamp(16px, 2.4vw, 40px);
+  padding: clamp(84px, 9vw, 120px) var(--pad) var(--pad);
+}
+
+.deck[data-mode="stepped"] .slide {
+  position: absolute;
+  inset: 0;
+}
+
+.deck[data-mode="stepped"] .slide[data-active="false"] {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.deck[data-mode="natural"] .slide {
+  min-height: 100svh;
+  padding-top: 72px;
+  justify-content: flex-start;
+}
+
+.portrait {
+  position: absolute;
+  top: clamp(72px, 9vh, 120px);
+  right: var(--pad);
+  width: min(38vw, 620px);
+  bottom: clamp(120px, 20vh, 220px);
+  z-index: 0;
+}
+
+.portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+}
+
+.portraitStub {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  border: 1.5px dashed color-mix(in srgb, var(--ink) 45%, var(--bg));
+  background: repeating-linear-gradient(135deg, transparent 0 14px, color-mix(in srgb, var(--ink) 6%, transparent) 14px 15px);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.deck[data-mode="natural"] .portrait {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  height: 34svh;
+  order: -1;
+}
+
+.content {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-height: 0;
+  width: min(54vw, 820px);
+  display: flex;
+  align-items: flex-end;
+}
+
+.deck[data-mode="natural"] .content {
+  width: 100%;
+  flex: none;
+}
+
+.copy {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 46% minmax(0, 22rem);
+  align-items: end;
+}
+
+.deck[data-mode="natural"] .copy {
+  grid-template-columns: 1fr;
+  row-gap: 14px;
+}
+
+.title {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: var(--title);
+  font-weight: 800;
+  line-height: 0.84;
+  letter-spacing: -0.055em;
+}
+
+.deck[data-mode="natural"] .title {
+  font-size: clamp(56px, 19vw, 120px);
+}
+
+.intro {
+  padding-bottom: 0.4em;
+  font-size: clamp(14px, 1.05vw, 17px);
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.intro p {
+  margin: 0 0 10px;
+  max-width: 22rem;
+}
+
+/* ---------- shared bits ---------- */
+
+.label {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.sampleTag {
+  display: inline-block;
+  margin-left: 10px;
+  padding: 2px 8px;
+  border: 1px solid var(--ink);
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
+.intro .sampleTag {
+  margin-left: 0;
+}
+
+.button {
+  font: inherit;
+  font-weight: 500;
+  padding: 8px 16px;
+  border: 1.5px solid var(--ink);
+  background: var(--accent);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+/* ---------- about ---------- */
+
+.about p {
+  margin: 0 0 12px;
+  max-width: 34rem;
+  font-size: clamp(16px, 1.35vw, 22px);
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+}
+
+.about .label {
+  margin-bottom: 14px;
+}
+
+/* ---------- stack ---------- */
+
+.stackGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(20px, 3vw, 48px);
+  width: 100%;
+}
+
+.stackGroup .label {
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--ink);
+}
+
+.stackGroup ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stackGroup li {
+  font-size: clamp(18px, 1.8vw, 28px);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.25;
+}
+
+/* ---------- projects ---------- */
+
+.projectGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(10px, 1.2vw, 18px);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: clamp(14px, 1.4vw, 22px);
+  border: 1px solid var(--ink);
+  transition: background-color 0.4s ease;
+}
+
+.card:hover {
+  background: var(--accent);
+}
+
+.card h3 {
+  margin: 0;
+  font-size: clamp(20px, 1.9vw, 30px);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+}
+
+.card p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--ink-soft);
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tags li {
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+/* ---------- testimonials ---------- */
+
+.quotes {
+  display: grid;
+  gap: clamp(14px, 1.6vw, 26px);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quotes li {
+  padding-top: 14px;
+  border-top: 1px solid var(--ink);
+}
+
+.quotes blockquote {
+  margin: 0 0 8px;
+  font-size: clamp(17px, 1.6vw, 25px);
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+}
+
+/* ---------- github graph ---------- */
+
+.graph {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 3px;
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+.week {
+  display: grid;
+  grid-template-rows: repeat(7, 1fr);
+  gap: 3px;
+}
+
+.cell {
+  display: block;
+  aspect-ratio: 1;
+  background: color-mix(in srgb, var(--ink) 8%, var(--bg));
+}
+
+.cell[data-level="1"] {
+  background: color-mix(in srgb, var(--ink) 28%, var(--bg));
+}
+
+.cell[data-level="2"] {
+  background: color-mix(in srgb, var(--ink) 52%, var(--bg));
+}
+
+.cell[data-level="3"] {
+  background: var(--ink);
+}
+
+.cell[data-level="4"] {
+  background: var(--accent);
+  outline: 1px solid var(--ink);
+  outline-offset: -1px;
+}
+
+.graphError {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+
+.graphError p {
+  margin: 0;
+  max-width: 28rem;
+}
+
+@media (max-width: 1023px) {
+  .stackGroup li {
+    font-size: 16px;
+  }
+
+  .stackGrid {
+    gap: 14px;
+  }
+
+  .projectGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .chrome nav ul {
+    gap: 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chrome nav a,
+  .card {
+    transition: none;
+  }
+}
