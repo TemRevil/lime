@@ -1,0 +1,44 @@
+:root {
+  /* 60 / 30 / 10 */
+  --bg: #ebeee0;
+  --ink: #0c0a09;
+  --accent: #cdff41;
+  --ink-soft: color-mix(in srgb, var(--ink) 62%, var(--bg));
+  --line: color-mix(in srgb, var(--ink) 14%, var(--bg));
+  --font: var(--font-inter-tight), "Helvetica Neue", Arial, sans-serif;
+  --pad: clamp(20px, 3.2vw, 56px);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+a {
+  color: inherit;
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
