@@ -1,36 +1,27 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Portfolio
 
-## Getting Started
+A one-page portfolio: five full-screen sections (about, stack, projects, clients, commit graph), a portrait on the right and the title bottom-left. On desktop one scroll gesture moves one section through a water ripple that bends the text; on touch screens the page scrolls normally.
 
-First, run the development server:
+Built by Tem Revil, with Claude as coding assistant.
+
+## Run it
 
 ```bash
+npm install
+npx supabase start          # local database (Docker)
+cp .env.example .env.local  # then fill the anon key from `npx supabase status`
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- Content (about, stack, projects, testimonials) lives in the `entries` table (`supabase/migrations`, sample rows in `supabase/seed.sql`). Rows with `sample = true` show a "Sample content" tag; set it to `false` when the real text goes in.
+- Portrait: put a transparent or page-coloured image at `public/portrait.webp`. Until then a visible placeholder is shown.
+- Commit graph: set `GITHUB_USERNAME` and `GITHUB_TOKEN` (server side). Without them development shows clearly marked sample data and production shows an error with a Retry button.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Checks
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm run lint && npm run typecheck && npm run test   # unit tests
+npm run e2e                                          # builds, starts on :3100, drives Chromium
+```
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Design: `docs/superpowers/specs/2026-12-05-lime-portfolio-design.md`.

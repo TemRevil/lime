@@ -121,4 +121,12 @@ describe("useSectionNavigator", () => {
     expect(result.current.index).toBe(3);
     expect(result.current.transitioning).toBe(false);
   });
+
+  it("ignores setActive in stepped mode, so a stale scroll observer cannot undo the hash", () => {
+    stubMedia(true);
+    window.history.replaceState(null, "", "/#projects");
+    const { result } = renderHook(() => useSectionNavigator(ids));
+    act(() => result.current.setActive(0));
+    expect(result.current.index).toBe(2);
+  });
 });

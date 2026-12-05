@@ -1,14 +1,14 @@
 /* Layout follows the reference mockup: big title bottom-left, short paragraph beside it,
-   one image on the right, small nav top-right, logo top-left. */
+   one image on the right, small nav top-right, logo top-left.
+
+   Base rules are the touch layout: sections stack and the page scrolls normally. The stepped desktop layout
+   (every section fills the screen, one gesture moves one section) lives in one media query that is the same
+   test the script uses (STEPPED_QUERY in useSectionNavigator.ts), so the first paint already has the right
+   layout and nothing jumps when the page hydrates. */
 
 .deck {
-  --title: clamp(56px, 10.2vw, 188px);
+  --title: clamp(56px, 19vw, 120px);
   position: relative;
-}
-
-.deck[data-mode="stepped"] {
-  height: 100svh;
-  overflow: hidden;
 }
 
 /* ---------- chrome ---------- */
@@ -20,7 +20,9 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: clamp(16px, 2.2vw, 32px) var(--pad);
+  padding: 12px var(--pad);
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
   pointer-events: none;
 }
 
@@ -42,7 +44,7 @@
 
 .chrome nav ul {
   display: flex;
-  gap: clamp(14px, 2vw, 32px);
+  gap: 4px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -60,12 +62,6 @@
   background: var(--accent);
 }
 
-.deck[data-mode="natural"] .chrome {
-  background: var(--bg);
-  padding-block: 12px;
-  border-bottom: 1px solid var(--line);
-}
-
 .counter {
   position: fixed;
   right: var(--pad);
@@ -78,39 +74,38 @@
   letter-spacing: 0.04em;
 }
 
+/* ---------- water ---------- */
+
+.water {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.water[hidden] {
+  display: none;
+}
+
 /* ---------- slides ---------- */
 
 .slide {
   position: relative;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
-  gap: clamp(16px, 2.4vw, 40px);
-  padding: clamp(84px, 9vw, 120px) var(--pad) var(--pad);
-}
-
-.deck[data-mode="stepped"] .slide {
-  position: absolute;
-  inset: 0;
-}
-
-.deck[data-mode="stepped"] .slide[data-active="false"] {
-  visibility: hidden;
-  pointer-events: none;
-}
-
-.deck[data-mode="natural"] .slide {
-  min-height: 100svh;
-  padding-top: 72px;
   justify-content: flex-start;
+  gap: clamp(16px, 2.4vw, 40px);
+  min-height: 100svh;
+  padding: 72px var(--pad) var(--pad);
 }
 
 .portrait {
-  position: absolute;
-  top: clamp(72px, 9vh, 120px);
-  right: var(--pad);
-  width: min(38vw, 620px);
-  bottom: clamp(120px, 20vh, 220px);
+  position: relative;
+  order: -1;
+  width: 100%;
+  height: 34svh;
   z-index: 0;
 }
 
@@ -135,40 +130,21 @@
   color: var(--ink-soft);
 }
 
-.deck[data-mode="natural"] .portrait {
-  position: relative;
-  inset: auto;
-  width: 100%;
-  height: 34svh;
-  order: -1;
-}
-
 .content {
   position: relative;
   z-index: 1;
-  flex: 1;
-  min-height: 0;
-  width: min(54vw, 820px);
+  width: 100%;
   display: flex;
   align-items: flex-end;
-}
-
-.deck[data-mode="natural"] .content {
-  width: 100%;
-  flex: none;
 }
 
 .copy {
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-columns: 46% minmax(0, 22rem);
-  align-items: end;
-}
-
-.deck[data-mode="natural"] .copy {
   grid-template-columns: 1fr;
   row-gap: 14px;
+  align-items: end;
 }
 
 .title {
@@ -181,13 +157,9 @@
   letter-spacing: -0.055em;
 }
 
-.deck[data-mode="natural"] .title {
-  font-size: clamp(56px, 19vw, 120px);
-}
-
 .intro {
   padding-bottom: 0.4em;
-  font-size: clamp(14px, 1.05vw, 17px);
+  font-size: 15px;
   font-weight: 500;
   line-height: 1.3;
   letter-spacing: -0.01em;
@@ -241,7 +213,7 @@
 .about p {
   margin: 0 0 12px;
   max-width: 34rem;
-  font-size: clamp(16px, 1.35vw, 22px);
+  font-size: 17px;
   line-height: 1.4;
   letter-spacing: -0.01em;
 }
@@ -255,7 +227,7 @@
 .stackGrid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(20px, 3vw, 48px);
+  gap: 14px;
   width: 100%;
 }
 
@@ -272,7 +244,7 @@
 }
 
 .stackGroup li {
-  font-size: clamp(18px, 1.8vw, 28px);
+  font-size: 16px;
   font-weight: 700;
   letter-spacing: -0.03em;
   line-height: 1.25;
@@ -282,8 +254,8 @@
 
 .projectGrid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: clamp(10px, 1.2vw, 18px);
+  grid-template-columns: 1fr;
+  gap: 10px;
   width: 100%;
   margin: 0;
   padding: 0;
@@ -294,7 +266,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: clamp(14px, 1.4vw, 22px);
+  padding: 16px;
   border: 1px solid var(--ink);
   transition: background-color 0.4s ease;
 }
@@ -305,7 +277,7 @@
 
 .card h3 {
   margin: 0;
-  font-size: clamp(20px, 1.9vw, 30px);
+  font-size: 22px;
   font-weight: 800;
   letter-spacing: -0.04em;
   line-height: 1.05;
@@ -339,7 +311,7 @@
 
 .quotes {
   display: grid;
-  gap: clamp(14px, 1.6vw, 26px);
+  gap: 16px;
   width: 100%;
   margin: 0;
   padding: 0;
@@ -353,13 +325,17 @@
 
 .quotes blockquote {
   margin: 0 0 8px;
-  font-size: clamp(17px, 1.6vw, 25px);
+  font-size: 18px;
   font-weight: 500;
   line-height: 1.25;
   letter-spacing: -0.025em;
 }
 
 /* ---------- github graph ---------- */
+
+.graphWrap {
+  width: 100%;
+}
 
 .graph {
   display: grid;
@@ -411,21 +387,107 @@
   max-width: 28rem;
 }
 
-@media (max-width: 1023px) {
-  .stackGroup li {
-    font-size: 16px;
-  }
+/* ---------- wider touch screens (tablets) ---------- */
 
-  .stackGrid {
-    gap: 14px;
-  }
-
+@media (min-width: 640px) {
   .projectGrid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .chrome nav ul {
-    gap: 4px;
+    gap: 16px;
+  }
+}
+
+/* ---------- stepped desktop layout ---------- */
+
+@media (pointer: fine) and (min-width: 1024px) {
+  .deck {
+    --title: clamp(56px, 10.2vw, 188px);
+    height: 100svh;
+    overflow: hidden;
+  }
+
+  .chrome {
+    padding: clamp(16px, 2.2vw, 32px) var(--pad);
+    background: none;
+    border-bottom: 0;
+  }
+
+  .chrome nav ul {
+    gap: clamp(14px, 2vw, 32px);
+  }
+
+  .slide {
+    position: absolute;
+    inset: 0;
+    min-height: 0;
+    justify-content: flex-end;
+    padding: clamp(84px, 9vw, 120px) var(--pad) var(--pad);
+  }
+
+  /* Opacity, not visibility: a hidden section must still be snapshot-able for the water (see water/snapshot.ts).
+     The slide is also made inert by the script, which removes it from focus order and the accessibility tree. */
+  .slide[data-active="false"] {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .portrait {
+    position: absolute;
+    order: 0;
+    top: clamp(72px, 9vh, 120px);
+    right: var(--pad);
+    bottom: clamp(120px, 20vh, 220px);
+    width: min(38vw, 620px);
+    height: auto;
+  }
+
+  .content {
+    flex: 1;
+    min-height: 0;
+    width: min(54vw, 820px);
+  }
+
+  .copy {
+    grid-template-columns: 46% minmax(0, 22rem);
+    row-gap: 0;
+  }
+
+  .intro {
+    font-size: clamp(14px, 1.05vw, 17px);
+  }
+
+  .about p {
+    font-size: clamp(16px, 1.35vw, 22px);
+  }
+
+  .stackGrid {
+    gap: clamp(20px, 3vw, 48px);
+  }
+
+  .stackGroup li {
+    font-size: clamp(18px, 1.8vw, 28px);
+  }
+
+  .projectGrid {
+    gap: clamp(10px, 1.2vw, 18px);
+  }
+
+  .card {
+    padding: clamp(14px, 1.4vw, 22px);
+  }
+
+  .card h3 {
+    font-size: clamp(20px, 1.9vw, 30px);
+  }
+
+  .quotes {
+    gap: clamp(14px, 1.6vw, 26px);
+  }
+
+  .quotes blockquote {
+    font-size: clamp(17px, 1.6vw, 25px);
   }
 }
 

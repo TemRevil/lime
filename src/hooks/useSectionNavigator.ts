@@ -78,6 +78,9 @@ export function useSectionNavigator(ids: readonly string[]): SectionNavigator {
 
   const setActive = useCallback(
     (i: number) => {
+      // In stepped mode the navigator owns the index. A scroll observer left over from the first, pre-hydration
+      // render must not be able to undo the hash or a step.
+      if (steppedRef.current) return;
       if (i < 0 || i >= count || i === indexRef.current) return;
       commit(i);
     },

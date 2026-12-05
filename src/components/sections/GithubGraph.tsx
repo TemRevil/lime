@@ -62,7 +62,7 @@ export function GithubGraph() {
   const max = Math.max(0, ...days.map((d) => d.count));
   const total = days.reduce((n, d) => n + d.count, 0);
   return (
-    <div data-reveal>
+    <div data-reveal className={styles.graphWrap}>
       <div className={styles.graph} role="img" aria-label={`${total} contributions in the last year`}>
         {graph.weeks.map((w, wi) => (
           <div key={wi} className={styles.week}>
