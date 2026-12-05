@@ -1,27 +1,118 @@
-# Portfolio
+<div align="center">
 
-A one-page portfolio: five full-screen sections (about, stack, projects, clients, commit graph), a portrait on the right and the title bottom-left. On desktop one scroll gesture moves one section through a water ripple that bends the text; on touch screens the page scrolls normally.
+# 🍋 Lime
+
+**A calm one-page developer portfolio where the page moves like water.**
+
+A portrait, a big name bottom-left, five full-screen sections, and a WebGL ripple that bends the text as you scroll from one section to the next.
+
+[![License: MIT](https://img.shields.io/badge/license-MIT-CDFF41?style=flat-square&labelColor=0c0a09)](LICENSE)
+[![Next.js](https://img.shields.io/badge/Next.js-16-0c0a09?style=flat-square&logo=nextdotjs)](https://nextjs.org)
+[![React](https://img.shields.io/badge/React-19-0c0a09?style=flat-square&logo=react&logoColor=61DAFB)](https://react.dev)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-0c0a09?style=flat-square&logo=typescript&logoColor=3178C6)](https://www.typescriptlang.org)
+[![Supabase](https://img.shields.io/badge/Supabase-local-0c0a09?style=flat-square&logo=supabase&logoColor=3FCF8E)](https://supabase.com)
+[![WebGL2](https://img.shields.io/badge/WebGL-2-0c0a09?style=flat-square&logo=webgl&logoColor=990000)](https://www.khronos.org/webgl/)
+[![Tested with Playwright](https://img.shields.io/badge/tested%20with-Playwright-0c0a09?style=flat-square&logo=playwright&logoColor=2EAD33)](https://playwright.dev)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-CDFF41?style=flat-square&labelColor=0c0a09)](CONTRIBUTING.md)
+
+</div>
+
+<p align="center">
+  <img src="docs/images/projects.png" alt="The projects section: four project cards on the left, a portrait placeholder on the right, a large title bottom-left" width="49%">
+  <img src="docs/images/water.png" alt="A water ripple crossing the page between two sections, bending the text" width="49%">
+</p>
+
+## ✨ Features
+
+- 🌊 **Water between sections.** On desktop one scroll gesture moves exactly one section. A WebGL2 heightfield simulation sends a wave in from the screen edge nearest your cursor, and the section's text really bends and refracts before settling sharp.
+- 🖱️ **Cursor-aware.** The waves leave the frame edge closest to the cursor and cross to the other side.
+- 📱 **Touch friendly.** Phones and tablets scroll normally, with blur fade-ins and no water.
+- 🧱 **Five sections.** About, stack, projects, client testimonials and a GitHub commit graph.
+- 🗄️ **Content in a database.** Everything you edit lives in one Supabase table, so changing text never needs a rebuild.
+- 🎨 **A strict palette.** 60 / 30 / 10: `#ebeee0` background, `#0c0a09` text, `#CDFF41` accent only.
+- ♿ **Accessible by default.** Real DOM text (selectable, searchable), keyboard navigation, `inert` inactive sections, reduced motion respected.
+- 🛟 **Graceful fallbacks.** No WebGL2, reduced motion, or a snapshot not ready yet: a blur crossfade instead. Missing database or GitHub token: a clear message, never fake numbers.
+
+## 🧰 Stack
+
+| | Technology |
+| :-- | :-- |
+| 🖥️ Framework | Next.js 16 (App Router, Cache Components), React 19 |
+| 🔷 Language | TypeScript |
+| 🎨 Styling | Hand-written CSS modules, Inter Tight via `next/font` |
+| 🌊 Motion | WebGL2 water simulation, Web Animations API for blur fades |
+| 📸 Snapshots | [`html-to-image`](https://github.com/bubkoo/html-to-image) rasterises each section for the water to bend |
+| 🗄️ Data | Supabase (local, Postgres with `jsonb`) |
+| 🧪 Tests | Vitest + Testing Library, Playwright |
+
+## 🚀 Getting started
+
+You need Node.js 24 or newer and Docker (for the local Supabase).
+
+```bash
+git clone https://github.com/TemRevil/lime.git
+cd lime
+npm install
+
+npx supabase start                 # local database, seeded with sample rows
+cp .env.example .env.local         # then paste the anon key from `npx supabase status`
+npm run dev                        # http://localhost:3000
+```
+
+Stop the database with `npx supabase stop`.
+
+## ⚙️ Configuration
+
+| Variable | Where | What it does |
+| :-- | :-- | :-- |
+| `NEXT_PUBLIC_SUPABASE_URL` | `.env.local` | Local Supabase API, normally `http://127.0.0.1:54321` |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | `.env.local` | Public read key from `npx supabase status` |
+| `GITHUB_USERNAME`, `GITHUB_TOKEN` | `.env.local` (server only) | Feeds the commit graph. Without them development shows clearly marked sample data and production shows an error with a Retry button. |
+
+**Your own content.** Edit the rows in the `entries` table (`kind`: `about`, `stack`, `project`, `testimonial`) and set `sample` to `false`. Rows still marked `sample` show a "Sample content" tag on purpose. Drop your portrait at `public/portrait.webp` to replace the placeholder.
+
+## 🗂️ Project structure
+
+```text
+src/
+  app/            routes, layout, global tokens, the /api/github route
+  components/     Deck (the whole page) and one component per section
+  hooks/          useSectionNavigator: wheel, keys, hash and touch handling
+  lib/            content loader, GitHub graph, step gate, blur animations
+  water/          the simulation, shaders, snapshots and edge-origin logic
+supabase/         migration and seed for the entries table
+e2e/              Playwright tests (water, navigation, phone)
+docs/             design notes, plan and images
+```
+
+## 🌊 How the water works
+
+1. After the page loads, every section is rasterised once into a texture while the browser is idle.
+2. On a scroll step, a half-float heightfield gets a line of "drops" along the frame edge nearest the cursor.
+3. Each frame advances the wave equation and a render pass samples the outgoing and incoming snapshots through the water's surface normal (refraction and blur). The incoming section is revealed behind the expanding wave front.
+4. When the water settles, refraction, shading and blur are exactly zero, so the last frame equals the live page and the canvas is dropped with no jump.
+
+The wave front depends on progress, not on frame rate, so it looks the same on slow and fast machines.
+
+## 🧪 Testing
+
+```bash
+npm run lint
+npm run typecheck
+npm run test       # unit tests (Vitest)
+npm run e2e        # builds, serves on :3100 and drives Chromium (Playwright)
+```
+
+The end-to-end tests check, among other things, that a wheel burst moves exactly one section, that the water frames carry the sections' text rather than blank pages, and that phones scroll normally without sideways overflow.
+
+## 🤝 Contributing
+
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) for how to set up, what to check before opening a pull request, and what makes a good one.
+
+## 📄 License
+
+[MIT](LICENSE) © 2026 Tem Revil
+
+---
 
 Built by Tem Revil, with Claude as coding assistant.
-
-## Run it
-
-```bash
-npm install
-npx supabase start          # local database (Docker)
-cp .env.example .env.local  # then fill the anon key from `npx supabase status`
-npm run dev
-```
-
-- Content (about, stack, projects, testimonials) lives in the `entries` table (`supabase/migrations`, sample rows in `supabase/seed.sql`). Rows with `sample = true` show a "Sample content" tag; set it to `false` when the real text goes in.
-- Portrait: put a transparent or page-coloured image at `public/portrait.webp`. Until then a visible placeholder is shown.
-- Commit graph: set `GITHUB_USERNAME` and `GITHUB_TOKEN` (server side). Without them development shows clearly marked sample data and production shows an error with a Retry button.
-
-## Checks
-
-```bash
-npm run lint && npm run typecheck && npm run test   # unit tests
-npm run e2e                                          # builds, starts on :3100, drives Chromium
-```
-
-Design: `docs/superpowers/specs/2026-12-05-lime-portfolio-design.md`.

@@ -29,3 +29,4 @@
  GET / 200 in 127ms (next.js: 2ms, application-code: 125ms)
  GET /api/github 200 in 28ms (next.js: 4ms, application-code: 24ms)
  GET /api/github 200 in 24ms (next.js: 3ms, application-code: 22ms)
+ GET / 200 in 120ms (next.js: 3ms, application-code: 117ms)

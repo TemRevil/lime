@@ -2,6 +2,26 @@
   "name": "lime",
   "version": "0.1.0",
   "private": true,
+  "description": "A calm one-page developer portfolio where the page moves like water: a WebGL ripple bends the text between sections.",
+  "license": "MIT",
+  "author": "Tem Revil",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TemRevil/lime.git"
+  },
+  "homepage": "https://github.com/TemRevil/lime#readme",
+  "bugs": {
+    "url": "https://github.com/TemRevil/lime/issues"
+  },
+  "keywords": [
+    "portfolio",
+    "nextjs",
+    "react",
+    "typescript",
+    "webgl",
+    "water",
+    "supabase"
+  ],
   "scripts": {
     "dev": "next dev",
     "build": "next build",
