@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { blurIn, blurOut, revealTargets } from "@/lib/blur";
 import { detectWater } from "@/water/capabilities";
-import { createWater, type Origin, type Water } from "@/water/sim";
+import { nearestEdgeOrigin, type Origin } from "@/water/origin";
+import { createWater, type Water } from "@/water/sim";
 import { createSnapshotCache, viewportSize, type SnapshotCache } from "@/water/snapshot";
 import type { Content } from "@/lib/content";
 import { useSectionNavigator } from "@/hooks/useSectionNavigator";
@@ -13,10 +14,10 @@ import { Stack } from "./sections/Stack";
 import { Testimonials } from "./sections/Testimonials";
 import styles from "./deck.module.css";
 
-const WATER_MS = 1200;
-/** Scrolling down: the drop lands bottom-left. Scrolling up: top-centre. */
-const ORIGIN_DOWN: Origin = { x: 0.14, y: 1 };
-const ORIGIN_UP: Origin = { x: 0.5, y: 0 };
+const WATER_MS = 1500;
+/** Used only when the pointer has not been seen yet (keyboard before any mouse move): down enters bottom-left, up top-centre. */
+const FALLBACK_DOWN: Origin = { x: 0.14, y: 1, axis: "h" };
+const FALLBACK_UP: Origin = { x: 0.5, y: 0, axis: "h" };
 
 type SlideDef = {
   id: string;
@@ -110,9 +111,24 @@ export function Deck({ content, portraitSrc }: { content: Content; portraitSrc: 
 
   // Stepped mode: snapshots of every section, taken while the browser is idle, are what the water bends.
   const waterCanvas = useRef<HTMLCanvasElement>(null);
+  const pointer = useRef<{ x: number; y: number } | null>(null);
   const water = useRef<Water | null>(null);
   const snapshots = useRef<SnapshotCache | null>(null);
   const [waterOk] = useState(() => typeof window !== "undefined" && detectWater());
+
+  // The waves enter from the frame edge nearest the cursor, so remember where it is.
+  useEffect(() => {
+    if (!stepped) return;
+    const track = (e: MouseEvent) => {
+      pointer.current = { x: e.clientX, y: e.clientY };
+    };
+    window.addEventListener("pointermove", track, { passive: true });
+    window.addEventListener("wheel", track, { passive: true });
+    return () => {
+      window.removeEventListener("pointermove", track);
+      window.removeEventListener("wheel", track);
+    };
+  }, [stepped]);
 
   useEffect(() => {
     if (!stepped || !waterOk) return;
@@ -193,7 +209,12 @@ export function Deck({ content, portraitSrc }: { content: Content; portraitSrc: 
       try {
         water.current ??= createWater(canvas);
         canvas.hidden = false;
-        await water.current.run(a, b, direction === 1 ? ORIGIN_DOWN : ORIGIN_UP, WATER_MS);
+        const origin = pointer.current
+          ? nearestEdgeOrigin(pointer.current, size.w, size.h)
+          : direction === 1
+            ? FALLBACK_DOWN
+            : FALLBACK_UP;
+        await water.current.run(a, b, origin, WATER_MS);
         if (!live) return true;
         // The canvas now shows exactly the incoming section. Swap in the live page underneath, then drop the canvas.
         setSwappedId(transitionId);

@@ -17,13 +17,19 @@ out vec4 outColor;
 export const DROP = `${HEAD}
 uniform sampler2D uInfo;
 uniform vec2 uCenter;
+uniform vec2 uAxis;
+uniform float uHalf;
 uniform float uRadius;
 uniform float uStrength;
 uniform float uAspect;
 void main() {
   vec4 info = texture(uInfo, vUv);
+  // The source is a line segment along the frame edge, so the wave leaves the edge as a front.
   vec2 d = (vUv - uCenter) * vec2(uAspect, 1.0);
-  float drop = max(0.0, 1.0 - length(d) / uRadius);
+  float along = dot(d, uAxis);
+  float perp = length(d - along * uAxis);
+  float dist = length(vec2(max(abs(along) - uHalf, 0.0), perp));
+  float drop = max(0.0, 1.0 - dist / uRadius);
   drop = 0.5 - cos(drop * 3.14159265) * 0.5;
   info.r += drop * uStrength;
   outColor = info;
@@ -68,6 +74,8 @@ uniform sampler2D uFrom;
 uniform sampler2D uTo;
 uniform sampler2D uInfo;
 uniform vec2 uOrigin;
+uniform vec2 uAxis;
+uniform float uHalf;
 uniform float uAspect;
 uniform float uProgress;
 uniform float uRefract;
@@ -81,7 +89,9 @@ void main() {
 
   float edge = 0.1 * uMaxDist;
   float radius = uProgress * (1.2 * uMaxDist + 2.0 * edge) - edge;
-  float dist = length((vUv - uOrigin) * vec2(uAspect, 1.0));
+  vec2 d = (vUv - uOrigin) * vec2(uAspect, 1.0);
+  float along = dot(d, uAxis);
+  float dist = length(vec2(max(abs(along) - uHalf, 0.0), length(d - along * uAxis)));
   float reveal = 1.0 - smoothstep(radius - edge, radius + edge, dist);
 
   float settle = 1.0 - smoothstep(0.55, 1.0, uProgress);

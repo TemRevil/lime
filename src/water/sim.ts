@@ -1,7 +1,7 @@
+import type { Origin } from "./origin";
 import { DROP, NORMALS, RENDER, UPDATE, VERTEX } from "./shaders";
 
-/** Where the drop lands, as a fraction of the viewport. y = 0 is the top edge. */
-export type Origin = { x: number; y: number };
+export type { Origin };
 
 export type Water = {
   /** Resolves when the water has settled and the canvas shows exactly the incoming snapshot. */
@@ -12,14 +12,22 @@ export type Water = {
 /** Cells along the short side of the field. Wider screens get proportionally more cells, so cells stay square. */
 const GRID = 256;
 /** Wave updates per millisecond of the transition. Sets how fast the front crosses the screen. */
-const STEPS_PER_MS = 0.55;
+const STEPS_PER_MS = 0.5;
 /** At most this many updates in one frame, so a slow frame catches up without stalling the page. */
 const MAX_STEPS_PER_FRAME = 40;
-const DROP_RADIUS = 0.05;
-const DROP_STRENGTH = 0.025;
-const REFRACT = 0.045;
-const BLUR_LEVELS = 4.5;
-const SHADE = 0.1;
+/** Thickness of the wave front where it leaves the edge, and half the length of the source line (height = 1). */
+const DROP_RADIUS = 0.07;
+const SOURCE_HALF = 0.3;
+const DROP_STRENGTH = 0.05;
+const REFRACT = 0.08;
+const BLUR_LEVELS = 5;
+const SHADE = 0.16;
+/** Follow-up pulses, as [progress, strength factor], so several crests cross the screen. */
+const PULSES: readonly [number, number][] = [
+  [0.1, 0.7],
+  [0.2, 0.5],
+  [0.3, 0.35],
+];
 
 type Target = { texture: WebGLTexture; framebuffer: WebGLFramebuffer };
 
@@ -128,9 +136,14 @@ export function createWater(canvas: HTMLCanvasElement): Water {
     const f = ensureField(Math.round(GRID * aspect), GRID);
     const delta: [number, number] = [1 / f.w, 1 / f.h];
     const uvOrigin = { x: origin.x, y: 1 - origin.y };
-    const maxDist = Math.max(
-      ...[0, 1].flatMap((cx) => [0, 1].map((cy) => Math.hypot((cx - uvOrigin.x) * aspect, cy - uvOrigin.y))),
-    );
+    const axis = origin.axis === "h" ? { x: 1, y: 0 } : { x: 0, y: 1 };
+    const segmentDistance = (cx: number, cy: number) => {
+      const dx = (cx - uvOrigin.x) * aspect;
+      const dy = cy - uvOrigin.y;
+      const along = dx * axis.x + dy * axis.y;
+      return Math.hypot(Math.max(Math.abs(along) - SOURCE_HALF, 0), Math.hypot(dx - along * axis.x, dy - along * axis.y));
+    };
+    const maxDist = Math.max(...[0, 1].flatMap((cx) => [0, 1].map((cy) => segmentDistance(cx, cy))));
 
     const tFrom = snapshotTexture(from);
     const tTo = snapshotTexture(to);
@@ -151,6 +164,8 @@ export function createWater(canvas: HTMLCanvasElement): Water {
     const drop = (x: number, y: number, radius: number, strength: number) =>
       simPass(programs.drop, (u) => {
         u.v2("uCenter", x, y);
+        u.v2("uAxis", axis.x, axis.y);
+        u.f("uHalf", SOURCE_HALF);
         u.f("uRadius", radius);
         u.f("uStrength", strength);
         u.f("uAspect", aspect);
@@ -166,6 +181,8 @@ export function createWater(canvas: HTMLCanvasElement): Water {
       u.tex("uTo", 1, tTo);
       u.tex("uInfo", 2, read.texture);
       u.v2("uOrigin", uvOrigin.x, uvOrigin.y);
+      u.v2("uAxis", axis.x, axis.y);
+      u.f("uHalf", SOURCE_HALF);
       u.f("uAspect", aspect);
       u.f("uProgress", progress);
       u.f("uRefract", REFRACT);
@@ -176,7 +193,7 @@ export function createWater(canvas: HTMLCanvasElement): Water {
     }
 
     drop(uvOrigin.x, uvOrigin.y, DROP_RADIUS, DROP_STRENGTH);
-    let secondDrop = false;
+    let pulse = 0;
 
     return new Promise<void>((resolve, reject) => {
       const start = performance.now();
@@ -204,9 +221,9 @@ export function createWater(canvas: HTMLCanvasElement): Water {
         // The wave front depends on progress alone, not on how many frames the device managed to draw.
         const steps = Math.min(MAX_STEPS_PER_FRAME, Math.round(progress * totalSteps) - stepsDone);
         stepsDone += steps;
-        if (!secondDrop && progress > 0.1) {
-          secondDrop = true;
-          drop(uvOrigin.x, uvOrigin.y, DROP_RADIUS * 0.7, DROP_STRENGTH * 0.6);
+        while (pulse < PULSES.length && progress > PULSES[pulse][0]) {
+          drop(uvOrigin.x, uvOrigin.y, DROP_RADIUS, DROP_STRENGTH * PULSES[pulse][1]);
+          pulse++;
         }
         for (let i = 0; i < steps; i++) update();
         normals();
