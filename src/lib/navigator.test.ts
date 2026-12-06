@@ -77,6 +77,62 @@ describe("createStepGate", () => {
   });
 });
 
+describe("createStepGate interruption", () => {
+  it("lets a deliberate flick the other way through while locked, so a step can be cancelled halfway", () => {
+    const { gate, advance } = setup();
+    expect(gate.push(200)).toBe(1);
+    advance(300);
+    let got = 0;
+    for (let i = 0; i < 6; i++) {
+      got += gate.push(-40, true);
+      advance(16);
+    }
+    expect(got).toBe(-1);
+  });
+
+  it("still ignores the inertia tail of the flick that started the step", () => {
+    const { gate, advance } = setup();
+    expect(gate.push(200)).toBe(1);
+    let steps = 0;
+    for (let i = 0; i < 40; i++) {
+      advance(16);
+      steps += Math.abs(gate.push(60, true));
+    }
+    expect(steps).toBe(0);
+  });
+
+  it("does not interrupt unless asked to", () => {
+    const { gate, advance } = setup();
+    expect(gate.push(200)).toBe(1);
+    advance(300);
+    expect(gate.push(-300, false)).toBe(0);
+  });
+
+  it("never chains more steps in the same direction while one is in flight, however the events are spaced", () => {
+    const { gate, advance } = setup();
+    expect(gate.push(200)).toBe(1);
+    let steps = 0;
+    for (let i = 0; i < 4; i++) {
+      advance(400); // (inside the lock's 2 s timeout) a busy machine spacing a burst far apart
+      steps += Math.abs(gate.push(200, true));
+    }
+    expect(steps).toBe(0);
+  });
+
+  it("a cancel's own inertia tail does not start another step", () => {
+    const { gate, advance } = setup();
+    expect(gate.push(200)).toBe(1);
+    advance(300);
+    expect(gate.push(-200, true)).toBe(-1);
+    let steps = 0;
+    for (let i = 0; i < 40; i++) {
+      advance(16);
+      steps += Math.abs(gate.push(-60, true));
+    }
+    expect(steps).toBe(0);
+  });
+});
+
 describe("nextIndex", () => {
   it("moves one section and stays inside 0..count-1", () => {
     expect(nextIndex(0, 1, 5)).toBe(1);

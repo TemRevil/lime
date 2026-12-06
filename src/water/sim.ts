@@ -1,4 +1,5 @@
 import type { Origin } from "./origin";
+import { stepProgress, type Progress } from "./progress";
 import { RENDER, VERTEX } from "./shaders";
 
 export type { Origin };
@@ -11,8 +12,14 @@ export type RunOptions = {
 };
 
 export type Water = {
-  /** Resolves when the wave has left the screen and the canvas shows exactly the incoming snapshot. */
-  run(from: HTMLCanvasElement, to: HTMLCanvasElement, origin: Origin, ms: number, options?: RunOptions): Promise<void>;
+  /**
+   * Resolves when the wave has run out: "forward" once it has left the screen (the canvas then shows exactly the
+   * incoming snapshot), or "back" if it was pulled all the way back to where it came from (the canvas then shows
+   * exactly the outgoing one).
+   */
+  run(from: HTMLCanvasElement, to: HTMLCanvasElement, origin: Origin, ms: number, options?: RunOptions): Promise<"forward" | "back">;
+  /** Sends the running wave back the way it came (-1) or on again (1), from wherever it has got to. False if none is running. */
+  setDirection(dir: 1 | -1): boolean;
   dispose(): void;
 };
 
@@ -71,8 +78,9 @@ export function createWater(canvas: HTMLCanvasElement): Water {
   };
 
   let cancel: (() => void) | null = null;
+  let steer: ((dir: 1 | -1) => void) | null = null;
 
-  function run(from: HTMLCanvasElement, to: HTMLCanvasElement, origin: Origin, ms: number, options: RunOptions = {}): Promise<void> {
+  function run(from: HTMLCanvasElement, to: HTMLCanvasElement, origin: Origin, ms: number, options: RunOptions = {}): Promise<"forward" | "back"> {
     const half = options.half ?? SOURCE_HALF;
     const bounce = options.bounce ?? true;
     const gl = ctx;
@@ -132,34 +140,48 @@ export function createWater(canvas: HTMLCanvasElement): Water {
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
 
-    return new Promise<void>((resolve, reject) => {
-      const start = performance.now();
+    return new Promise<"forward" | "back">((resolve, reject) => {
+      let state: Progress = { p: 0, dir: 1 };
+      let last = performance.now();
       let frame = 0;
       let done = false;
 
-      const finish = (error?: Error) => {
+      const finish = (result?: "forward" | "back", error?: Error) => {
         if (done) return;
         done = true;
         cancelAnimationFrame(frame);
         gl.deleteTexture(tFrom);
         gl.deleteTexture(tTo);
-        if (cancel === stop) cancel = null;
+        if (cancel === stop) {
+          cancel = null;
+          steer = null;
+        }
         if (error) reject(error);
-        else resolve();
+        else resolve(result ?? "forward");
       };
       const stop = () => finish();
       cancel = stop;
+      steer = (dir) => {
+        state = { ...state, dir };
+      };
 
       const tick = (now: number) => {
-        if (gl.isContextLost()) return finish(new Error("WebGL context lost"));
+        if (gl.isContextLost()) return finish(undefined, new Error("WebGL context lost"));
         // The wave depends on elapsed time alone, so it looks the same on slow and fast devices.
-        const progress = Math.min(1, (now - start) / ms);
-        draw(progress);
-        if (progress >= 1) finish();
+        state = stepProgress(state, now - last, ms);
+        last = now;
+        draw(state.p);
+        if (state.done) finish(state.dir === 1 ? "forward" : "back");
         else frame = requestAnimationFrame(tick);
       };
       frame = requestAnimationFrame(tick);
     });
+  }
+
+  function setDirection(dir: 1 | -1): boolean {
+    if (!steer) return false;
+    steer(dir);
+    return true;
   }
 
   function dispose() {
@@ -169,5 +191,5 @@ export function createWater(canvas: HTMLCanvasElement): Water {
     ctx.getExtension("WEBGL_lose_context")?.loseContext();
   }
 
-  return { run, dispose };
+  return { run, setDirection, dispose };
 }

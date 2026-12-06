@@ -28,6 +28,20 @@ describe("glowAlpha", () => {
   });
 });
 
+describe("glowAlpha lift", () => {
+  it("with no lift the rise is gone and only the resting band is left", () => {
+    const d = GLOW.base + 10;
+    expect(glowAlpha(120, d, W, 120, 0)).toBeLessThan(0.001);
+    expect(glowAlpha(120, 4, W, 120, 0)).toBeCloseTo(glowAlpha(280, 4, W, 120, 0), 1);
+  });
+
+  it("a partial lift reaches less high than a full one, and grows monotonically", () => {
+    const at = (lift: number) => glowAlpha(120, GLOW.base + 30, W, 120, lift);
+    expect(at(0.4)).toBeLessThan(at(0.7));
+    expect(at(0.7)).toBeLessThan(at(1));
+  });
+});
+
 describe("springStep", () => {
   it("settles on the target without overshooting", () => {
     let s = { x: 0, v: 0 };

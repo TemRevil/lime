@@ -70,6 +70,14 @@
   width: var(--size);
 }
 
+/* Stepped desktop layout (same test as deck.module.css): nothing scrolls under the dock there, so no fade, which would
+   otherwise wash out the bottom of the first section's name and the portrait. */
+@media (pointer: fine) and (min-width: 1024px) {
+  .dock {
+    background: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dock svg {
     transition: none;

@@ -24,6 +24,8 @@ export type SectionNavigator = {
   stepped: boolean;
   transitioning: boolean;
   goTo(i: number): void;
+  /** While true, a step in flight can be cut short: input still moves the section, and the transition restarts from where it got to. */
+  setInterruptible(v: boolean): void;
   /** Follow scroll position (touch mode): changes the active section without a transition. */
   setActive(i: number): void;
   endTransition(): void;
@@ -45,6 +47,10 @@ export function useSectionNavigator(ids: readonly string[], locked = false): Sec
 
   const indexRef = useRef(0);
   const transitioningRef = useRef(false);
+  const interruptibleRef = useRef(false);
+  const setInterruptible = useCallback((v: boolean) => {
+    interruptibleRef.current = v;
+  }, []);
   const steppedRef = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const gate = useRef(
@@ -61,6 +67,7 @@ export function useSectionNavigator(ids: readonly string[], locked = false): Sec
   const endTransition = useCallback(() => {
     clearTimeout(timer.current);
     transitioningRef.current = false;
+    interruptibleRef.current = false;
     setTransitioning(false);
     gate.current.unlock();
   }, []);
@@ -68,7 +75,7 @@ export function useSectionNavigator(ids: readonly string[], locked = false): Sec
   const goTo = useCallback(
     (i: number, writeHash = true) => {
       if (lockedRef.current || !Number.isInteger(i) || i < 0 || i >= count) return;
-      if (i === indexRef.current || transitioningRef.current) return;
+      if (i === indexRef.current || (transitioningRef.current && !interruptibleRef.current)) return;
       commit(i);
       transitioningRef.current = true;
       setTransitioning(true);
@@ -132,7 +139,7 @@ export function useSectionNavigator(ids: readonly string[], locked = false): Sec
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       if (lockedRef.current) return; // the step gate must not start a step that goTo would refuse
-      const dir = gate.current.push(e.deltaY);
+      const dir = gate.current.push(e.deltaY, interruptibleRef.current);
       if (dir === 0) return;
       const target = nextIndex(indexRef.current, dir, count);
       if (target === indexRef.current) {
@@ -166,5 +173,5 @@ export function useSectionNavigator(ids: readonly string[], locked = false): Sec
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  return { index, direction, from, transitionId, stepped, transitioning, goTo, setActive, endTransition };
+  return { index, direction, from, transitionId, stepped, transitioning, goTo, setInterruptible, setActive, endTransition };
 }

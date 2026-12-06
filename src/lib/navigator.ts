@@ -9,7 +9,11 @@ export type StepGateOptions = {
 };
 
 export type StepGate = {
-  push(deltaY: number): -1 | 0 | 1;
+  /**
+   * `interrupt` says a step in flight may be cut short: while locked, a deliberate flick the other way still counts;
+   * more of the same direction never does.
+   */
+  push(deltaY: number, interrupt?: boolean): -1 | 0 | 1;
   unlock(): void;
 };
 
@@ -19,15 +23,31 @@ export function createStepGate({ threshold, timeoutMs, quietMs, now }: StepGateO
   let lockedAt = 0;
   let lastEventAt = -Infinity;
   let armed = true;
+  let lastDir: -1 | 1 = 1;
+  let counter = 0;
 
   return {
-    push(deltaY) {
+    push(deltaY, interrupt = false) {
       const t = now();
       const gap = t - lastEventAt;
       lastEventAt = t;
+      if (gap >= quietMs) counter = 0;
 
       if (locked && t - lockedAt >= timeoutMs) locked = false;
-      if (locked) return 0;
+      if (locked) {
+        if (!interrupt) return 0;
+        // Only movement against the step's direction counts. More of the same direction (the flick's own inertia, or
+        // a busy machine spacing the events out) must never chain into further steps.
+        if (Math.sign(deltaY) === -lastDir) counter += deltaY;
+        if (Math.abs(counter) < threshold) return 0;
+        const dir = counter > 0 ? 1 : -1;
+        counter = 0;
+        acc = 0;
+        lastDir = dir;
+        lockedAt = t;
+        armed = false;
+        return dir;
+      }
 
       if (!armed) {
         if (gap < quietMs) return 0;
@@ -42,6 +62,8 @@ export function createStepGate({ threshold, timeoutMs, quietMs, now }: StepGateO
 
       const dir = acc > 0 ? 1 : -1;
       acc = 0;
+      counter = 0;
+      lastDir = dir;
       locked = true;
       lockedAt = t;
       armed = false;

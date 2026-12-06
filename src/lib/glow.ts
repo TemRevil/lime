@@ -25,12 +25,17 @@ const falloff = (d: number, height: number) => {
   return t >= 1 ? 0 : Math.pow(1 - t, 1.5);
 };
 
-/** Opacity (0-1) of the glow at (x, d) on a canvas `w` wide, with the rise centred at `cx`. */
-export function glowAlpha(x: number, d: number, w: number, cx: number, p = GLOW): number {
+/**
+ * Opacity (0-1) of the glow at (x, d) on a canvas `w` wide, with the rise centred at `cx`.
+ * `lift` is how far the rise is pushed up (0 = drawn back into the band, 1 = reaching its icon).
+ */
+export function glowAlpha(x: number, d: number, w: number, cx: number, lift = 1, p = GLOW): number {
   const envelope = Math.pow(Math.sin(Math.PI * clamp01(x / w)), 1.4);
   const dx = (x - cx) / p.sigma;
   const rise = Math.exp(-dx * dx) * smoothstep(Math.min(x, w - x) / p.edge);
-  return Math.min(1, 1.05 * envelope * falloff(d, p.base) + 0.85 * rise * falloff(d, p.reach));
+  const height = p.reach * lift;
+  const pushed = height > 0 ? rise * lift * falloff(d, height) : 0;
+  return Math.min(1, 1.05 * envelope * falloff(d, p.base) + 0.85 * pushed);
 }
 
 /** One step of a critically damped spring: eases toward `target` and never overshoots. */

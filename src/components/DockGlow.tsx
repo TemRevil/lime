@@ -15,7 +15,8 @@ function accentRgb(): [number, number, number] {
 
 /**
  * The glow under the dock, painted pixel by pixel from `glowAlpha`: a band on the bottom edge of the screen with a
- * rise that glides (a damped spring, no fade) to whichever icon is current.
+ * rise under the current icon. Changing section pulls the rise back down into the band, moves it while it is low,
+ * then pushes it up under the new icon (damped springs, no fade).
  */
 export function DockGlow({ list, current, className }: { list: RefObject<HTMLUListElement | null>; current: number; className: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -37,8 +38,10 @@ export function DockGlow({ list, current, className }: { list: RefObject<HTMLULi
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let width = 0;
     let left = 0; // the canvas's left edge, in the list's coordinates
-    let state: { x: number; v: number } | null = null;
+    let cx = 0; // where the rise currently stands
+    let lift = { x: 1, v: 0 }; // how far it is pushed up
     let image: ImageData | null = null;
+    let started = false;
     let frame = 0;
     let last = 0;
 
@@ -64,7 +67,7 @@ export function DockGlow({ list, current, className }: { list: RefObject<HTMLULi
       }
     };
 
-    const paint = (cx: number) => {
+    const paint = () => {
       if (!image) return;
       const data = image.data;
       for (let y = 0; y < HEIGHT; y++) {
@@ -74,7 +77,7 @@ export function DockGlow({ list, current, className }: { list: RefObject<HTMLULi
           data[i] = r;
           data[i + 1] = g;
           data[i + 2] = b;
-          data[i + 3] = glowAlpha(x + 0.5, d, width, cx) * 255;
+          data[i + 3] = glowAlpha(x + 0.5, d, width, cx, Math.max(0, Math.min(1, lift.x))) * 255;
         }
       }
       ctx.putImageData(image, 0, 0);
@@ -82,20 +85,34 @@ export function DockGlow({ list, current, className }: { list: RefObject<HTMLULi
 
     const tick = (now: number) => {
       frame = 0;
-      const to = centreOf(target.current);
-      state = springStep(state ?? { x: to, v: 0 }, to, last ? (now - last) / 1000 : 1 / 60);
+      const dt = last ? (now - last) / 1000 : 1 / 60;
       last = now;
-      paint(state.x);
-      if (Math.abs(to - state.x) > 0.05 || Math.abs(state.v) > 0.5) frame = requestAnimationFrame(tick);
-      else last = 0;
+      const to = centreOf(target.current);
+      const moving = Math.abs(cx - to) > 0.5;
+      // Pull back first (quickly); once the rise is down in the band, move it; then push it up.
+      lift = springStep(lift, moving ? 0 : 1, dt, moving ? 420 : 170);
+      if (moving && lift.x < 0.04) {
+        cx = to;
+        lift = { x: Math.max(lift.x, 0), v: 0 };
+      }
+      paint();
+      const settled = !moving && Math.abs(1 - lift.x) < 0.003 && Math.abs(lift.v) < 0.02;
+      if (!settled) frame = requestAnimationFrame(tick);
+      else {
+        lift = { x: 1, v: 0 };
+        last = 0;
+        paint();
+      }
     };
 
     const run = () => {
       measure();
       const to = centreOf(target.current);
-      if (reduced || !state) {
-        state = { x: to, v: 0 };
-        paint(to);
+      if (reduced || !started) {
+        started = true;
+        cx = to;
+        lift = { x: 1, v: 0 };
+        paint();
       } else if (!frame) {
         frame = requestAnimationFrame(tick);
       }
@@ -104,7 +121,7 @@ export function DockGlow({ list, current, className }: { list: RefObject<HTMLULi
     run();
 
     const ro = new ResizeObserver(() => {
-      state = null;
+      started = false;
       run();
     });
     ro.observe(ul);

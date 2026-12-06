@@ -172,3 +172,35 @@ test("without water, the leaving section's components never pop back to fully sh
   expect(popped).toHaveLength(0);
   await page.close();
 });
+
+test("a step cut short halfway pulls the same wave back, rather than starting another", async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  await open(page, "#stack");
+  await page.evaluate(() => {
+    const w = window as unknown as { __hidden: [boolean, number][] };
+    w.__hidden = [];
+    const tick = (now: number) => {
+      w.__hidden.push([document.querySelector<HTMLCanvasElement>("canvas[data-water]")!.hidden, now]);
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  await page.keyboard.press("ArrowDown"); // Stack -> Projects
+  await page.waitForTimeout(600); // halfway through the water
+  await page.keyboard.press("ArrowUp"); // cancel: back to Stack
+  await page.waitForTimeout(4500);
+
+  await expect(page.locator('nav a[aria-current="true"]')).toHaveAttribute("href", "#stack");
+  await expect(page.locator("canvas[data-water]")).toBeHidden();
+  const frames = await page.evaluate(() => (window as unknown as { __hidden: [boolean, number][] }).__hidden);
+  const first = frames.findIndex(([h]) => !h);
+  const last = frames.findLastIndex(([h]) => !h);
+  expect(first, "the water ran").toBeGreaterThan(-1);
+  // One unbroken run of water from the first step through the reversal: the canvas is never hidden in between.
+  expect(frames.slice(first, last + 1).every(([h]) => !h)).toBe(true);
+  // Out ~0.6 s, then pulled back the same distance: about 1.2 s in all. A second full 1.5 s wave would take ~2.1 s.
+  const span = frames[last][1] - frames[first][1];
+  expect(span).toBeGreaterThan(900);
+  expect(span, "pulled back, not a new wave").toBeLessThan(1900);
+  await page.close();
+});

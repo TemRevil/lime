@@ -84,7 +84,7 @@ export function Deck({ content, portraitSrc }: { content: Content; portraitSrc: 
   const bootPhase = useRef<Boot>("loading");
   const deckEl = useRef<HTMLDivElement>(null);
   const nav = useSectionNavigator(ids, boot !== "done");
-  const { index, direction, from, transitionId, stepped, transitioning, endTransition, goTo, setActive } = nav;
+  const { index, direction, from, transitionId, stepped, transitioning, endTransition, goTo, setActive, setInterruptible } = nav;
 
   // The slide on screen. During a transition it stays on the outgoing slide until that slide has blurred out.
   const [swappedId, setSwappedId] = useState(-1);
@@ -99,6 +99,10 @@ export function Deck({ content, portraitSrc }: { content: Content; portraitSrc: 
   const [waterOk] = useState(() => typeof window !== "undefined" && detectWater());
   // True while the water is drawing: nothing heavy (the snapshot warm-up) may take the main thread then, or the wave freezes.
   const waterBusy = useRef(false);
+  // The step the water is drawing right now, and the newest transition's id: a step cut short steers that same wave back
+  // (or on again) instead of starting another.
+  const running = useRef<{ from: number; to: number } | null>(null);
+  const latestId = useRef(0);
   const activeIndex = useRef(index);
   useEffect(() => {
     activeIndex.current = index;
@@ -272,6 +276,14 @@ export function Deck({ content, portraitSrc }: { content: Content; portraitSrc: 
   // Stepped mode: between sections, water when it can run, a blur crossfade when it cannot.
   useEffect(() => {
     if (!stepped || !transitioning) return;
+    latestId.current = transitionId;
+    const wave = running.current;
+    if (wave && water.current) {
+      // The step was cut short while its water is drawing: pull that wave back the way it came (or send it on again)
+      // from wherever it has got to. The run that started it finishes the job.
+      if (index === wave.from && water.current.setDirection(-1)) return;
+      if (index === wave.to && water.current.setDirection(1)) return;
+    }
     let live = true;
     const settle = (anims: Animation[]) => Promise.all(anims.map((a) => a.finished.catch(() => undefined)));
     const nextFrame = () => new Promise((r) => requestAnimationFrame(r));
@@ -304,17 +316,22 @@ export function Deck({ content, portraitSrc }: { content: Content; portraitSrc: 
         water.current ??= createWater(canvas);
         canvas.hidden = false;
         waterBusy.current = true;
+        running.current = { from, to: index };
+        setInterruptible(true);
         const origin = edgeOrigin(direction, pointer.current, size.w);
         await water.current.run(a, b, origin, WATER_MS);
         if (!live) return true;
-        // The canvas now shows exactly the incoming section. Swap in the live page underneath, then drop the canvas.
-        setSwappedId(transitionId);
+        setInterruptible(false);
+        // The canvas now shows exactly one section: the incoming one, or the outgoing one if the wave was pulled all the
+        // way back. Swap in the live page underneath (the newest transition decides which), then drop the canvas.
+        setSwappedId(latestId.current);
         await nextFrame();
         await nextFrame();
         return true;
       } catch {
         return false;
       } finally {
+        running.current = null;
         waterBusy.current = false;
         canvas.hidden = true;
       }
@@ -333,7 +350,8 @@ export function Deck({ content, portraitSrc }: { content: Content; portraitSrc: 
     })();
 
     return () => {
-      live = false;
+      // A step cut short while the water draws keeps this run alive: it carries the steered wave to its end.
+      if (!running.current) live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stepped, transitioning, index]);
