@@ -24,8 +24,8 @@ A portrait, a big name bottom-left, five full-screen sections, and a WebGL rippl
 
 ## ✨ Features
 
-- 🌊 **Water between sections.** On desktop one scroll gesture moves exactly one section. A WebGL2 heightfield simulation sends a wave in from the screen edge nearest your cursor, and the section's text really bends and refracts before settling sharp.
-- 🖱️ **Cursor-aware.** The waves leave the frame edge closest to the cursor and cross to the other side.
+- 🌊 **Water between sections.** On desktop one scroll gesture moves exactly one section. One water drop sends a leading wave and a few weaker rings across the screen, bounces them back off the frame, weaker, and the section's text bends and refracts as they pass.
+- 🖱️ **Cursor-aware.** Scrolling down, the wave rises from the bottom edge; scrolling up, it falls from the top. Where it starts along that edge follows your cursor.
 - 📱 **Touch friendly.** Phones and tablets scroll normally, with blur fade-ins and no water.
 - 🧱 **Five sections.** About, stack, projects, client testimonials and a GitHub commit graph.
 - 🗄️ **Content in a database.** Everything you edit lives in one Supabase table, so changing text never needs a rebuild.
@@ -40,7 +40,7 @@ A portrait, a big name bottom-left, five full-screen sections, and a WebGL rippl
 | 🖥️ Framework | Next.js 16 (App Router, Cache Components), React 19 |
 | 🔷 Language | TypeScript |
 | 🎨 Styling | Hand-written CSS modules, Inter Tight via `next/font` |
-| 🌊 Motion | WebGL2 water simulation, Web Animations API for blur fades |
+| 🌊 Motion | WebGL2 water shader, Web Animations API for blur fades |
 | 📸 Snapshots | [`html-to-image`](https://github.com/bubkoo/html-to-image) rasterises each section for the water to bend |
 | 🗄️ Data | Supabase (local, Postgres with `jsonb`) |
 | 🧪 Tests | Vitest + Testing Library, Playwright |
@@ -79,7 +79,7 @@ src/
   components/     Deck (the whole page) and one component per section
   hooks/          useSectionNavigator: wheel, keys, hash and touch handling
   lib/            content loader, GitHub graph, step gate, blur animations
-  water/          the simulation, shaders, snapshots and edge-origin logic
+  water/          the shader, snapshots and edge-origin logic
 supabase/         migration and seed for the entries table
 e2e/              Playwright tests (water, navigation, phone)
 docs/             design notes, plan and images
@@ -88,11 +88,11 @@ docs/             design notes, plan and images
 ## 🌊 How the water works
 
 1. After the page loads, every section is rasterised once into a texture while the browser is idle.
-2. On a scroll step, a half-float heightfield gets a line of "drops" along the frame edge nearest the cursor.
-3. Each frame advances the wave equation and a render pass samples the outgoing and incoming snapshots through the water's surface normal (refraction and blur). The incoming section is revealed behind the expanding wave front.
-4. When the water settles, refraction, shading and blur are exactly zero, so the last frame equals the live page and the canvas is dropped with no jump.
+2. On a scroll step, one drop lands on the bottom edge (scrolling down) or the top edge (scrolling up), at the cursor's x.
+3. Each frame one shader pass places a leading crest and a few weaker rings behind it, all at fixed distances from the drop (and from three mirror images of it for the bounce off the far and side edges), and samples the outgoing and incoming snapshots through the crest's surface slope (refraction and blur).  The incoming section is revealed behind the expanding wave front.
+4. When the rings have left the screen, refraction, shading and blur are exactly zero, so the last frame equals the live page and the canvas is dropped with no jump.
 
-The wave front depends on progress, not on frame rate, so it looks the same on slow and fast machines.
+The wave depends on elapsed time, not on frame rate, so it looks the same on slow and fast machines.
 
 ## 🧪 Testing
 

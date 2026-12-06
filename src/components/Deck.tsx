@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { blurIn, blurOut, revealTargets } from "@/lib/blur";
 import { detectWater } from "@/water/capabilities";
-import { nearestEdgeOrigin, type Origin } from "@/water/origin";
+import { edgeOrigin } from "@/water/origin";
 import { createWater, type Water } from "@/water/sim";
 import { createSnapshotCache, viewportSize, type SnapshotCache } from "@/water/snapshot";
 import type { Content } from "@/lib/content";
@@ -16,8 +16,6 @@ import styles from "./deck.module.css";
 
 const WATER_MS = 1500;
 /** Used only when the pointer has not been seen yet (keyboard before any mouse move): down enters bottom-left, up top-centre. */
-const FALLBACK_DOWN: Origin = { x: 0.14, y: 1, axis: "h" };
-const FALLBACK_UP: Origin = { x: 0.5, y: 0, axis: "h" };
 
 type SlideDef = {
   id: string;
@@ -209,11 +207,7 @@ export function Deck({ content, portraitSrc }: { content: Content; portraitSrc: 
       try {
         water.current ??= createWater(canvas);
         canvas.hidden = false;
-        const origin = pointer.current
-          ? nearestEdgeOrigin(pointer.current, size.w, size.h)
-          : direction === 1
-            ? FALLBACK_DOWN
-            : FALLBACK_UP;
+        const origin = edgeOrigin(direction, pointer.current, size.w);
         await water.current.run(a, b, origin, WATER_MS);
         if (!live) return true;
         // The canvas now shows exactly the incoming section. Swap in the live page underneath, then drop the canvas.
