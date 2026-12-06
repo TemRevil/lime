@@ -3,9 +3,16 @@ import { RENDER, VERTEX } from "./shaders";
 
 export type { Origin };
 
+export type RunOptions = {
+  /** Half the length of the source line; 0 is a single drop (a round wave). */
+  half?: number;
+  /** Waves bounce back off the frame. On by default. */
+  bounce?: boolean;
+};
+
 export type Water = {
   /** Resolves when the wave has left the screen and the canvas shows exactly the incoming snapshot. */
-  run(from: HTMLCanvasElement, to: HTMLCanvasElement, origin: Origin, ms: number): Promise<void>;
+  run(from: HTMLCanvasElement, to: HTMLCanvasElement, origin: Origin, ms: number, options?: RunOptions): Promise<void>;
   dispose(): void;
 };
 
@@ -65,7 +72,9 @@ export function createWater(canvas: HTMLCanvasElement): Water {
 
   let cancel: (() => void) | null = null;
 
-  function run(from: HTMLCanvasElement, to: HTMLCanvasElement, origin: Origin, ms: number): Promise<void> {
+  function run(from: HTMLCanvasElement, to: HTMLCanvasElement, origin: Origin, ms: number, options: RunOptions = {}): Promise<void> {
+    const half = options.half ?? SOURCE_HALF;
+    const bounce = options.bounce ?? true;
     const gl = ctx;
     if (gl.isContextLost()) return Promise.reject(new Error("WebGL context lost"));
     cancel?.();
@@ -81,20 +90,20 @@ export function createWater(canvas: HTMLCanvasElement): Water {
     const ox = uvOrigin.x * aspect;
     const sources = [
       { x: ox, y: uvOrigin.y, w: 1, start: 0 },
-      { x: ox, y: 2 * farY - uvOrigin.y, w: BOUNCE_FAR, start: 1 },
-      { x: -ox, y: uvOrigin.y, w: BOUNCE_SIDE, start: ox },
-      { x: 2 * aspect - ox, y: uvOrigin.y, w: BOUNCE_SIDE, start: aspect - ox },
+      { x: ox, y: 2 * farY - uvOrigin.y, w: bounce ? BOUNCE_FAR : 0, start: 1 },
+      { x: -ox, y: uvOrigin.y, w: bounce ? BOUNCE_SIDE : 0, start: ox },
+      { x: 2 * aspect - ox, y: uvOrigin.y, w: bounce ? BOUNCE_SIDE : 0, start: aspect - ox },
     ];
     const segmentDistance = (s: { x: number; y: number }, cx: number, cy: number) => {
       const dx = cx * aspect - s.x;
       const dy = cy - s.y;
       const along = dx * axis.x + dy * axis.y;
-      return Math.hypot(Math.max(Math.abs(along) - SOURCE_HALF, 0), Math.hypot(dx - along * axis.x, dy - along * axis.y));
+      return Math.hypot(Math.max(Math.abs(along) - half, 0), Math.hypot(dx - along * axis.x, dy - along * axis.y));
     };
     // The wave front only needs to run as far as something is still visible: the whole screen for the drop itself,
     // and just the reach of each bounce (plus its trailing rings) for the reflections.
     const maxDist = Math.max(
-      ...sources.map((s, i) => {
+      ...sources.filter((s) => s.w > 0).map((s, i) => {
         const farthest = Math.max(...[0, 1].flatMap((cx) => [0, 1].map((cy) => segmentDistance(s, cx, cy))));
         return i === 0 ? farthest : Math.min(farthest, s.start + BOUNCE_REACH + BOUNCE_TRAIL);
       }),
@@ -112,7 +121,7 @@ export function createWater(canvas: HTMLCanvasElement): Water {
       tex("uTo", 1, tTo);
       gl.uniform4fv(gl.getUniformLocation(program, "uSources"), sourceData);
       v2("uAxis", axis.x, axis.y);
-      f("uHalf", SOURCE_HALF);
+      f("uHalf", half);
       f("uAspect", aspect);
       f("uProgress", progress);
       f("uRefract", REFRACT);

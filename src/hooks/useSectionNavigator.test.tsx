@@ -40,6 +40,19 @@ describe("useSectionNavigator", () => {
     expect(result.current.index).toBe(0);
   });
 
+  it("ignores wheel, keys and goTo while locked, and steps again once unlocked", () => {
+    stubMedia(true);
+    const { result, rerender } = renderHook(({ locked }) => useSectionNavigator(ids, locked), { initialProps: { locked: true } });
+    wheel(300);
+    key("ArrowDown");
+    act(() => result.current.goTo(2));
+    expect(result.current.index).toBe(0);
+    expect(result.current.transitioning).toBe(false);
+    rerender({ locked: false });
+    wheel(300);
+    expect(result.current.index).toBe(1);
+  });
+
   it("steps one section on a wheel flick and marks the transition", () => {
     stubMedia(true);
     const { result } = renderHook(() => useSectionNavigator(ids));

@@ -1,38 +1,41 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { blurIn, blurOut, revealTargets } from "@/lib/blur";
+import { useScrollReveal } from "@/hooks/useScrollReveal";
 import { detectWater } from "@/water/capabilities";
 import { edgeOrigin } from "@/water/origin";
 import { createWater, type Water } from "@/water/sim";
 import { createSnapshotCache, viewportSize, type SnapshotCache } from "@/water/snapshot";
 import type { Content } from "@/lib/content";
 import { useSectionNavigator } from "@/hooks/useSectionNavigator";
+import { Dock } from "./Dock";
+import { Loader } from "./loader/Loader";
+import { loaderCanvas } from "./loader/snapshot";
 import { GithubGraph } from "./sections/GithubGraph";
-import { Projects } from "./sections/Projects";
 import { Stack } from "./sections/Stack";
 import { Testimonials } from "./sections/Testimonials";
 import styles from "./deck.module.css";
 
 const WATER_MS = 1500;
-/** Used only when the pointer has not been seen yet (keyboard before any mouse move): down enters bottom-left, up top-centre. */
+/** The loader shows at least this long, so the word is always fully written. */
+const MIN_LOADER_MS = 1800;
+/** Whatever is still not ready after this long, the site opens anyway. */
+const MAX_LOADER_MS = 10000;
+/** The drop on the word, from the middle of the screen. */
+const DROP_MS = 1700;
+const LOADER_FADE_MS = 450;
+
+type Boot = "loading" | "dropping" | "done";
+
 
 type SlideDef = {
   id: string;
   nav: string;
   title: string[];
-  intro: string;
-  sample: boolean;
   body: ReactNode;
 };
-
-function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .map((w) => w[0]?.toUpperCase() ?? "")
-    .join("")
-    .slice(0, 2);
-}
 
 export function Deck({ content, portraitSrc }: { content: Content; portraitSrc: string | null }) {
   const { about } = content;
@@ -43,45 +46,30 @@ export function Deck({ content, portraitSrc }: { content: Content; portraitSrc: 
         id: "about",
         nav: "About",
         title: about.name.split(/\s+/),
-        intro: about.intro,
-        sample: about.sample,
-        body: (
-          <div data-reveal className={styles.about}>
-            <p className={styles.label}>{about.role}</p>
-            <p>{about.bio}</p>
-          </div>
-        ),
+        body: null,
       },
       {
         id: "stack",
         nav: "Stack",
         title: ["Stack"],
-        intro: "The tools I build with.",
-        sample: content.stack.some((g) => g.sample),
         body: <Stack groups={content.stack} />,
       },
       {
         id: "projects",
         nav: "Projects",
         title: ["Projects"],
-        intro: "Selected work.",
-        sample: content.projects.some((p) => p.sample),
-        body: <Projects projects={content.projects} />,
+        body: null,
       },
       {
         id: "testimonials",
         nav: "Clients",
         title: ["Clients"],
-        intro: "What clients say.",
-        sample: content.testimonials.some((t) => t.sample),
         body: <Testimonials items={content.testimonials} />,
       },
       {
         id: "github",
         nav: "Commits",
         title: ["Commits"],
-        intro: "Activity over the last year.",
-        sample: false,
         body: <GithubGraph />,
       },
     ],
@@ -89,23 +77,19 @@ export function Deck({ content, portraitSrc }: { content: Content; portraitSrc: 
   );
 
   const ids = useMemo(() => slides.map((s) => s.id), [slides]);
-  const nav = useSectionNavigator(ids);
+  // Until the site has loaded, the loader covers it and nothing can be scrolled or focused.
+  const [boot, setBoot] = useState<Boot>("loading");
+  const [leaving, setLeaving] = useState(false);
+  // Where the boot has got to, readable from the effect that drives it (its own state changes re-run it).
+  const bootPhase = useRef<Boot>("loading");
+  const deckEl = useRef<HTMLDivElement>(null);
+  const nav = useSectionNavigator(ids, boot !== "done");
   const { index, direction, from, transitionId, stepped, transitioning, endTransition, goTo, setActive } = nav;
 
   // The slide on screen. During a transition it stays on the outgoing slide until that slide has blurred out.
   const [swappedId, setSwappedId] = useState(-1);
   const shown = transitioning && swappedId !== transitionId ? from : index;
   const slideEls = useRef<(HTMLElement | null)[]>([]);
-  const hasEntered = useRef(false);
-
-  // First entrance: the opening section's components blur in once.
-  useEffect(() => {
-    if (hasEntered.current) return;
-    hasEntered.current = true;
-    const el = slideEls.current[index];
-    if (el && !reducedMotion()) revealTargets(el).forEach((t, i) => blurIn(t, { delay: 120 + i * 90 }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   // Stepped mode: snapshots of every section, taken while the browser is idle, are what the water bends.
   const waterCanvas = useRef<HTMLCanvasElement>(null);
@@ -113,6 +97,12 @@ export function Deck({ content, portraitSrc }: { content: Content; portraitSrc: 
   const water = useRef<Water | null>(null);
   const snapshots = useRef<SnapshotCache | null>(null);
   const [waterOk] = useState(() => typeof window !== "undefined" && detectWater());
+  // True while the water is drawing: nothing heavy (the snapshot warm-up) may take the main thread then, or the wave freezes.
+  const waterBusy = useRef(false);
+  const activeIndex = useRef(index);
+  useEffect(() => {
+    activeIndex.current = index;
+  }, [index]);
 
   // The waves enter from the frame edge nearest the cursor, so remember where it is.
   useEffect(() => {
@@ -137,15 +127,20 @@ export function Deck({ content, portraitSrc }: { content: Content; portraitSrc: 
 
     const warm = () => {
       clearTimeout(timer);
-      // Wait for entrance animations to finish (a snapshot would capture them mid-blur), then take the sections one by one.
+      // Snapshots wait for a quiet page: the site opened, no water drawing, no entrance animation running (a snapshot would
+      // capture it mid-blur). The sections nearest the one on screen go first.
       timer = setTimeout(async () => {
         const size = viewportSize();
-        for (let i = 0; i < slideEls.current.length && alive; i++) {
-          while (alive && document.getAnimations().length > 0) await new Promise((r) => setTimeout(r, 200));
+        const order = slideEls.current.map((_, i) => i).sort((a, b) => Math.abs(a - activeIndex.current) - Math.abs(b - activeIndex.current));
+        for (const i of order) {
+          while (alive && (bootPhase.current !== "done" || waterBusy.current || document.getAnimations().length > 0)) {
+            await new Promise((r) => setTimeout(r, 200));
+          }
+          if (!alive) return;
           await cache.ensure(i, size).catch(() => undefined);
           await new Promise((r) => setTimeout(r, 60));
         }
-      }, 1800);
+      }, 300);
     };
     warm();
 
@@ -178,6 +173,102 @@ export function Deck({ content, portraitSrc }: { content: Content; portraitSrc: 
     };
   }, [stepped, waterOk]);
 
+  // The page is locked while the loader is up.
+  useEffect(() => {
+    const deck = deckEl.current;
+    if (!deck) return;
+    deck.inert = boot !== "done";
+    document.documentElement.style.overflow = boot !== "done" ? "hidden" : "";
+    return () => {
+      document.documentElement.style.overflow = "";
+    };
+  }, [boot]);
+
+  // The loader waits for fonts, the portrait and (on desktop) the picture the water needs, then a drop falls on the word
+  // and the site appears through the water. Where the water cannot run, the loader fades and the components blur in.
+  useEffect(() => {
+    if (boot !== "loading") return;
+    let live = true;
+    const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+    const nextFrame = () => new Promise((r) => requestAnimationFrame(r));
+    const size = viewportSize();
+
+    async function dropOnTheWord(): Promise<boolean> {
+      const canvas = waterCanvas.current;
+      const cache = snapshots.current;
+      if (!canvas || !cache) return false;
+      for (let attempt = 0; attempt < 3 && !cache.get(index, size); attempt++) await cache.ensure(index, size).catch(() => undefined);
+      const incoming = cache.get(index, size);
+      if (!incoming) return false;
+      try {
+        water.current ??= createWater(canvas);
+        const outgoing = loaderCanvas(size);
+        canvas.hidden = false;
+        waterBusy.current = true;
+        const run = water.current.run(outgoing, incoming, { x: 0.5, y: 0.5, axis: "h" }, DROP_MS, { half: 0, bounce: false });
+        // The canvas draws under the loader until its first frames are up, then the loader steps aside.
+        await nextFrame();
+        await nextFrame();
+        if (!live) return true;
+        bootPhase.current = "dropping";
+        setBoot("dropping");
+        await run;
+        bootPhase.current = "done";
+        setBoot("done");
+        await nextFrame();
+        await nextFrame();
+        return true;
+      } catch {
+        return false;
+      } finally {
+        waterBusy.current = false;
+        canvas.hidden = true;
+      }
+    }
+
+    async function fadeOut() {
+      setLeaving(true);
+      const el = slideEls.current[index];
+      if (el && !reducedMotion()) revealTargets(el).forEach((t, i) => blurIn(t, { delay: 120 + i * 90 }));
+      await wait(reducedMotion() ? 0 : LOADER_FADE_MS);
+      if (live) {
+        bootPhase.current = "done";
+        setBoot("done");
+      }
+    }
+
+    async function open(waitForEverything: boolean) {
+      if (waitForEverything) {
+        const portrait = portraitSrc
+          ? new Promise<void>((r) => {
+              const img = new Image();
+              img.onload = img.onerror = () => r();
+              img.src = portraitSrc;
+            })
+          : Promise.resolve();
+        await Promise.all([document.fonts.ready, portrait]);
+        if (!live) return;
+        const water = stepped && waterOk && !reducedMotion();
+        // performance.now() counts from the start of the page load, which is when the word began writing.
+        const left = MIN_LOADER_MS - performance.now();
+        if (left > 0) await wait(left);
+        if (!live) return;
+        if (water && (await dropOnTheWord())) return;
+      }
+      if (live) await fadeOut();
+    }
+
+    // Never trap the visitor behind the loader.
+    const safety = setTimeout(() => void open(false), MAX_LOADER_MS);
+    void open(true).finally(() => clearTimeout(safety));
+    return () => {
+      // Only a run that has not opened the site yet is abandoned; one already dropping must finish.
+      if (bootPhase.current === "loading") live = false;
+      clearTimeout(safety);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [boot, stepped, waterOk, index]);
+
   // Stepped mode: between sections, water when it can run, a blur crossfade when it cannot.
   useEffect(() => {
     if (!stepped || !transitioning) return;
@@ -191,8 +282,9 @@ export function Deck({ content, portraitSrc }: { content: Content; portraitSrc: 
       await settle(outAnims);
       if (!live) return;
       outAnims.forEach((a) => a.cancel());
-      setSwappedId(transitionId);
-      await nextFrame();
+      // Swap and start the entrance in the same frame: a frame with the new section fully shown, before its blur-in
+      // begins, would flash the components and then hide them again.
+      flushSync(() => setSwappedId(transitionId));
       const incoming = slideEls.current[index];
       const inAnims = incoming ? revealTargets(incoming).map((t, i) => blurIn(t, { delay: i * 90 })) : [];
       await settle(inAnims);
@@ -200,13 +292,18 @@ export function Deck({ content, portraitSrc }: { content: Content; portraitSrc: 
 
     async function ripple(): Promise<boolean> {
       const canvas = waterCanvas.current;
+      const cache = snapshots.current;
       const size = viewportSize();
-      const a = snapshots.current?.get(from, size);
-      const b = snapshots.current?.get(index, size);
-      if (!canvas || !a || !b) return false; // a snapshot is not ready yet: this one step crossfades
+      if (!canvas || !cache) return false;
+      // A section the warm-up has not reached yet is taken now (at most a moment), rather than falling back to the blur.
+      for (const i of [from, index]) if (!cache.get(i, size)) await cache.ensure(i, size).catch(() => undefined);
+      const a = cache.get(from, size);
+      const b = cache.get(index, size);
+      if (!live || !a || !b) return false;
       try {
         water.current ??= createWater(canvas);
         canvas.hidden = false;
+        waterBusy.current = true;
         const origin = edgeOrigin(direction, pointer.current, size.w);
         await water.current.run(a, b, origin, WATER_MS);
         if (!live) return true;
@@ -218,6 +315,7 @@ export function Deck({ content, portraitSrc }: { content: Content; portraitSrc: 
       } catch {
         return false;
       } finally {
+        waterBusy.current = false;
         canvas.hidden = true;
       }
     }
@@ -240,24 +338,13 @@ export function Deck({ content, portraitSrc }: { content: Content; portraitSrc: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stepped, transitioning, index]);
 
-  // Touch mode: normal scrolling. The section nearest the middle is the active one, and blurs in as it arrives.
+  // Touch mode: normal scrolling. The section nearest the middle is the active one. (The components' entrance is CSS,
+  // tied to the scroll position: see deck.module.css.)
   useEffect(() => {
     if (stepped) return;
-    const seen = new WeakSet<Element>();
     const io = new IntersectionObserver(
       (entries) => {
-        for (const e of entries) {
-          const i = slideEls.current.indexOf(e.target as HTMLElement);
-          if (e.isIntersecting) {
-            setActive(i);
-            if (!seen.has(e.target) && !reducedMotion()) {
-              seen.add(e.target);
-              revealTargets(e.target as HTMLElement).forEach((t, k) => blurIn(t, { delay: k * 80 }));
-            }
-          } else {
-            seen.delete(e.target);
-          }
-        }
+        for (const e of entries) if (e.isIntersecting) setActive(slideEls.current.indexOf(e.target as HTMLElement));
       },
       { rootMargin: "-35% 0px -35% 0px" },
     );
@@ -265,34 +352,19 @@ export function Deck({ content, portraitSrc }: { content: Content; portraitSrc: 
     return () => io.disconnect();
   }, [stepped, setActive]);
 
-  const pad = (n: number) => String(n).padStart(2, "0");
+  useScrollReveal(deckEl, !stepped && boot === "done");
 
   return (
-    <div className={styles.deck}>
-      <header className={styles.chrome}>
-        <a className={styles.logo} href="#about" aria-label="Home">
-          {initials(about.name)}
-        </a>
-        <nav aria-label="Sections">
-          <ul role="list">
-            {slides.map((s, i) => (
-              <li key={s.id}>
-                <a
-                  href={`#${s.id}`}
-                  aria-current={i === index ? "true" : undefined}
-                  onClick={(e) => {
-                    if (!stepped) return;
-                    e.preventDefault();
-                    goTo(i);
-                  }}
-                >
-                  {s.nav}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      </header>
+    <div ref={deckEl} className={styles.deck} data-boot={boot}>
+      <Dock
+        items={slides.map((s) => ({ id: s.id, label: s.nav }))}
+        current={index}
+        onGo={(i, e) => {
+          if (!stepped) return;
+          e.preventDefault();
+          goTo(i);
+        }}
+      />
 
       {slides.map((s, i) => (
         <section
@@ -301,43 +373,37 @@ export function Deck({ content, portraitSrc }: { content: Content; portraitSrc: 
           ref={(el) => {
             slideEls.current[i] = el;
           }}
-          className={styles.slide}
+          className={s.id === "about" ? `${styles.slide} ${styles.slideHero}` : styles.slide}
           data-active={i === shown}
           inert={stepped && i !== shown}
           aria-label={s.nav}
         >
-          <div className={styles.portrait}>
-            {portraitSrc ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={portraitSrc} alt={`Portrait of ${about.name}`} />
-            ) : (
-              <div className={styles.portraitStub} role="img" aria-label="Portrait placeholder">
-                <span>Portrait placeholder</span>
-              </div>
-            )}
-          </div>
+          {s.id === "about" ? (
+            <div className={styles.portrait}>
+              {portraitSrc ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={portraitSrc} alt={`Portrait of ${about.name}`} />
+              ) : (
+                <div className={styles.portraitStub} role="img" aria-label="Portrait placeholder">
+                  <span>Portrait placeholder</span>
+                </div>
+              )}
+            </div>
+          ) : null}
           <div className={styles.content}>{s.body}</div>
-          <div className={styles.copy}>
+          <div className={s.id === "about" ? styles.copy : `${styles.copy} ${styles.copyTop}`}>
             <h1 data-reveal className={styles.title}>
               {s.title.map((line) => (
                 <span key={line}>{line}</span>
               ))}
             </h1>
-            <div data-reveal className={styles.intro}>
-              <p>{s.intro}</p>
-              {s.sample ? <span className={styles.sampleTag}>Sample content</span> : null}
-            </div>
           </div>
         </section>
       ))}
 
-      {stepped && waterOk ? <canvas ref={waterCanvas} data-water hidden className={styles.water} aria-hidden="true" /> : null}
+      {boot === "loading" ? <Loader leaving={leaving} /> : null}
 
-      {stepped ? (
-        <p className={styles.counter} aria-hidden="true">
-          {pad(index + 1)} / {pad(slides.length)}
-        </p>
-      ) : null}
+      {stepped && waterOk ? <canvas ref={waterCanvas} data-water hidden className={styles.water} aria-hidden="true" /> : null}
     </div>
   );
 }

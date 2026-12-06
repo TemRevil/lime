@@ -1,0 +1,62 @@
+.loader {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+  color: var(--ink);
+  transition: opacity 0.45s ease;
+}
+
+.loader[data-leaving="true"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.word {
+  height: auto;
+  overflow: visible;
+}
+
+/* Each letter's outline is drawn by the pen, then inked in; the next letter starts a beat later. */
+.letter {
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 1.6px;
+  stroke-linejoin: round;
+  stroke-dasharray: 1 2;
+  stroke-dashoffset: 0;
+  animation:
+    write 520ms cubic-bezier(0.4, 0, 0.4, 1) both,
+    ink 260ms ease-out both;
+  animation-delay: calc(var(--i) * 150ms), calc(var(--i) * 150ms + 380ms);
+}
+
+@keyframes write {
+  from {
+    stroke-dashoffset: 1.02;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes ink {
+  from {
+    fill-opacity: 0;
+  }
+  to {
+    fill-opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .letter {
+    animation: none;
+  }
+
+  .loader {
+    transition: none;
+  }
+}

@@ -29,8 +29,13 @@ export type SectionNavigator = {
   endTransition(): void;
 };
 
-export function useSectionNavigator(ids: readonly string[]): SectionNavigator {
+/** `locked` (the loader is up) makes every way of moving - wheel, keys, links, hash changes - do nothing. */
+export function useSectionNavigator(ids: readonly string[], locked = false): SectionNavigator {
   const count = ids.length;
+  const lockedRef = useRef(locked);
+  useEffect(() => {
+    lockedRef.current = locked;
+  }, [locked]);
   const [index, setIndexState] = useState(0);
   const [direction, setDirection] = useState<1 | -1>(1);
   const [from, setFrom] = useState(0);
@@ -62,7 +67,7 @@ export function useSectionNavigator(ids: readonly string[]): SectionNavigator {
 
   const goTo = useCallback(
     (i: number, writeHash = true) => {
-      if (!Number.isInteger(i) || i < 0 || i >= count) return;
+      if (lockedRef.current || !Number.isInteger(i) || i < 0 || i >= count) return;
       if (i === indexRef.current || transitioningRef.current) return;
       commit(i);
       transitioningRef.current = true;
@@ -126,6 +131,7 @@ export function useSectionNavigator(ids: readonly string[]): SectionNavigator {
 
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
+      if (lockedRef.current) return; // the step gate must not start a step that goTo would refuse
       const dir = gate.current.push(e.deltaY);
       if (dir === 0) return;
       const target = nextIndex(indexRef.current, dir, count);

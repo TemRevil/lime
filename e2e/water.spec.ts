@@ -17,21 +17,22 @@ async function open(page: Page, hash = "") {
   await page.goto(`/${hash}`, { waitUntil: "networkidle" });
   // The server-rendered page always says "About"; wait until the client has applied the hash.
   if (hash) await expect(page.locator('nav a[aria-current="true"]')).toHaveAttribute("href", hash, { timeout: 20_000 });
-  // wait for the first entrance and the idle snapshot warm-up
+  // the loader goes away once the site is ready; then the idle snapshot warm-up
+  await expect(page.locator('[data-boot="done"]')).toHaveCount(1, { timeout: 40_000 });
   await page.waitForTimeout(4500);
 }
 
 /** Records one canvas frame, read in the same task as the draw, once the water has run for `afterMs`. */
 async function recordWaterFrame(page: Page, afterMs: number) {
   await page.addInitScript((afterMs) => {
-    const w = window as unknown as { __mid?: string; __t0?: number | null };
+    const w = window as unknown as { __mid?: string; __t0?: number | null; __armed?: boolean };
     const orig = window.requestAnimationFrame.bind(window);
     w.__t0 = null;
     window.requestAnimationFrame = (cb) =>
       orig((ts) => {
         cb(ts);
         const c = document.querySelector<HTMLCanvasElement>("canvas[data-water]");
-        if (c && !c.hidden && !w.__mid) {
+        if (w.__armed && c && !c.hidden && !w.__mid) {
           w.__t0 ??= ts;
           if (ts - w.__t0 >= afterMs) w.__mid = c.toDataURL("image/png");
         }
@@ -57,6 +58,7 @@ test("desktop step shows real water mid-transition, then settles on the live nex
   await open(page);
   const fromStable = await page.screenshot();
 
+  await page.evaluate(() => ((window as unknown as { __armed?: boolean }).__armed = true));
   await page.keyboard.press("ArrowDown");
   await page.waitForTimeout(3500);
   const mid = await waterFrame(page);
@@ -72,20 +74,21 @@ test("desktop step shows real water mid-transition, then settles on the live nex
 test("the water frames carry the sections' text, not blank pages", async ({ browser }) => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   await page.addInitScript(() => {
-    const w = window as unknown as { __mid?: string; __t0?: number | null };
+    const w = window as unknown as { __mid?: string; __t0?: number | null; __armed?: boolean };
     const orig = window.requestAnimationFrame.bind(window);
     w.__t0 = null;
     window.requestAnimationFrame = (cb) =>
       orig((ts) => {
         cb(ts);
         const c = document.querySelector<HTMLCanvasElement>("canvas[data-water]");
-        if (c && !c.hidden && !w.__mid) {
+        if (w.__armed && c && !c.hidden && !w.__mid) {
           w.__t0 ??= ts;
           if (ts - w.__t0 >= 500) w.__mid = c.toDataURL("image/png"); // read in the same task as the draw
         }
       });
   });
   await open(page, "#stack");
+  await page.evaluate(() => ((window as unknown as { __armed?: boolean }).__armed = true));
   await page.keyboard.press("ArrowDown");
   await page.waitForTimeout(3000);
   const url = await page.evaluate(() => (window as unknown as { __mid?: string }).__mid);
@@ -96,5 +99,76 @@ test("the water frames carry the sections' text, not blank pages", async ({ brow
   for (let i = 0; i < png.data.length; i += 4) if (png.data[i] + png.data[i + 1] + png.data[i + 2] < 300) dark++;
   // The big title alone covers well over 1% of the screen in ink.
   expect(dark / (png.width * png.height)).toBeGreaterThan(0.01);
+  await page.close();
+});
+
+test("the loader's drop starts from the written word alone, and ends on the live site", async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  await page.addInitScript(() => {
+    const w = window as unknown as { __first?: string };
+    const orig = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (cb) =>
+      orig((ts) => {
+        cb(ts);
+        const c = document.querySelector<HTMLCanvasElement>("canvas[data-water]");
+        if (c && !c.hidden && !w.__first) w.__first = c.toDataURL("image/png"); // the first frame of the drop
+      });
+  });
+  await page.goto("/", { waitUntil: "networkidle" });
+  await expect(page.locator('[data-boot="done"]')).toHaveCount(1, { timeout: 40_000 });
+  const url = await page.evaluate(() => (window as unknown as { __first?: string }).__first);
+  expect(url, "the loader's drop drew a first frame").toBeTruthy();
+
+  const png = PNG.sync.read(Buffer.from(url!.split(",")[1], "base64"));
+  let middle = 0;
+  let elsewhere = 0;
+  for (let y = 0; y < png.height; y++) {
+    for (let x = 0; x < png.width; x++) {
+      const i = (y * png.width + x) * 4;
+      if (png.data[i] + png.data[i + 1] + png.data[i + 2] >= 300) continue;
+      const inMiddle = Math.abs(y / png.height - 0.5) < 0.2 && Math.abs(x / png.width - 0.5) < 0.3;
+      if (inMiddle) middle++;
+      else elsewhere++;
+    }
+  }
+  // The word is ink in the middle band; nothing of the site (title, portrait) shows yet.
+  expect(middle / (png.width * png.height)).toBeGreaterThan(0.02);
+  expect(elsewhere / (png.width * png.height)).toBeLessThan(0.001);
+  await page.close();
+});
+
+test("without water, the leaving section's components never pop back to fully shown before they go", async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  await page.addInitScript(() => {
+    // No WebGL2: the blur crossfade takes over from the water.
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
+      return type === "webgl2" ? null : (getContext as (...a: unknown[]) => unknown).call(this, type, ...rest);
+    } as typeof getContext;
+  });
+  await page.goto("/", { waitUntil: "networkidle" });
+  await expect(page.locator('[data-boot="done"]')).toHaveCount(1, { timeout: 40_000 });
+  await page.waitForTimeout(1500);
+
+  // Every frame after the step: is the leaving section still on screen, and how visible is its title?
+  await page.evaluate(() => {
+    const w = window as unknown as { __seen: [boolean, number][] };
+    w.__seen = [];
+    const leaving = document.getElementById("about")!;
+    const title = leaving.querySelector<HTMLElement>("h1")!;
+    const tick = () => {
+      w.__seen.push([leaving.getAttribute("data-active") === "true", Number(getComputedStyle(title).opacity)]);
+      if (w.__seen.length < 240) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  await page.keyboard.press("ArrowDown");
+  await page.waitForTimeout(4000);
+  const seen = await page.evaluate(() => (window as unknown as { __seen: [boolean, number][] }).__seen);
+  const faded = seen.findIndex(([, o]) => o < 0.3);
+  expect(faded, "the leaving title faded out").toBeGreaterThan(-1);
+  // Once it has faded, it must not come back while its section is still on screen.
+  const popped = seen.slice(faded).filter(([active, o]) => active && o > 0.5);
+  expect(popped).toHaveLength(0);
   await page.close();
 });

@@ -25,6 +25,7 @@ A portrait, a big name bottom-left, five full-screen sections, and a WebGL rippl
 ## ✨ Features
 
 - 🌊 **Water between sections.** On desktop one scroll gesture moves exactly one section. One water drop sends a leading wave and a few weaker rings across the screen, bounces them back off the frame, weaker, and the section's text bends and refracts as they pass.
+- ✍️ **A handwritten loader.** "Loading" is written letter by letter in Finger Paint (outlines baked into the page, so no font download and it starts on first paint). When the fonts, portrait and first section are ready, one water drop falls on the word and the site appears through the ripples.
 - 🖱️ **Cursor-aware.** Scrolling down, the wave rises from the bottom edge; scrolling up, it falls from the top. Where it starts along that edge follows your cursor.
 - 📱 **Touch friendly.** Phones and tablets scroll normally, with blur fade-ins and no water.
 - 🧱 **Five sections.** About, stack, projects, client testimonials and a GitHub commit graph.
@@ -69,7 +70,7 @@ Stop the database with `npx supabase stop`.
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | `.env.local` | Public read key from `npx supabase status` |
 | `GITHUB_USERNAME`, `GITHUB_TOKEN` | `.env.local` (server only) | Feeds the commit graph. Without them development shows clearly marked sample data and production shows an error with a Retry button. |
 
-**Your own content.** Edit the rows in the `entries` table (`kind`: `about`, `stack`, `project`, `testimonial`) and set `sample` to `false`. Rows still marked `sample` show a "Sample content" tag on purpose. Drop your portrait at `public/portrait.webp` to replace the placeholder.
+**Your own content.** Edit the rows in the `entries` table (`kind`: `about`, `stack`, `project`, `testimonial`) and set `sample` to `false`. Drop your portrait at `public/portrait.webp` to replace the placeholder.
 
 ## 🗂️ Project structure
 
@@ -79,6 +80,7 @@ src/
   components/     Deck (the whole page) and one component per section
   hooks/          useSectionNavigator: wheel, keys, hash and touch handling
   lib/            content loader, GitHub graph, step gate, blur animations
+  components/loader/  the handwritten loader: glyph paths, writing animation, the canvas copy the drop starts from
   water/          the shader, snapshots and edge-origin logic
 supabase/         migration and seed for the entries table
 e2e/              Playwright tests (water, navigation, phone)

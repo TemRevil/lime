@@ -46,7 +46,7 @@ npm run e2e
 - 🔤 Inter Tight only.
 - 🧱 Content stays real DOM text. Never draw text into a canvas.
 - 🪫 Content is never hidden by CSS while it waits for a script. Entrances use the Web Animations API with `fill: "backwards"`.
-- 🚫 No fake data presented as real. Sample content and stubs must stay visibly marked.
+- 🚫 No fake data presented as real. The portrait stub and sample GitHub data must stay visibly marked.
 - 📝 Read the "Project notes" block in [AGENTS.md](AGENTS.md): each rule there comes from a bug that was found once.
 
 ## 📄 License
