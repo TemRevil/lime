@@ -1,9 +1,8 @@
-/* A floating white panel on the page colour. The liquid look comes from an SVG goo filter on `.goo` only (the body and the
-   drop), so the buttons in `.content` are never blurred. The drop-shadow after the filter lifts the white off the cream. */
+/* A floating panel of liquid glass over the page. The buttons sit above the glass, so they are never blurred. */
 .aside {
   --gap: clamp(12px, 1.6vw, 24px);
   --w: 260px;
-  --bleed: 96px; /* room right of the panel for the drop and the filter's blur */
+  --bleed: 96px; /* room right of the panel for the nub */
   --radius: 28px;
   position: fixed;
   z-index: 10;
@@ -19,30 +18,41 @@
   --w: 72px;
 }
 
-.goo {
+/* Liquid glass: the app's off-white, translucent, blurring and brightening what is behind it. Its shape is the clip-path that
+   script sets (the panel fused with the nub); until then it is the plain rounded panel. */
+.glass {
   position: absolute;
   inset: 0 calc(-1 * var(--bleed)) 0 0;
-  filter: url(#dashboard-goo) drop-shadow(0 10px 28px color-mix(in srgb, var(--ink) 10%, transparent));
+  clip-path: inset(0 var(--bleed) 0 0 round var(--radius));
+  background:
+    linear-gradient(150deg, rgb(255 255 255 / 0.66), color-mix(in srgb, var(--bg) 52%, transparent) 55%, rgb(255 255 255 / 0.38));
+  -webkit-backdrop-filter: blur(26px) saturate(1.8) brightness(1.04);
+  backdrop-filter: blur(26px) saturate(1.8) brightness(1.04);
 }
 
-.body {
+/* Shadow, hairline and rim are drawn from the same polygon as the clip. */
+.shape {
   position: absolute;
-  inset: 0 var(--bleed) 0 0;
-  border-radius: var(--radius);
-  background: #fff;
+  inset: 0 calc(-1 * var(--bleed)) 0 0;
+  width: calc(100% + var(--bleed));
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
 }
 
-/* At rest the drop sits inside the body (26px radius, 6px from the edge); script only moves it by a transform. */
-.drop {
-  position: absolute;
-  top: 50%;
-  left: calc(100% - var(--bleed) - 32px);
-  width: 52px;
-  height: 52px;
-  margin: -26px 0 0 -26px;
-  border-radius: 50%;
-  background: #fff;
-  will-change: transform;
+.shadow {
+  fill: color-mix(in srgb, var(--ink) 16%, transparent);
+}
+
+.hairline {
+  fill: none;
+  stroke: color-mix(in srgb, var(--ink) 7%, transparent);
+  stroke-width: 1;
+}
+
+.rim {
+  fill: none;
+  stroke-width: 1.5;
 }
 
 .content {
@@ -62,7 +72,45 @@
   flex: 1;
   flex-direction: column;
   gap: 4px;
-  margin-top: 8px;
+}
+
+/* The fold button: sits on the nub, above the glass so its chevron stays sharp; script moves it with the nub. */
+.handle {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 4px);
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin: -26px 0 0 -26px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink-soft);
+  cursor: pointer;
+  will-change: transform;
+  /* Hidden until the pointer looks headed for it; script sets opacity and data-shown. A keyboard can still focus it. */
+  opacity: 0;
+  pointer-events: none;
+  transition: color 0.2s;
+}
+
+.handle[data-shown="true"] {
+  pointer-events: auto;
+}
+
+.handle:hover {
+  color: var(--ink);
+}
+
+.handle svg {
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.aside[data-open="false"] .handle svg {
+  transform: rotate(180deg);
 }
 
 .item {
@@ -94,10 +142,6 @@
   color: var(--ink);
 }
 
-.toggle {
-  flex: none;
-}
-
 .logout {
   flex: none;
 }
@@ -122,12 +166,6 @@
   max-width: 0;
   margin-inline-start: 0;
   opacity: 0;
-}
-
-.filter {
-  position: absolute;
-  width: 0;
-  height: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {

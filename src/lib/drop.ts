@@ -1,6 +1,7 @@
 /**
- * The drop on the dashboard aside: a blob that hides inside the panel and is drawn out toward the pointer. Run through the
- * goo filter, the panel and the blob fuse into one liquid shape with a neck between them. Pure shape maths, no DOM.
+ * The drop on the dashboard aside: a blob that sits on the panel's edge as a nub (it is the fold button) and is drawn out
+ * toward the pointer. Run through the goo filter, the panel and the blob fuse into one liquid shape with a neck between them.
+ * Pure shape maths, no DOM.
  */
 export const DROP = {
   /** Blob radius, px. */
@@ -9,8 +10,8 @@ export const DROP = {
   reach: 170,
   /** How far past the panel's edge the blob's centre goes when the pointer is on the panel, px. */
   bulge: 18,
-  /** Gap kept between the resting blob and the panel's edge, px. */
-  inset: 6,
+  /** How far past the panel's edge the blob's centre rests, px. */
+  peek: 4,
   /** Keeps the blob off the panel's rounded corners, px. */
   margin: 8,
 };
@@ -30,11 +31,13 @@ export function dropTarget(pointer: { x: number; y: number }, panel: Box, p = DR
   const height = panel.bottom - panel.top;
   const dy = Math.max(0, panel.top - pointer.y, pointer.y - panel.bottom);
   const s = callStrength(pointer.x - panel.right, dy, p.reach);
-  const rest = width - p.radius - p.inset;
+  const rest = width + p.peek;
   const lo = p.radius + p.margin;
   const hi = height - p.radius - p.margin;
+  const mid = height / 2;
+  const follow = Math.min(hi, Math.max(lo, pointer.y - panel.top));
   return {
     x: rest + s * (width + p.bulge - rest),
-    y: Math.min(hi, Math.max(lo, pointer.y - panel.top)),
+    y: mid + s * (follow - mid),
   };
 }

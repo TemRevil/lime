@@ -15,53 +15,146 @@ test("the dashboard is a clean page on the site background", async ({ page }) =>
 });
 
 test.describe("the dashboard aside", () => {
-  const dropX = (page: import("@playwright/test").Page) =>
-    page.locator("[data-drop]").evaluate((el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).m41);
+  type Page = import("@playwright/test").Page;
+  const handleOf = (page: Page) => page.locator("aside > button[aria-expanded]");
+  const opacity = (page: Page) => handleOf(page).evaluate((el) => parseFloat(getComputedStyle(el).opacity));
+  /** The right-most x of the glass's clip polygon, in panel coordinates: where the nub's tip is (the panel's width when there is none). */
+  const tipX = (page: Page) =>
+    page.locator("[data-glass]").evaluate((el) => {
+      const nums = [...(el as HTMLElement).style.clipPath.matchAll(/(-?[\d.]+)px (-?[\d.]+)px/g)].map((m) => parseFloat(m[1]));
+      return Math.max(...nums);
+    });
+  const panelBox = async (page: Page) => (await page.getByRole("complementary", { name: "Dashboard" }).boundingBox())!;
 
-  test("floats, is rounded and white, and is drawn through the goo filter", async ({ page }) => {
+  /** Brings the pointer in from the page toward the frame, as someone going for the button would. */
+  async function approach(page: Page) {
+    const b = await panelBox(page);
+    await page.mouse.move(900, 400);
+    await page.mouse.move(b.x + b.width + 8, 400, { steps: 6 });
+    // Frames are slow here (a software renderer blurring the backdrop), and an animation step is capped, so allow time.
+    await expect.poll(() => opacity(page), { timeout: 45_000 }).toBeGreaterThan(0.8);
+  }
+
+  test("floats and is liquid glass: translucent, blurring, shaped by a polygon", async ({ page }) => {
     await page.goto("/dashboard");
-    const aside = page.getByRole("complementary", { name: "Dashboard" });
-    const box = (await aside.boundingBox())!;
+    const box = await panelBox(page);
     expect(box.x).toBeGreaterThan(0);
     expect(box.y).toBeGreaterThan(0);
     expect(box.y + box.height).toBeLessThan(800);
-    const body = aside.locator("> div").first().locator("> div").first();
-    expect(parseFloat(await body.evaluate((el) => getComputedStyle(el).borderTopLeftRadius))).toBeGreaterThanOrEqual(20);
-    expect(await body.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(255, 255, 255)");
-    expect(await aside.locator("> div").first().evaluate((el) => getComputedStyle(el).filter)).toContain("dashboard-goo");
-    await expect(page.locator("filter#dashboard-goo feColorMatrix")).toHaveCount(1);
+    const style = await page.locator("[data-glass]").evaluate((el) => {
+      const c = getComputedStyle(el);
+      return { blur: c.backdropFilter, clip: c.clipPath, bg: c.backgroundImage };
+    });
+    expect(style.blur).toContain("blur(");
+    expect(style.clip).toMatch(/^polygon\(/);
+    expect(style.bg).toContain("gradient"); // a tint, not an opaque fill
+    expect(style.bg).not.toContain("rgb(255, 255, 255)"); // every stop is translucent
   });
 
-  test("lists the sections with log out last, and the button folds it to a rail and opens it again", async ({ page }) => {
+  test("no nub at rest, and none while the pointer just uses the panel", async ({ page }) => {
+    await page.goto("/dashboard");
+    const b = await panelBox(page);
+    await page.mouse.move(1000, 500);
+    await page.waitForTimeout(700);
+    expect(await opacity(page)).toBe(0);
+    expect(await tipX(page)).toBeCloseTo(b.width, 0); // the plain rounded panel
+
+    // Over the list, nowhere near the edge: reading, picking a section.
+    await page.mouse.move(b.x + 100, 200, { steps: 5 });
+    await page.mouse.move(b.x + 100, 330, { steps: 5 });
+    await page.waitForTimeout(900);
+    expect(await opacity(page)).toBe(0);
+    expect(await tipX(page)).toBeCloseTo(b.width, 0);
+  });
+
+  test("the nub grows out when the pointer closes in on the frame, and goes when it leaves", async ({ page }) => {
+    await page.goto("/dashboard");
+    const b = await panelBox(page);
+    await approach(page);
+    expect(await tipX(page)).toBeGreaterThan(b.width + 10);
+    await page.mouse.move(1000, 500, { steps: 6 });
+    await expect.poll(() => opacity(page), { timeout: 45_000 }).toBe(0);
+    await expect.poll(() => tipX(page), { timeout: 45_000 }).toBeCloseTo(b.width, 0);
+  });
+
+  test("over the panel it shows when the pointer heads for the edge, and stays while it rests there", async ({ page }) => {
+    await page.goto("/dashboard");
+    const b = await panelBox(page);
+    await page.mouse.move(b.x + 100, 300);
+    await page.waitForTimeout(500);
+    expect(await opacity(page)).toBe(0);
+    await page.mouse.move(b.x + b.width - 12, 300, { steps: 4 }); // heading for the edge
+    await expect.poll(() => opacity(page), { timeout: 45_000 }).toBeGreaterThan(0.5);
+    await page.waitForTimeout(1500); // resting at the edge: no flicker away
+    expect(await opacity(page)).toBeGreaterThan(0.5);
+  });
+
+  test("the fold button sits on the nub, the nub follows the pointer, and pressing it folds and opens the panel", async ({ page }) => {
+    test.slow(); // software rendering of the backdrop blur makes every frame slow, and an animation step is capped per frame
     await page.goto("/dashboard");
     const aside = page.getByRole("complementary", { name: "Dashboard" });
     const nav = aside.getByRole("navigation", { name: "Dashboard sections" });
     await expect(nav.getByRole("button")).toHaveText(["Sections", "Projects", "Tags", "Calendar", "Settings"]);
+    await expect(aside.locator("> div").last().getByRole("button").last()).toHaveAttribute("aria-label", "Log out");
+
+    const b = await panelBox(page);
+    await approach(page);
+    const center = async () => {
+      const r = (await handleOf(page).boundingBox())!;
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    };
+    const first = await center();
+    expect(first.x).toBeGreaterThan(b.x + b.width); // out past the edge
+    await page.mouse.move(b.x + b.width + 40, 200, { steps: 6 });
+    await expect.poll(async () => (await center()).y, { timeout: 45_000 }).toBeLessThan(first.y - 100);
+    await page.waitForTimeout(1500);
+    const c = await center();
+    expect(Math.abs(c.x - b.x + 26 - (await tipX(page)))).toBeLessThan(8); // the tip is about one radius past the button's centre
+
+    const width = async () => (await aside.boundingBox())!.width;
+    const open = await width();
+    await handleOf(page).click();
+    await expect.poll(width, { timeout: 45_000 }).toBeLessThan(open / 2);
+    await expect(nav.getByRole("button", { name: "Projects" })).toBeVisible();
+    await expect(handleOf(page)).toHaveAttribute("aria-expanded", "false");
+    // The panel folded out from under the pointer: the nub stays in view a moment, riding the edge to its new place.
+    await expect.poll(() => opacity(page), { timeout: 45_000 }).toBeGreaterThan(0.5);
+    await approach(page); // and the pointer can come back to it
+    await handleOf(page).click();
+    await expect.poll(width, { timeout: 45_000 }).toBeGreaterThan(open - 1);
+  });
+
+  test("the sections can be picked", async ({ page }) => {
+    await page.goto("/dashboard");
+    const nav = page.getByRole("navigation", { name: "Dashboard sections" });
     await expect(nav.getByRole("button", { name: "Sections" })).toHaveAttribute("aria-current", "page");
     await nav.getByRole("button", { name: "Tags" }).click();
     await expect(nav.getByRole("button", { name: "Tags" })).toHaveAttribute("aria-current", "page");
     await expect(nav.getByRole("button", { name: "Sections" })).not.toHaveAttribute("aria-current", "page");
-
-    const buttons = await aside.getByRole("button").all();
-    expect(await buttons[buttons.length - 1].getAttribute("aria-label")).toBe("Log out");
-
-    const width = async () => (await aside.boundingBox())!.width;
-    const open = await width();
-    await aside.getByRole("button", { name: "Hide the aside" }).click();
-    await expect.poll(width).toBeLessThan(open / 2);
-    await expect(nav.getByRole("button", { name: "Projects" })).toBeVisible();
-    await aside.getByRole("button", { name: "Open the aside" }).click();
-    await expect.poll(width).toBeGreaterThan(open - 1);
   });
 
-  test("a drop is drawn out toward the pointer and pulled back in when it leaves", async ({ page }) => {
+  test("a keyboard user reaches the button with Tab: focus shows the nub, Enter folds the panel", async ({ page }) => {
     await page.goto("/dashboard");
-    await page.mouse.move(900, 400);
-    await page.waitForTimeout(300);
-    const rest = await dropX(page);
-    await page.mouse.move(330, 400, { steps: 6 });
-    await expect.poll(() => dropX(page), { timeout: 3000 }).toBeGreaterThan(rest + 20);
-    await page.mouse.move(900, 400, { steps: 6 });
-    await expect.poll(() => dropX(page), { timeout: 3000 }).toBeLessThan(rest + 1);
+    await page.mouse.move(1000, 500);
+    for (let i = 0; i < 8; i++) {
+      await page.keyboard.press("Tab");
+      if (await handleOf(page).evaluate((el) => el === document.activeElement)) break;
+    }
+    await expect(handleOf(page)).toBeFocused();
+    await expect.poll(() => opacity(page), { timeout: 45_000 }).toBeGreaterThan(0.9);
+    await page.keyboard.press("Enter");
+    await expect(handleOf(page)).toHaveAttribute("aria-expanded", "false");
+  });
+});
+
+test.describe("the dashboard aside on a touch screen", () => {
+  test.use({ viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true });
+
+  test("has no pointer to read, so the nub is simply there", async ({ page }) => {
+    await page.goto("/dashboard");
+    const handle = page.locator("aside > button[aria-expanded]");
+    await expect.poll(() => handle.evaluate((el) => parseFloat(getComputedStyle(el).opacity))).toBeGreaterThan(0.95);
+    await handle.tap();
+    await expect(handle).toHaveAttribute("aria-expanded", "false");
   });
 });

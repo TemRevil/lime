@@ -22,9 +22,11 @@ describe("callStrength", () => {
 });
 
 describe("dropTarget", () => {
-  it("rests fully inside the panel when the pointer is far away", () => {
-    const t = dropTarget({ x: 1200, y: 400 }, panel, DROP);
-    expect(t.x + DROP.radius).toBeLessThanOrEqual(W);
+  it("rests as a nub poking out of the panel's edge, at mid height, when the pointer is far away", () => {
+    const t = dropTarget({ x: 1200, y: 100 }, panel, DROP);
+    expect(t.x - DROP.radius).toBeLessThan(W); // fused with the panel
+    expect(t.x + DROP.radius).toBeGreaterThan(W + 10); // and visible
+    expect(t.y).toBeCloseTo(H / 2, 6);
   });
 
   it("puts the drop's centre past the edge when the pointer touches the panel, so it pokes out", () => {
@@ -37,8 +39,11 @@ describe("dropTarget", () => {
     for (let i = 1; i < xs.length; i++) expect(xs[i]).toBeGreaterThan(xs[i - 1]);
   });
 
-  it("follows the pointer's height but never leaves the panel's rounded body", () => {
+  it("follows the pointer's height when it is called, but never leaves the panel's rounded body", () => {
     expect(dropTarget({ x: panel.right, y: 24 + 300 }, panel, DROP).y).toBeCloseTo(300, 6);
+    const half = dropTarget({ x: panel.right + 85, y: 24 + 100 }, panel, DROP).y; // half called: between rest and pointer
+    expect(half).toBeGreaterThan(100);
+    expect(half).toBeLessThan(H / 2);
     const top = dropTarget({ x: panel.right, y: -500 }, panel, DROP).y;
     const bottom = dropTarget({ x: panel.right, y: 5000 }, panel, DROP).y;
     expect(top).toBeGreaterThanOrEqual(DROP.radius);
