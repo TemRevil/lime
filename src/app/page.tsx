@@ -8,7 +8,8 @@ import { ContentError, getContent } from "@/lib/content";
 export default function Home() {
   return (
     <main>
-      <Suspense fallback={<p role="status" style={{ padding: "var(--pad)" }}>Loading</p>}>
+      {/* Nothing while the content streams in: the page colour alone, then the hand-written loader. */}
+      <Suspense fallback={null}>
         <Portfolio />
       </Suspense>
     </main>
