@@ -1,0 +1,54 @@
+/* A floating panel on the page colour. The liquid look comes from an SVG goo filter on `.goo` only (the body and the drop), so
+   anything placed in `.content` later is never blurred. */
+.aside {
+  --gap: clamp(12px, 1.6vw, 24px);
+  --w: clamp(64px, 18vw, 260px);
+  --bleed: 96px; /* room right of the panel for the drop and the filter's blur */
+  --radius: 28px;
+  position: fixed;
+  z-index: 10;
+  top: var(--gap);
+  bottom: var(--gap);
+  left: var(--gap);
+  width: var(--w);
+  pointer-events: none;
+}
+
+.goo {
+  position: absolute;
+  inset: 0 calc(-1 * var(--bleed)) 0 0;
+  filter: url(#dashboard-goo);
+}
+
+.body {
+  position: absolute;
+  inset: 0 var(--bleed) 0 0;
+  border-radius: var(--radius);
+  background: var(--ink);
+}
+
+/* At rest the drop sits inside the body (26px radius, 6px from the edge); script only moves it by a transform. */
+.drop {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--w) - 32px);
+  width: 52px;
+  height: 52px;
+  margin: -26px 0 0 -26px;
+  border-radius: 50%;
+  background: var(--ink);
+  will-change: transform;
+}
+
+.content {
+  position: absolute;
+  inset: 0 var(--bleed) 0 0;
+  border-radius: var(--radius);
+  pointer-events: auto;
+}
+
+.filter {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
