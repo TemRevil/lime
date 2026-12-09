@@ -31,34 +31,38 @@ function corner(cx: number, cy: number, r: number, from: number, to: number, out
 }
 
 export function glassOutline(w: number, h: number, r: number, blob: Blob | null, smooth: number): Point[] {
-  const pts: Point[] = [];
   const half = Math.PI / 2;
-  corner(w - r, r, r, -half, 0, pts); // top-right (the top edge runs straight into it from the first corner)
-
-  // Right edge, top to bottom: straight, except where the blob's field reaches it.
   const reach = blob ? blob.r + smooth : 0;
-  for (let y = r + ROW_STEP; y < h - r; y += ROW_STEP) {
-    if (!blob || Math.abs(y - blob.y) > reach) {
-      // Only the ends of a straight run are needed; the polygon is straight in between.
-      const prev = pts[pts.length - 1];
-      const nearBlob = blob && Math.abs(y + ROW_STEP - blob.y) <= reach;
-      const afterBlob = blob && Math.abs(prev[1] - blob.y) <= reach;
-      if (nearBlob || afterBlob) pts.push([w, y]);
-      continue;
-    }
-    // Bisect for the outline's rightmost point on this row.
-    let lo = w - 1;
-    let hi = Math.max(w, blob.x) + reach + 1;
-    for (let i = 0; i < 22; i++) {
-      const mid = (lo + hi) / 2;
-      const d = smoothMin(boxDistance(mid, y, w, h, r), Math.hypot(mid - blob.x, y - blob.y) - blob.r, smooth);
-      if (d < 0) lo = mid;
-      else hi = mid;
-    }
-    pts.push([Math.max(w, lo), y]);
-  }
+  // Rows the blob can touch. The panel's own right corners count: a blob level with one must fuse with the arc, not stop at it.
+  const touched = (y: number) => !!blob && Math.abs(y - blob.y) <= reach + 2 * ROW_STEP;
 
-  corner(w - r, h - r, r, 0, half, pts); // bottom-right
+  const top: Point[] = [];
+  const bottom: Point[] = [];
+  corner(w - r, r, r, -half, 0, top);
+  corner(w - r, h - r, r, 0, half, bottom);
+
+  // The right side, top to bottom: the corner arcs and straight run as they are, except on the rows the blob reaches,
+  // where each row is the field's own boundary (bisected), whatever part of the panel it falls on.
+  const right: Point[] = [...top, ...bottom].filter((p) => !touched(p[1]));
+  if (blob) {
+    for (let y = ROW_STEP; y < h; y += ROW_STEP) {
+      if (!touched(y)) continue;
+      const field = (x: number) =>
+        smoothMin(boxDistance(x, y, w, h, r), Math.hypot(x - blob.x, y - blob.y) - blob.r, smooth);
+      let lo = w / 2;
+      if (field(lo) >= 0) continue; // outside the union on this row (the very top and bottom edge)
+      let hi = Math.max(w, blob.x) + reach + 1;
+      for (let i = 0; i < 22; i++) {
+        const mid = (lo + hi) / 2;
+        if (field(mid) < 0) lo = mid;
+        else hi = mid;
+      }
+      right.push([lo, y]);
+    }
+  }
+  right.sort((a, b) => a[1] - b[1]);
+
+  const pts: Point[] = right;
   corner(r, h - r, r, half, Math.PI, pts); // bottom-left
   corner(r, r, r, Math.PI, Math.PI * 1.5, pts); // top-left
   return pts;

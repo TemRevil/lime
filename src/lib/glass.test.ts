@@ -38,6 +38,19 @@ describe("glassOutline", () => {
     expect(span).toBeGreaterThan(2 * BLOB + 8);
   });
 
+  it("keeps the whole nub when the blob sits by a corner (no flat cut-off above it)", () => {
+    for (const blob of [
+      { x: W + 4, y: 34, r: BLOB },
+      { x: W + 4, y: H - 34, r: BLOB },
+    ]) {
+      const pts = glassOutline(W, H, R, blob, SMOOTH);
+      const nub = pts.filter((p) => p[0] > W + 8);
+      // the blob's far side is round all the way to its top and bottom, not sheared off at the panel's corner arc
+      expect(Math.min(...nub.map((p) => p[1]))).toBeLessThan(blob.y - 14);
+      expect(Math.max(...nub.map((p) => p[1]))).toBeGreaterThan(blob.y + 14);
+    }
+  });
+
   it("stays a closed outline inside the box padded by the nub", () => {
     const pts = glassOutline(W, H, R, { x: W + 18, y: 120, r: BLOB }, SMOOTH);
     for (const [x, y] of pts) {
