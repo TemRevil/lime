@@ -1,5 +1,5 @@
-/** The hairline figures the error pages draw (components in `@lucasmarkes/hairline/react`). */
-export type FigureName = "Format" | "Padlock" | "Vault" | "Loupe" | "Slow" | "Keyboard" | "Exploded" | "Plug" | "Router" | "Dish";
+/** Hairline's own figures where their motion already is the error (Loupe, Slow, Exploded, Plug), and ours where it is not. */
+export type FigureName = "Rejected" | "Locked" | "Refusing" | "Loupe" | "Slow" | "Mashing" | "Exploded" | "Plug" | "Restarting" | "Signal";
 
 export type ErrorInfo = {
   code: number;
@@ -28,8 +28,8 @@ export const ERRORS: Record<ErrorCode, ErrorInfo & { code: ErrorCode }> = {
     title: "That request did not make sense",
     mark: "did not make sense",
     text: "Something in the address or the form was not in a shape the site could read. Go back and try it again.",
-    figure: "Format",
-    figureLabel: "Ten lines of text, some of them crooked",
+    figure: "Rejected",
+    figureLabel: "A sheet of crooked lines being checked and bounced back",
   },
   401: {
     code: 401,
@@ -37,8 +37,8 @@ export const ERRORS: Record<ErrorCode, ErrorInfo & { code: ErrorCode }> = {
     title: "This door needs a key",
     mark: "a key",
     text: "You have to sign in before you can see this page. Once you have, it will be right here.",
-    figure: "Padlock",
-    figureLabel: "A padlock with its shackle in",
+    figure: "Locked",
+    figureLabel: "A padlock that stays shut while a key is pressed against it",
   },
   403: {
     code: 403,
@@ -46,8 +46,8 @@ export const ERRORS: Record<ErrorCode, ErrorInfo & { code: ErrorCode }> = {
     title: "This one is locked",
     mark: "locked",
     text: "You are signed in, but this page is not meant for you. If that seems wrong, write to me and I will have a look.",
-    figure: "Vault",
-    figureLabel: "A vault door with a dial and three bolts",
+    figure: "Refusing",
+    figureLabel: "A vault door whose bolts start to draw back, then slam shut",
   },
   404: {
     code: 404,
@@ -74,8 +74,8 @@ export const ERRORS: Record<ErrorCode, ErrorInfo & { code: ErrorCode }> = {
     title: "Slow down a little",
     mark: "Slow down",
     text: "There have been too many requests in a short time. Wait a minute, then carry on.",
-    figure: "Keyboard",
-    figureLabel: "A block of keys being pressed",
+    figure: "Mashing",
+    figureLabel: "A keyboard hammered faster and faster until its keys jam",
     again: "Try again",
   },
   500: {
@@ -104,8 +104,8 @@ export const ERRORS: Record<ErrorCode, ErrorInfo & { code: ErrorCode }> = {
     title: "Back in a moment",
     mark: "a moment",
     text: "The site cannot load its content right now. It is probably being updated or restarted. Try again in a minute.",
-    figure: "Router",
-    figureLabel: "A router with its antennas up",
+    figure: "Restarting",
+    figureLabel: "A router with sagging antennas and a turning ring, restarting",
     again: "Try again",
   },
   504: {
@@ -114,8 +114,8 @@ export const ERRORS: Record<ErrorCode, ErrorInfo & { code: ErrorCode }> = {
     title: "No answer came back",
     mark: "No answer",
     text: "The server behind this page took too long to reply. Give it a moment and try again.",
-    figure: "Dish",
-    figureLabel: "A dish on a gimbal, aimed and waiting",
+    figure: "Signal",
+    figureLabel: "A dish sending out waves that fade before they reach anything",
     again: "Try again",
   },
 };

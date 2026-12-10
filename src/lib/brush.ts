@@ -38,15 +38,23 @@ function line(x0: number, y0: number, x1: number, y1: number, wobble: number, ra
   return d.trim();
 }
 
-/** An elliptical loop that overshoots where it started, like a pen that goes round once and a bit. */
-function loop(cx: number, cy: number, rx: number, ry: number, turns: number, start: number, rand: () => number): string {
-  const steps = 64;
+/**
+ * A loop drawn in one go: it starts inside, goes round tilted, spirals outward as the hand tires, and sails past where it
+ * began, so the end is a tail rather than a closed shape.
+ */
+function loop(cx: number, cy: number, rx: number, ry: number, turns: number, start: number, tilt: number, drift: number, rand: () => number): string {
+  const steps = 72;
   const p = rand() * 6.28;
+  const cos = Math.cos(tilt);
+  const sin = Math.sin(tilt);
   let d = "";
   for (let i = 0; i <= steps; i++) {
-    const a = start + (turns * 6.2832 * i) / steps;
-    const k = 1 + 0.025 * Math.sin(a * 3 + p) + (0.035 * i) / steps; // drifts outward as it goes round
-    d += `${i === 0 ? "M" : "L"}${f(cx + Math.cos(a) * rx * k)} ${f(cy + Math.sin(a) * ry * k)} `;
+    const t = i / steps;
+    const a = start + turns * 6.2832 * t;
+    const k = 1 - drift * 0.5 + drift * t + 0.03 * Math.sin(a * 3 + p);
+    const x = Math.cos(a) * rx * k;
+    const y = Math.sin(a) * ry * k;
+    d += `${i === 0 ? "M" : "L"}${f(cx + x * cos - y * sin)} ${f(cy + x * sin + y * cos)} `;
   }
   return d.trim();
 }
@@ -67,15 +75,15 @@ export function brushStrokes(kind: BrushKind, w: number, h: number, seed: number
       });
     }
     case "ring": {
-      // Three goes round, not quite the same size, each overshooting where it began.
+      // One heavy pull of the brush round the words, a thinner echo, and a short scratch: a loose circle, not a drawn oval.
       const pad = Math.max(10, Math.min(w, h) * 0.07);
       const rx = w / 2 + pad;
       const ry = h / 2 + pad;
-      const base = Math.max(2.5, Math.min(w, h) * 0.013);
+      const base = Math.max(2.5, Math.min(w, h) * 0.014);
       return [
-        { d: loop(w / 2, h / 2, rx, ry, 1.12, -1.9, r), width: base * 1.5 },
-        { d: loop(w / 2, h / 2, rx * 0.965, ry * 0.94, 1.05, -2.6, r), width: base },
-        { d: loop(w / 2, h / 2, rx * 1.03, ry * 1.08, 0.8, -0.9, r), width: base * 0.8 },
+        { d: loop(w / 2, h / 2, rx, ry, 1.08, -2.5, -0.05, 0.16, r), width: base * 3.4 },
+        { d: loop(w / 2, h / 2, rx * 1.02, ry * 1.05, 0.9, -1.1, -0.08, 0.1, r), width: base * 1.2 },
+        { d: loop(w / 2, h / 2, rx * 0.96, ry * 0.92, 0.42, 0.7, -0.03, 0.06, r), width: base },
       ];
     }
   }

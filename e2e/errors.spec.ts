@@ -138,3 +138,30 @@ test("when the content cannot load, the home page shows the designed 503 and no 
   const text = await page.locator("body").innerText();
   expect(text).not.toMatch(/fetch failed|supabase|TypeError|ECONNREFUSED/i);
 });
+
+test("the drawings move the way their error looks, and rest under reduced motion", async ({ page }) => {
+  // Codes whose drawing is ours (hairline's own figures draw their own loop).
+  const state = (code: number) =>
+    page.evaluate((c) => {
+      const svg = document.querySelector(`[data-error="${c}"] svg[role="img"]`)!;
+      return [...svg.querySelectorAll("[data-p]")]
+        .map((el) => `${el.getAttribute("transform") ?? ""}|${el.getAttribute("x2") ?? ""}|${el.getAttribute("d") ?? ""}|${(el as SVGElement).style.opacity}`)
+        .join(";");
+    }, code);
+  for (const code of [400, 401, 403, 429, 503, 504]) {
+    await page.goto(`/error/${code}`);
+    await expect(page.locator(`[data-error="${code}"] svg[role="img"] [data-p]`).first()).toBeAttached();
+    const seen = new Set<string>();
+    for (let i = 0; i < 5; i++) {
+      seen.add(await state(code));
+      await page.waitForTimeout(500);
+    }
+    expect(seen.size, `${code} moves`).toBeGreaterThan(2);
+  }
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/error/503");
+  await expect(page.locator('[data-error="503"] svg[role="img"] [data-p]').first()).toBeAttached();
+  const first = await state(503);
+  await page.waitForTimeout(1200);
+  expect(await state(503)).toBe(first);
+});
