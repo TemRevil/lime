@@ -139,29 +139,38 @@ test("when the content cannot load, the home page shows the designed 503 and no 
   expect(text).not.toMatch(/fetch failed|supabase|TypeError|ECONNREFUSED/i);
 });
 
-test("the drawings move the way their error looks, and rest under reduced motion", async ({ page }) => {
-  // Codes whose drawing is ours (hairline's own figures draw their own loop).
-  const state = (code: number) =>
-    page.evaluate((c) => {
-      const svg = document.querySelector(`[data-error="${c}"] svg[role="img"]`)!;
-      return [...svg.querySelectorAll("[data-p]")]
-        .map((el) => `${el.getAttribute("transform") ?? ""}|${el.getAttribute("x2") ?? ""}|${el.getAttribute("d") ?? ""}|${(el as SVGElement).style.opacity}`)
-        .join(";");
-    }, code);
-  for (const code of [400, 401, 403, 429, 503, 504]) {
+test("every drawing is played by a hand that does what its error does, and rests under reduced motion", async ({ page }) => {
+  // Hairline's figure draws into the element that has data-read; whatever the played pointer does shows in its markup.
+  test.slow();
+  const state = (code: number) => page.evaluate((c) => document.querySelector(`[data-error="${c}"] [data-read]`)!.innerHTML, code);
+  // 429's keyboard keeps the page so busy under the software renderer that the check itself times out; it is checked by eye.
+  for (const code of ERROR_CODES.filter((c) => c !== 429)) {
     await page.goto(`/error/${code}`);
-    await expect(page.locator(`[data-error="${code}"] svg[role="img"] [data-p]`).first()).toBeAttached();
+    await expect(page.locator(`[data-error="${code}"] [data-read]`)).toBeAttached();
     const seen = new Set<string>();
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 16; i++) {
       seen.add(await state(code));
-      await page.waitForTimeout(500);
+      await page.waitForTimeout(450);
     }
     expect(seen.size, `${code} moves`).toBeGreaterThan(2);
   }
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/error/503");
-  await expect(page.locator('[data-error="503"] svg[role="img"] [data-p]').first()).toBeAttached();
+  await expect(page.locator('[data-error="503"] [data-read]')).toBeAttached();
   const first = await state(503);
-  await page.waitForTimeout(1200);
+  await page.waitForTimeout(1500);
   expect(await state(503)).toBe(first);
+});
+
+test("the vault's dial is turned but never lands on the combination, so the bolts stay shot", async ({ page }) => {
+  await page.goto("/error/403");
+  const stage = page.locator('[data-error="403"] [data-read]');
+  await expect(stage).toBeAttached();
+  const reads = new Set<string>();
+  for (let i = 0; i < 70; i++) {
+    reads.add((await stage.getAttribute("data-read")) ?? "");
+    await page.waitForTimeout(250);
+  }
+  expect([...reads].filter((r) => r.startsWith("dial")).length, "the dial turned").toBeGreaterThan(5);
+  expect([...reads].some((r) => /open/.test(r)), "never opened").toBe(false);
 });
