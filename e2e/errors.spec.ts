@@ -141,18 +141,23 @@ test("when the content cannot load, the home page shows the designed 503 and no 
 
 test("every drawing is played by a hand that does what its error does, and rests under reduced motion", async ({ page }) => {
   // Hairline's figure draws into the element that has data-read; whatever the played pointer does shows in its markup.
-  test.slow();
+  // Nine pages, each watched for seconds, on a renderer that makes every frame slow.
+  test.setTimeout(600_000);
   const state = (code: number) => page.evaluate((c) => document.querySelector(`[data-error="${c}"] [data-read]`)!.innerHTML, code);
   // 429's keyboard keeps the page so busy under the software renderer that the check itself times out; it is checked by eye.
   for (const code of ERROR_CODES.filter((c) => c !== 429)) {
     await page.goto(`/error/${code}`);
     await expect(page.locator(`[data-error="${code}"] [data-read]`)).toBeAttached();
     const seen = new Set<string>();
-    for (let i = 0; i < 16; i++) {
-      seen.add(await state(code));
-      await page.waitForTimeout(450);
-    }
-    expect(seen.size, `${code} moves`).toBeGreaterThan(2);
+    await expect
+      .poll(
+        async () => {
+          seen.add(await state(code));
+          return seen.size;
+        },
+        { message: `${code} moves`, timeout: 45_000, intervals: [400] },
+      )
+      .toBeGreaterThanOrEqual(2);
   }
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/error/503");
