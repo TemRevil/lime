@@ -1,0 +1,505 @@
+/* One layout per error page. Shared type first, then each page's own composition. */
+
+.eyebrow {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.eyebrow span {
+  color: var(--ink);
+}
+
+.text {
+  margin: 0;
+  max-width: 44ch;
+  color: var(--ink-soft);
+  font-size: clamp(16px, 1.5vw, 18px);
+  text-wrap: pretty;
+}
+
+.centerTitle,
+.leftTitle,
+.hugeTitle,
+.ruledTitle,
+.waitTitle,
+.shardsTitle {
+  margin: 0;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.02;
+  text-wrap: balance;
+}
+
+.centerTitle {
+  font-size: clamp(30px, 5vw, 56px);
+  text-align: center;
+}
+
+.leftTitle {
+  font-size: clamp(30px, 4.6vw, 54px);
+}
+
+.hugeTitle {
+  font-size: clamp(44px, 8.2vw, 116px);
+  line-height: 0.95;
+  letter-spacing: -0.05em;
+}
+
+/* a doodle left lying on the page */
+.keyDoodle,
+.ghost,
+.warn,
+.bolt {
+  position: absolute;
+  width: 48px;
+  aspect-ratio: 1;
+  color: var(--ink);
+  animation: bob 6s ease-in-out infinite;
+}
+
+@keyframes bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-8px) rotate(6deg);
+  }
+}
+
+/* ---------- 400: ruled paper, the wrong part crossed out ---------- */
+.ruled {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  gap: 18px;
+  width: min(100%, 860px);
+}
+
+.ruled::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, transparent calc(var(--pad) + 4px), color-mix(in srgb, var(--ink) 30%, var(--bg)) 0 calc(var(--pad) + 6px), transparent 0),
+    repeating-linear-gradient(to bottom, transparent 0 55px, var(--line) 55px 56px);
+}
+
+.ruledTitle {
+  font-size: clamp(40px, 7.4vw, 100px);
+  line-height: 1.12;
+  letter-spacing: -0.05em;
+  text-wrap: pretty;
+}
+
+/* ---------- 401: the padlock ringed in paint ---------- */
+.keyhole {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 14px;
+  width: min(100%, 560px);
+}
+
+.ringWrap {
+  position: relative;
+  width: min(300px, 68vw);
+  margin-bottom: 18px;
+}
+
+.keyDoodle {
+  top: -6%;
+  right: -12%;
+}
+
+/* ---------- 403: a stamp that says no ---------- */
+.stamp {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(32px, 6vw, 80px);
+  width: min(100%, 1040px);
+}
+
+.stampPlate {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: clamp(28px, 4vw, 48px) clamp(32px, 5vw, 64px);
+  transform: rotate(-6deg);
+}
+
+.stampNumber {
+  font-size: clamp(96px, 17vw, 230px);
+  font-weight: 800;
+  letter-spacing: -0.06em;
+  line-height: 0.85;
+}
+
+.stampLabel {
+  font-size: clamp(14px, 1.8vw, 22px);
+  font-weight: 800;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+}
+
+.stampBody {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+}
+
+.stampVault {
+  width: 150px;
+  margin-top: 6px;
+}
+
+/* ---------- 404: a hollow number on empty paper ---------- */
+.void {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  width: min(100%, 760px);
+}
+
+.hollow {
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  translate: -50% -50%;
+  font-size: clamp(170px, 36vw, 470px);
+  font-weight: 800;
+  letter-spacing: -0.07em;
+  line-height: 0.8;
+  color: transparent;
+  -webkit-text-stroke: 2px color-mix(in srgb, var(--ink) 20%, var(--bg));
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+}
+
+.voidFigure {
+  position: relative;
+  width: min(380px, 70vw);
+}
+
+.ghost {
+  top: -2%;
+  right: -4%;
+}
+
+.voidBody {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 14px;
+  margin-top: clamp(0px, 2vh, 16px);
+}
+
+/* ---------- 408: so slow the brush is still crossing the page ---------- */
+.trail {
+  display: grid;
+  gap: 30px;
+  width: min(100%, 1120px);
+}
+
+.trailMain {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
+  align-items: center;
+  gap: clamp(24px, 5vw, 64px);
+}
+
+.trailWords {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+}
+
+.trailFigure {
+  width: 100%;
+}
+
+.rail {
+  position: relative;
+  left: 50%;
+  margin-left: -50vw;
+  width: 100vw;
+  height: 64px;
+}
+
+/* ---------- 429: the same number, over and over ---------- */
+.echo {
+  display: grid;
+  justify-items: center;
+  gap: clamp(10px, 2vh, 22px);
+  width: min(100%, 900px);
+}
+
+.echoRows {
+  display: grid;
+  width: 100%;
+}
+
+.echoRows span {
+  display: flex;
+  justify-content: center;
+  gap: 0.4em;
+  white-space: pre;
+  font-size: clamp(46px, 9.4vw, 132px);
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  line-height: 0.9;
+  color: transparent;
+  -webkit-text-stroke: 1.5px var(--ink);
+}
+
+.echoRows span[data-row="0"] {
+  opacity: 0.1;
+}
+.echoRows span[data-row="1"] {
+  opacity: 0.2;
+}
+.echoRows span[data-row="2"] {
+  opacity: 0.4;
+}
+.echoRows span[data-row="3"] {
+  color: var(--ink);
+  -webkit-text-stroke: 0;
+}
+
+.echoBody {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 12px;
+}
+
+/* ---------- 500: in pieces ---------- */
+.shards {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 12px;
+  width: min(100%, 760px);
+}
+
+.shardsFigure {
+  position: relative;
+  width: min(340px, 70vw);
+}
+
+.warn {
+  top: 4%;
+  left: -8%;
+}
+
+.bolt {
+  top: 18%;
+  right: -6%;
+  animation-delay: -2s;
+}
+
+.shardsCode {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin: 0;
+  font-size: clamp(64px, 12vw, 136px);
+  font-weight: 800;
+  letter-spacing: -0.06em;
+  line-height: 0.9;
+}
+
+.shardsLabel {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.shardsTitle {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.05em 0.3em;
+  font-size: clamp(32px, 5.2vw, 60px);
+}
+
+.shardsTitle span {
+  display: inline-block;
+}
+.shardsTitle span[data-w="0"] {
+  transform: rotate(-3deg) translateY(-4px);
+}
+.shardsTitle span[data-w="1"] {
+  transform: rotate(5deg) translateY(10px);
+}
+.shardsTitle span[data-w="2"] {
+  transform: rotate(-5deg) translate(6px, -3px);
+}
+.shardsTitle span[data-w="3"] {
+  transform: rotate(3deg) translateY(6px);
+}
+
+/* ---------- 502: the line that dropped ---------- */
+.cable {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  width: min(100%, 1000px);
+}
+
+.cableRow {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  margin-bottom: 8px;
+}
+
+.cablePlug {
+  flex: none;
+  width: min(300px, 46%);
+}
+
+.cableLine {
+  position: relative;
+  flex: 1;
+  height: 44px;
+  margin-left: -6%;
+}
+
+/* ---------- 503: waiting ---------- */
+.wait {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 14px;
+  width: min(100%, 960px);
+}
+
+.waitTitle {
+  font-size: clamp(48px, 10.5vw, 148px);
+  line-height: 0.98;
+  letter-spacing: -0.055em;
+}
+
+.dots {
+  display: flex;
+  gap: 12px;
+  margin: 4px 0;
+}
+
+.dots i {
+  width: 14px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--ink);
+  animation: blink 1.4s ease-in-out infinite;
+}
+.dots i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.dots i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes blink {
+  0%,
+  80%,
+  100% {
+    opacity: 0.2;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+
+/* ---------- 504: signal sent, nothing back ---------- */
+.signal {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(20px, 4vw, 56px);
+  width: min(100%, 1040px);
+}
+
+.signalFigure {
+  position: relative;
+  width: min(380px, 100%);
+  justify-self: end;
+  margin-left: clamp(40px, 10vw, 140px);
+}
+
+.waves {
+  /* The dish looks to the left, so its waves go out to the left: arcs drawn from the left edge, mirrored. */
+  position: absolute;
+  right: 80%;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  transform: scaleX(-1);
+}
+
+.signalBody {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+}
+
+/* ---------- small screens: one column, centred ---------- */
+@media (max-width: 760px) {
+  .stamp,
+  .signal,
+  .trailMain {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    text-align: center;
+  }
+  .stampBody,
+  .trailWords,
+  .signalBody {
+    justify-items: center;
+  }
+  .stampPlate {
+    padding: 24px 36px;
+  }
+  .stampVault {
+    width: 110px;
+  }
+  .signalFigure {
+    justify-self: center;
+    width: min(240px, 52vw);
+    margin: 0 0 0 30vw;
+  }
+  .trailFigure {
+    width: min(260px, 60%);
+    order: -1;
+  }
+  .ruled,
+  .cable {
+    justify-items: start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .keyDoodle,
+  .ghost,
+  .warn,
+  .bolt,
+  .dots i {
+    animation: none;
+  }
+  .dots i {
+    opacity: 0.6;
+  }
+}

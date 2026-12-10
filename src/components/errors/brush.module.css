@@ -1,0 +1,81 @@
+/* Brush strokes: painted in stroke by stroke, then they stay. */
+
+.defs {
+  position: absolute;
+  pointer-events: none;
+}
+
+.marked {
+  position: relative;
+  display: inline-block;
+  isolation: isolate;
+}
+
+.words {
+  position: relative;
+  z-index: 1;
+}
+
+.brush {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.brush path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  /* Ink is hidden only in the first frame (fill-mode: backwards): a stroke whose animation never runs is just painted. */
+  animation: paint var(--dur, 0.9s) cubic-bezier(0.55, 0.05, 0.3, 1) backwards;
+  animation-delay: calc(var(--delay, 0s) + var(--i, 0) * 0.22s);
+}
+
+.brush[data-loop] path {
+  animation: wait 3.2s ease-in-out infinite;
+  animation-delay: calc(var(--delay, 0s) + var(--i, 0) * 0.5s);
+}
+
+@keyframes paint {
+  from {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    visibility: hidden;
+  }
+  1% {
+    visibility: visible;
+  }
+  to {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+  }
+}
+
+/* A brush that keeps going: painted in, held, wiped away, again. */
+@keyframes wait {
+  0% {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    opacity: 1;
+  }
+  45%,
+  70% {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brush path,
+  .brush[data-loop] path {
+    animation: none;
+  }
+}

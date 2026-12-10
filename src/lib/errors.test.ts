@@ -7,21 +7,36 @@ describe("error pages", () => {
     expect([...ERROR_CODES]).toEqual([400, 401, 403, 404, 408, 429, 500, 502, 503, 504]);
   });
 
-  it("gives every code a title, a plain explanation, a figure and its own accent icons", () => {
+  it("gives every code a title and a plain explanation", () => {
     for (const code of ERROR_CODES) {
       const e = ERRORS[code];
       expect(e.code).toBe(code);
       expect(e.title.length).toBeGreaterThan(3);
       expect(e.text.length).toBeGreaterThan(20);
-      expect(e.figure).toBeTruthy();
-      expect(e.icons.length).toBe(3);
       for (const name of e.icons) expect(DOODLES[name], `${code}: ${name}`).toBeDefined();
     }
   });
 
-  it("uses a different figure for each code", () => {
-    const figures = ERROR_CODES.map((c) => ERRORS[c].figure);
+  it("marks one phrase of each title with the brush, and that phrase is really in the title", () => {
+    for (const code of ERROR_CODES) {
+      const e = ERRORS[code];
+      expect(e.mark.length, String(code)).toBeGreaterThan(2);
+      expect(e.title.includes(e.mark), `${code}: "${e.mark}" in "${e.title}"`).toBe(true);
+      expect(e.mark).not.toBe(e.title); // a phrase, not the whole title
+    }
+  });
+
+  it("designs every page on its own: no two share a layout or a drawing", () => {
+    const designs = ERROR_CODES.map((c) => ERRORS[c].design);
+    expect(new Set(designs).size).toBe(designs.length);
+    const figures = ERROR_CODES.map((c) => ERRORS[c].figure).filter(Boolean);
     expect(new Set(figures).size).toBe(figures.length);
+  });
+
+  it("not every page carries a drawing and icons, and a drawing always has its name", () => {
+    const bare = ERROR_CODES.filter((c) => !ERRORS[c].figure && ERRORS[c].icons.length === 0);
+    expect(bare.length).toBeGreaterThanOrEqual(3);
+    for (const c of ERROR_CODES) expect(Boolean(ERRORS[c].figure), String(c)).toBe(Boolean(ERRORS[c].figureLabel));
   });
 
   it("never shows an em dash or an Arabic-Indic digit", () => {
