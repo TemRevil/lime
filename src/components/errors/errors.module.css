@@ -1,0 +1,247 @@
+/* The error pages. One screen, every code: a drawing, three floating doodles, the code, the words, the way out. */
+
+.screen {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: clamp(28px, 6vh, 72px) var(--pad);
+  overflow: hidden;
+
+  /* hairline draws with these. The plate is filled, so it must be the page colour. */
+  --hairline-plate: var(--bg);
+  --hairline-hi: var(--ink);
+  --hairline-edge: color-mix(in srgb, var(--ink) 82%, var(--bg));
+  --hairline-mid: color-mix(in srgb, var(--ink) 52%, var(--bg));
+  --hairline-lo: color-mix(in srgb, var(--ink) 24%, var(--bg));
+  --hairline-stroke: 1.15;
+}
+
+.stage {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 14px;
+  width: min(100%, 560px);
+}
+
+.defs {
+  position: absolute;
+  pointer-events: none;
+}
+
+/* ---------- the drawing, with doodles floating round it ---------- */
+.art {
+  position: relative;
+  width: min(340px, 74vw);
+  margin-bottom: clamp(4px, 1.5vh, 14px);
+}
+
+.float {
+  position: absolute;
+  width: clamp(40px, 5vw, 54px);
+  aspect-ratio: 1;
+  color: var(--ink);
+  animation: bob var(--dur, 6s) ease-in-out infinite;
+  animation-delay: var(--lag, 0s);
+}
+.float[data-slot="1"] { top: -4%; left: -10%; --dur: 6.4s; --r: -8deg; }
+.float[data-slot="2"] { top: 6%; right: -11%; --dur: 5.2s; --lag: -1.3s; --r: 7deg; }
+.float[data-slot="3"] { bottom: -2%; left: -4%; --dur: 7s; --lag: -2.6s; --r: 9deg; }
+
+@keyframes bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-10px) rotate(var(--r, 6deg));
+  }
+}
+
+/* ---------- hand-drawn icons: they draw themselves, stroke by stroke, then shiver ---------- */
+.doodle {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  flex: none;
+}
+
+.doodle path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  /* Ink is hidden only in the first frame (fill-mode: backwards), so a still render shows the finished icon. */
+  animation: draw 0.6s cubic-bezier(0.65, 0.05, 0.36, 1) backwards;
+  animation-delay: calc(var(--k, 0) * 0.24s + var(--d, 0s));
+}
+
+@keyframes draw {
+  from {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    visibility: hidden;
+  }
+  1% {
+    visibility: visible;
+  }
+  to {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+  }
+}
+
+/* ---------- the code ---------- */
+.code {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 14px;
+  margin: 0;
+}
+
+/* A highlighter stroke behind the number, in the accent. It swells in; with no animation it simply sits there. */
+.mark {
+  position: absolute;
+  z-index: -1;
+  inset: 24% -9% -4% -9%;
+  border-radius: 46% 54% 50% 50% / 55% 45% 55% 45%;
+  background: var(--accent);
+  transform-origin: left center;
+  animation: swell 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.15s backwards;
+}
+
+@keyframes swell {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.number {
+  position: relative;
+  isolation: isolate;
+  font-size: clamp(60px, 11vw, 104px);
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  line-height: 0.95;
+  font-variant-numeric: tabular-nums;
+}
+
+.label {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.title {
+  margin: 4px 0 0;
+  font-size: clamp(28px, 4.4vw, 44px);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+
+.text {
+  margin: 0;
+  max-width: 44ch;
+  color: var(--ink-soft);
+  font-size: clamp(16px, 1.5vw, 18px);
+  text-wrap: pretty;
+}
+
+/* ---------- the way out ---------- */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: clamp(8px, 2vh, 18px);
+}
+
+.primary,
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 22px 0 16px;
+  border-radius: 999px;
+  border: 1.5px solid var(--ink);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.25s ease,
+    color 0.25s ease;
+}
+
+.primary .doodle,
+.secondary .doodle {
+  width: 24px;
+  height: 24px;
+}
+
+.primary {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.secondary {
+  background: transparent;
+  color: var(--ink);
+}
+
+.primary:hover,
+.primary:focus-visible {
+  background: var(--accent);
+  color: var(--ink);
+}
+
+.secondary:hover,
+.secondary:focus-visible {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.primary:focus-visible,
+.secondary:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* Developer-only: the underlying message in development. Never rendered in production. */
+.detail {
+  margin: 10px 0 0;
+  padding: 10px 14px;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  font-size: 13px;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  .code {
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .float[data-slot="1"] { left: -4%; }
+  .float[data-slot="2"] { right: -4%; }
+  .float[data-slot="3"] { left: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .float {
+    animation: none;
+  }
+  .doodle path,
+  .mark {
+    animation: none;
+  }
+}
