@@ -1,4 +1,4 @@
-/* The error pages. One screen, every code: a drawing, three floating doodles, the code, the words, the way out. */
+/* The error pages: one layout for every code. */
 
 .screen {
   min-height: 100dvh;
@@ -19,6 +19,91 @@
 .defs {
   position: absolute;
   pointer-events: none;
+}
+
+/* ---------- the layout: drawing left, the words right ---------- */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  align-items: center;
+  gap: clamp(24px, 5vw, 80px);
+  width: min(100%, 1120px);
+}
+
+.art {
+  justify-self: end;
+  width: min(440px, 100%);
+}
+
+.body {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+}
+
+.code {
+  display: flex;
+  align-items: baseline;
+  gap: 18px;
+  margin: 0;
+}
+
+.number {
+  position: relative;
+  isolation: isolate;
+  font-size: clamp(88px, 15.5vw, 210px);
+  font-weight: 800;
+  letter-spacing: -0.06em;
+  line-height: 0.88;
+  font-variant-numeric: tabular-nums;
+}
+
+.label {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.title {
+  margin: 4px 0 0;
+  font-size: clamp(30px, 4.4vw, 54px);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+.text {
+  margin: 0;
+  max-width: 44ch;
+  color: var(--ink-soft);
+  font-size: clamp(16px, 1.5vw, 18px);
+  text-wrap: pretty;
+}
+
+@media (max-width: 760px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    text-align: center;
+  }
+  .art {
+    justify-self: center;
+    width: min(280px, 62vw);
+  }
+  .body {
+    justify-items: center;
+  }
+  .code {
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+  .number {
+    font-size: clamp(92px, 30vw, 150px);
+  }
 }
 
 /* ---------- hand-drawn icons: they draw themselves, stroke by stroke, then shiver ---------- */

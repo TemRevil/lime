@@ -13,7 +13,7 @@ test("an unknown address answers 404 with its own page", async ({ page }) => {
   const e = ERRORS[404];
   await expect(page.getByRole("heading", { level: 1 })).toContainText(e.title.replace(" empty paper", ""));
   await expect(page.getByText(e.label)).toBeVisible();
-  await expect(drawing(page, e.figureLabel!)).toBeVisible();
+  await expect(drawing(page, e.figureLabel)).toBeVisible();
   await expect(page.getByRole("link", { name: "Back home" })).toHaveAttribute("href", "/");
   await expect(page.getByRole("button", { name: "Go back" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0); // retrying a missing page cannot help
@@ -21,17 +21,25 @@ test("an unknown address answers 404 with its own page", async ({ page }) => {
   await expect(page.locator('head meta[name="robots"]')).toHaveAttribute("content", /noindex/);
 });
 
-test("every code has a page of its own: its words, its brush, its drawing only if it has one, nothing sideways", async ({ page }) => {
+test("every code has its page: the drawing, a big number, the title with its phrase ringed, a way out, nothing sideways", async ({ page }) => {
   for (const code of ERROR_CODES) {
     const e = ERRORS[code];
     await page.goto(`/error/${code}`);
-    await expect(page.locator(`[data-error="${code}"]`)).toHaveAttribute("data-design", e.design);
-    // The title's words are all there, whatever the design does to them (the 500 throws each word about).
-    const h1 = (await page.getByRole("heading", { level: 1 }).innerText()).replace(/\s+/g, " ").trim();
-    expect(h1.toLowerCase(), String(code)).toBe(e.title.toLowerCase());
+    await expect(page.getByRole("heading", { level: 1 }), String(code)).toHaveText(e.title);
     await expect(page).toHaveTitle(new RegExp(`^${code} `));
-    if (e.figureLabel) await expect(drawing(page, e.figureLabel), String(code)).toBeVisible();
-    else await expect(page.locator(`[data-error="${code}"] svg[role="img"]`), `${code} has no drawing`).toHaveCount(0);
+    await expect(drawing(page, e.figureLabel), String(code)).toBeVisible();
+    // The number is the loudest thing on the page.
+    const number = page.locator(`[data-error="${code}"] [data-code]`);
+    await expect(number).toHaveText(String(code));
+    const sizes = await page.evaluate((c) => {
+      const root = document.querySelector(`[data-error="${c}"]`)!;
+      return {
+        number: parseFloat(getComputedStyle(root.querySelector("[data-code]")!).fontSize),
+        title: parseFloat(getComputedStyle(root.querySelector("h1")!).fontSize),
+      };
+    }, code);
+    expect(sizes.number, `${code} number`).toBeGreaterThanOrEqual(120);
+    expect(sizes.number, `${code} number vs title`).toBeGreaterThanOrEqual(sizes.title * 2.5);
     await expect(brushes(page), `${code} is brushed`).not.toHaveCount(0, { timeout: 15_000 });
     await expect(page.getByRole("link", { name: "Back home" })).toBeVisible();
     await expect(page.getByRole("button", { name: e.again ?? "Go back" })).toBeVisible();
@@ -41,31 +49,37 @@ test("every code has a page of its own: its words, its brush, its drawing only i
   }
 });
 
-test("the pages are not one template: layouts differ, and the plain ones carry no drawing or icons", async ({ page }) => {
-  const shapes = new Set<string>();
-  let bare = 0;
+test("all ten pages share one layout: drawing on the left, number, title and actions stacked on the right", async ({ page }) => {
+  const layouts = new Set<string>();
   for (const code of ERROR_CODES) {
     await page.goto(`/error/${code}`);
-    await expect(brushes(page)).not.toHaveCount(0, { timeout: 15_000 });
-    const probe = await page.evaluate((c) => {
-      const root = document.querySelector(`[data-error="${c}"]`)!;
-      const figures = root.querySelectorAll('svg[role="img"]').length;
-      const icons = root.querySelectorAll("svg[data-doodle]").length - 2; // two live on the buttons
-      const h1 = root.querySelector("h1")!.getBoundingClientRect();
-      return { figures, icons, align: getComputedStyle(root.querySelector("h1")!).textAlign, left: Math.round(h1.left / 40) };
-    }, code);
-    shapes.add(`${probe.align}-${probe.left}-${probe.figures}-${probe.icons}`);
-    if (probe.figures === 0 && probe.icons === 0) bare++;
+    await expect(drawing(page, ERRORS[code].figureLabel)).toBeVisible();
+    const box = await page.evaluate(
+      ({ c, label }) => {
+        const root = document.querySelector(`[data-error="${c}"]`)!;
+        const r = (el: Element) => el.getBoundingClientRect();
+        const fig = r(root.querySelector(`[aria-label="${label}"]`)!);
+        const num = r(root.querySelector("[data-code]")!);
+        const h1 = r(root.querySelector("h1")!);
+        const actions = r(root.querySelector("a[href='/']")!);
+        return { figRight: fig.right, numLeft: num.left, h1Left: h1.left, numBottom: num.bottom, h1Top: h1.top, h1Bottom: h1.bottom, actionsTop: actions.top };
+      },
+      { c: code, label: ERRORS[code].figureLabel },
+    );
+    expect(box.figRight, `${code} drawing is left of the words`).toBeLessThanOrEqual(box.numLeft + 40);
+    expect(Math.abs(box.numLeft - box.h1Left), `${code} number and title share a left edge`).toBeLessThanOrEqual(24);
+    expect(box.numBottom, `${code} number above title`).toBeLessThanOrEqual(box.h1Top + 4);
+    expect(box.h1Bottom, `${code} title above actions`).toBeLessThanOrEqual(box.actionsTop);
+    layouts.add("same");
   }
-  expect(shapes.size).toBeGreaterThanOrEqual(5);
-  expect(bare).toBeGreaterThanOrEqual(3);
+  expect(layouts.size).toBe(1);
 });
 
 test("a code we do not cover is a plain 404, not a made-up error page", async ({ page }) => {
   for (const segment of ["999", "200", "abc", "40"]) {
     const res = await page.goto(`/error/${segment}`);
     expect(res?.status(), segment).toBe(404);
-    await expect(page.getByRole("img", { name: ERRORS[404].figureLabel! })).toBeVisible();
+    await expect(page.getByRole("img", { name: ERRORS[404].figureLabel })).toBeVisible();
   }
 });
 
@@ -97,13 +111,6 @@ test("with the animation never running, brushes and icons are simply painted (no
   expect(hidden).toBe(0);
 });
 
-test("the waiting page keeps painting its brush in and out", async ({ page }) => {
-  await page.goto("/error/503");
-  const looping = page.locator('svg[data-brush][data-loop] path').first();
-  await expect(looping).toBeAttached({ timeout: 15_000 });
-  expect(await looping.evaluate((el) => getComputedStyle(el).animationIterationCount)).toBe("infinite");
-});
-
 test("on a phone every page fits and both actions are in reach", async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true });
   const page = await ctx.newPage();
@@ -127,7 +134,7 @@ test("when the content cannot load, the home page shows the designed 503 and no 
   const screen = page.locator('[data-error="503"]');
   // Only when the database is down; with it up the home page is the portfolio and this has nothing to check.
   test.skip((await screen.count()) === 0, "content loaded, so there is no failure to show");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Back in");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(ERRORS[503].title);
   const text = await page.locator("body").innerText();
   expect(text).not.toMatch(/fetch failed|supabase|TypeError|ECONNREFUSED/i);
 });

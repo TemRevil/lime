@@ -35,24 +35,32 @@ describe("brushStrokes", () => {
     }
   });
 
-  it("an underline sits at the bottom, a strike through the middle, a swipe behind the words", () => {
-    const meanY = (k: Parameters<typeof brushStrokes>[0]) => {
-      const ys = brushStrokes(k, 300, 100, 2).flatMap((s) => nums(s.d).filter((_, i) => i % 2 === 1));
-      return ys.reduce((a, b) => a + b, 0) / ys.length;
-    };
-    expect(meanY("underline")).toBeGreaterThan(88);
-    expect(meanY("strike")).toBeGreaterThan(35);
-    expect(meanY("strike")).toBeLessThan(65);
-    expect(meanY("swipe")).toBeGreaterThan(40);
-    expect(meanY("swipe")).toBeLessThan(75);
+  it("is built of many separate strokes, the way a scratchy brush goes over a word", () => {
+    expect(brushStrokes("swipe", 300, 100, 1).length).toBeGreaterThanOrEqual(5);
+    expect(brushStrokes("ring", 300, 80, 1).length).toBeGreaterThanOrEqual(3);
+    // each stroke is its own: the widths are not all alike
+    const widths = new Set(brushStrokes("swipe", 300, 100, 1).map((s) => Math.round(s.width)));
+    expect(widths.size).toBeGreaterThan(2);
   });
 
-  it("a cut line is two pieces with a gap between them, and arcs are three rings", () => {
-    const cut = brushStrokes("cut", 400, 20, 1);
-    const xs = cut.map((s) => nums(s.d).filter((_, i) => i % 2 === 0));
-    const firstEnd = Math.max(...xs[0]);
-    const secondStart = Math.min(...xs[1]);
-    expect(secondStart - firstEnd).toBeGreaterThan(20);
-    expect(brushStrokes("arcs", 200, 200, 1).length).toBe(3);
+  it("a swipe sits behind the words, spanning them with a little to spare", () => {
+    const pts = brushStrokes("swipe", 300, 100, 2).flatMap((s) => nums(s.d));
+    const xs = pts.filter((_, i) => i % 2 === 0);
+    const ys = pts.filter((_, i) => i % 2 === 1);
+    expect(Math.min(...xs)).toBeLessThan(0);
+    expect(Math.max(...xs)).toBeGreaterThan(300);
+    expect(ys.reduce((a, b) => a + b, 0) / ys.length).toBeGreaterThan(40);
+    expect(ys.reduce((a, b) => a + b, 0) / ys.length).toBeLessThan(75);
+  });
+
+  it("a ring goes round the box and overshoots where it began", () => {
+    const [outer] = brushStrokes("ring", 300, 80, 2);
+    const v = nums(outer.d);
+    const xs = v.filter((_, i) => i % 2 === 0);
+    const ys = v.filter((_, i) => i % 2 === 1);
+    expect(Math.min(...xs)).toBeLessThan(0);
+    expect(Math.max(...xs)).toBeGreaterThan(300);
+    expect(Math.min(...ys)).toBeLessThan(0);
+    expect(Math.max(...ys)).toBeGreaterThan(80);
   });
 });

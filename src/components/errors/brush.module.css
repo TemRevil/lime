@@ -33,11 +33,6 @@
   animation-delay: calc(var(--delay, 0s) + var(--i, 0) * 0.22s);
 }
 
-.brush[data-loop] path {
-  animation: wait 3.2s ease-in-out infinite;
-  animation-delay: calc(var(--delay, 0s) + var(--i, 0) * 0.5s);
-}
-
 @keyframes paint {
   from {
     stroke-dasharray: 1;
@@ -53,29 +48,8 @@
   }
 }
 
-/* A brush that keeps going: painted in, held, wiped away, again. */
-@keyframes wait {
-  0% {
-    stroke-dasharray: 1;
-    stroke-dashoffset: 1;
-    opacity: 1;
-  }
-  45%,
-  70% {
-    stroke-dasharray: 1;
-    stroke-dashoffset: 0;
-    opacity: 1;
-  }
-  100% {
-    stroke-dasharray: 1;
-    stroke-dashoffset: 0;
-    opacity: 0;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .brush path,
-  .brush[data-loop] path {
+  .brush path {
     animation: none;
   }
 }

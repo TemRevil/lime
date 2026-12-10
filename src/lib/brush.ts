@@ -3,7 +3,7 @@
  * caller draws with a round cap and a thick stroke; a dry-brush filter then breaks its edges up. Pure maths, no DOM, and
  * seeded, so the same mark comes out the same on the server and in the browser.
  */
-export const BRUSH_KINDS = ["swipe", "underline", "strike", "ring", "frame", "daub", "cut", "arcs"] as const;
+export const BRUSH_KINDS = ["swipe", "ring"] as const;
 export type BrushKind = (typeof BRUSH_KINDS)[number];
 
 export type Stroke = { d: string; width: number };
@@ -55,75 +55,28 @@ export function brushStrokes(kind: BrushKind, w: number, h: number, seed: number
   const r = rng(seed);
   switch (kind) {
     case "swipe": {
-      // A wide marker dragged left to right, gone over three times so its edges stagger.
-      return [
-        { d: line(-0.04 * w, 0.56 * h, 1.03 * w, 0.52 * h, h * 0.04, r), width: h * 0.62 },
-        { d: line(-0.02 * w, 0.66 * h, 1.02 * w, 0.62 * h, h * 0.04, r), width: h * 0.46 },
-        { d: line(0.01 * w, 0.5 * h, 0.98 * w, 0.56 * h, h * 0.04, r), width: h * 0.4 },
-      ];
-    }
-    case "underline": {
-      return [
-        { d: line(-0.02 * w, h * 1.0, 1.02 * w, h * 0.97, 2.4, r), width: Math.max(6, h * 0.1) },
-        { d: line(0.02 * w, h * 1.06, 0.97 * w, h * 1.03, 2, r), width: Math.max(3.5, h * 0.055) },
-      ];
-    }
-    case "strike": {
-      return [
-        { d: line(-0.03 * w, 0.6 * h, 1.03 * w, 0.44 * h, h * 0.03, r), width: Math.max(8, h * 0.15) },
-        { d: line(0.0 * w, 0.66 * h, 1.0 * w, 0.5 * h, h * 0.03, r), width: Math.max(4, h * 0.08) },
-      ];
-    }
-    case "ring": {
-      const pad = Math.max(10, Math.min(w, h) * 0.06);
-      const rx = w / 2 + pad;
-      const ry = h / 2 + pad;
-      return [
-        { d: loop(w / 2, h / 2, rx, ry, 1.1, -1.9, r), width: Math.max(6, Math.min(w, h) * 0.022) },
-        { d: loop(w / 2, h / 2, rx * 0.985, ry * 0.985, 0.7, -0.6, r), width: Math.max(3, Math.min(w, h) * 0.012) },
-      ];
-    }
-    case "frame": {
-      const o = Math.max(8, Math.min(w, h) * 0.05);
-      const wd = Math.max(7, Math.min(w, h) * 0.03);
-      return [
-        { d: line(-o, 0, w + o, o * 0.2, 2.5, r), width: wd },
-        { d: line(w, -o, w - o * 0.2, h + o, 2.5, r), width: wd },
-        { d: line(w + o, h, -o, h - o * 0.2, 2.5, r), width: wd },
-        { d: line(0, h + o, o * 0.2, -o, 2.5, r), width: wd },
-      ];
-    }
-    case "daub": {
-      return [
-        { d: line(0.05 * w, 0.6 * h, 0.95 * w, 0.56 * h, h * 0.05, r), width: h * 0.78 },
-        { d: line(0.1 * w, 0.52 * h, 0.82 * w, 0.58 * h, h * 0.05, r), width: h * 0.5 },
-      ];
-    }
-    case "cut": {
-      // A long line with a piece missing: the connection that dropped.
-      const y = h / 2;
-      return [
-        { d: line(0, y, w * 0.46, y + h * 0.1, h * 0.12, r), width: Math.max(5, h * 0.5) },
-        { d: line(w * 0.62, y + h * 0.1, w, y, h * 0.12, r), width: Math.max(5, h * 0.5) },
-      ];
-    }
-    case "arcs": {
-      // Three waves going out from the left edge, the way a dish sends its signal.
-      return [0, 1, 2].map((i) => {
-        const rad = h * (0.2 + 0.2 * i);
-        const a0 = -0.62 + rand0(r) * 0.04;
-        const steps = 30;
-        let d = "";
-        for (let s = 0; s <= steps; s++) {
-          const a = a0 + (1.24 * s) / steps;
-          d += `${s === 0 ? "M" : "L"}${f(Math.cos(a) * rad)} ${f(h / 2 + Math.sin(a) * rad)} `;
-        }
-        return { d: d.trim(), width: Math.max(5, h * 0.035) };
+      // Six strokes, each its own pull of the brush: they stagger in length and width and lean a little this way and that,
+      // so the edges stay ragged and the gaps between them show as scratches.
+      const rows = [0.22, 0.34, 0.46, 0.58, 0.7, 0.82];
+      const widths = [0.17, 0.21, 0.24, 0.19, 0.23, 0.16];
+      return rows.map((y, i) => {
+        const lean = (i % 2 === 0 ? 1 : -1) * h * (0.05 + r() * 0.07);
+        const x0 = (-0.06 + r() * 0.14) * w;
+        const x1 = (0.86 + r() * 0.2) * w;
+        return { d: line(x0, y * h - lean, x1, y * h + lean, h * 0.05, r), width: h * widths[i] };
       });
     }
+    case "ring": {
+      // Three goes round, not quite the same size, each overshooting where it began.
+      const pad = Math.max(10, Math.min(w, h) * 0.07);
+      const rx = w / 2 + pad;
+      const ry = h / 2 + pad;
+      const base = Math.max(2.5, Math.min(w, h) * 0.013);
+      return [
+        { d: loop(w / 2, h / 2, rx, ry, 1.12, -1.9, r), width: base * 1.5 },
+        { d: loop(w / 2, h / 2, rx * 0.965, ry * 0.94, 1.05, -2.6, r), width: base },
+        { d: loop(w / 2, h / 2, rx * 1.03, ry * 1.08, 0.8, -0.9, r), width: base * 0.8 },
+      ];
+    }
   }
-}
-
-function rand0(r: () => number) {
-  return r() - 0.5;
 }

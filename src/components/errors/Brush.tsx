@@ -5,31 +5,27 @@ import { brushStrokes, type BrushKind } from "@/lib/brush";
 import styles from "./brush.module.css";
 
 /**
- * The three brushes. "dry" is a bristle brush dragged fast: its stroke breaks into streaks and its edge frays. "paint" is a
- * loaded one: mostly solid, with a few streaks and a frayed edge. "wet" is solid with a ragged, bleeding edge. Defined once per screen.
+ * The two brushes. "paint" is a loaded brush: mostly solid, a few streaks, a frayed edge (for the accent, which needs body to read
+ * on the page colour). "wet" is the same for ink: ragged strokes with scratches in them. Defined once per screen.
  */
 export function BrushFilters() {
   // userSpaceOnUse: a flat stroke has almost no height of its own, and a filter sized to its outline would clip it to a hair.
   const region = { filterUnits: "userSpaceOnUse" as const, x: -400, y: -400, width: 6000, height: 3000, colorInterpolationFilters: "sRGB" as const };
   return (
     <svg width="0" height="0" className={styles.defs} aria-hidden="true" focusable="false">
-      <filter id="brush-dry" {...region}>
-        <feTurbulence type="fractalNoise" baseFrequency="0.006 0.55" numOctaves="2" seed="4" result="streaks" />
-        <feColorMatrix in="streaks" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  7 0 0 0 -2.55" result="bristles" />
-        <feComposite in="SourceGraphic" in2="bristles" operator="in" result="dry" />
-        <feTurbulence type="turbulence" baseFrequency="0.05" numOctaves="3" seed="9" result="fray" />
-        <feDisplacementMap in="dry" in2="fray" scale="7" xChannelSelector="R" yChannelSelector="G" />
-      </filter>
       <filter id="brush-paint" {...region}>
-        <feTurbulence type="fractalNoise" baseFrequency="0.004 0.3" numOctaves="2" seed="7" result="streaks" />
-        <feColorMatrix in="streaks" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  6 0 0 0 -1.5" result="bristles" />
+        <feTurbulence type="fractalNoise" baseFrequency="0.004 0.75" numOctaves="2" seed="7" result="streaks" />
+        <feColorMatrix in="streaks" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  7.5 0 0 0 -2.7" result="bristles" />
         <feComposite in="SourceGraphic" in2="bristles" operator="in" result="paint" />
-        <feTurbulence type="turbulence" baseFrequency="0.035" numOctaves="3" seed="3" result="fray" />
-        <feDisplacementMap in="paint" in2="fray" scale="8" xChannelSelector="R" yChannelSelector="G" />
+        <feTurbulence type="turbulence" baseFrequency="0.07" numOctaves="3" seed="3" result="fray" />
+        <feDisplacementMap in="paint" in2="fray" scale="11" xChannelSelector="R" yChannelSelector="G" />
       </filter>
       <filter id="brush-wet" {...region}>
-        <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="4" seed="2" result="edge" />
-        <feDisplacementMap in="SourceGraphic" in2="edge" scale="9" xChannelSelector="R" yChannelSelector="G" />
+        <feTurbulence type="fractalNoise" baseFrequency="0.01 0.85" numOctaves="2" seed="2" result="streaks" />
+        <feColorMatrix in="streaks" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  7 0 0 0 -2.4" result="bristles" />
+        <feComposite in="SourceGraphic" in2="bristles" operator="in" result="scratched" />
+        <feTurbulence type="turbulence" baseFrequency="0.06" numOctaves="3" seed="5" result="fray" />
+        <feDisplacementMap in="scratched" in2="fray" scale="9" xChannelSelector="R" yChannelSelector="G" />
       </filter>
     </svg>
   );
@@ -44,23 +40,20 @@ type Size = { w: number; h: number };
  */
 export function Brush({
   kind,
-  brush = "dry",
+  brush = "paint",
   color = "var(--ink)",
   seed = 1,
   delay = 0,
   duration,
-  loop = false,
   className,
 }: {
   kind: BrushKind;
-  brush?: "dry" | "paint" | "wet";
+  brush?: "paint" | "wet";
   color?: string;
   seed?: number;
   delay?: number;
   /** Seconds to paint in; the default is quick, a long drag can be slow. */
   duration?: number;
-  /** Paint in and fade again, for ever: for pages that are waiting. */
-  loop?: boolean;
   className?: string;
 }) {
   const ref = useRef<SVGSVGElement>(null);
@@ -89,7 +82,6 @@ export function Brush({
       aria-hidden="true"
       focusable="false"
       data-brush={kind}
-      data-loop={loop || undefined}
     >
       <g filter={`url(#brush-${brush})`}>
         {strokes.map((s, i) => (
@@ -108,11 +100,11 @@ export function Brush({
 }
 
 /** Words with a brush stroke on them. */
-export function Marked({ kind, brush, color, seed, delay, duration, loop, children }: React.ComponentProps<typeof Brush> & { children: ReactNode }) {
+export function Marked({ kind, brush, color, seed, delay, duration, children }: React.ComponentProps<typeof Brush> & { children: ReactNode }) {
   return (
     <span className={styles.marked}>
       <span className={styles.words}>{children}</span>
-      <Brush kind={kind} brush={brush} color={color} seed={seed} delay={delay} duration={duration} loop={loop} />
+      <Brush kind={kind} brush={brush} color={color} seed={seed} delay={delay} duration={duration} />
     </span>
   );
 }

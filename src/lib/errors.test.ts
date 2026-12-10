@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { DOODLES } from "@/components/errors/doodles";
 import { ERROR_CODES, ERRORS, errorFor, isErrorCode } from "./errors";
 
 describe("error pages", () => {
@@ -13,7 +12,6 @@ describe("error pages", () => {
       expect(e.code).toBe(code);
       expect(e.title.length).toBeGreaterThan(3);
       expect(e.text.length).toBeGreaterThan(20);
-      for (const name of e.icons) expect(DOODLES[name], `${code}: ${name}`).toBeDefined();
     }
   });
 
@@ -26,17 +24,13 @@ describe("error pages", () => {
     }
   });
 
-  it("designs every page on its own: no two share a layout or a drawing", () => {
-    const designs = ERROR_CODES.map((c) => ERRORS[c].design);
-    expect(new Set(designs).size).toBe(designs.length);
-    const figures = ERROR_CODES.map((c) => ERRORS[c].figure).filter(Boolean);
+  it("gives every page one drawing, with its name, and no two pages share a drawing", () => {
+    for (const c of ERROR_CODES) {
+      expect(ERRORS[c].figure, String(c)).toBeTruthy();
+      expect(ERRORS[c].figureLabel?.length, String(c)).toBeGreaterThan(10);
+    }
+    const figures = ERROR_CODES.map((c) => ERRORS[c].figure);
     expect(new Set(figures).size).toBe(figures.length);
-  });
-
-  it("not every page carries a drawing and icons, and a drawing always has its name", () => {
-    const bare = ERROR_CODES.filter((c) => !ERRORS[c].figure && ERRORS[c].icons.length === 0);
-    expect(bare.length).toBeGreaterThanOrEqual(3);
-    for (const c of ERROR_CODES) expect(Boolean(ERRORS[c].figure), String(c)).toBe(Boolean(ERRORS[c].figureLabel));
   });
 
   it("never shows an em dash or an Arabic-Indic digit", () => {
