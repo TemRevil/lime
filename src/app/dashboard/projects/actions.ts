@@ -1,0 +1,151 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { requireAdmin } from "@/lib/dashboard/admin";
+import {
+  normalizeProjectInput,
+  projectInputSchema,
+  type ProjectInput,
+} from "@/lib/projects/schema";
+import { PROJECT_IMAGE_BUCKET, supabaseAdmin } from "@/lib/supabase/admin";
+
+export type ActionResult = { ok: true; id?: string } | { ok: false; error: string; issues?: Record<string, string> };
+
+function invalidate() {
+  revalidatePath("/dashboard/projects");
+  // Step 2 will read `projects` on '/', so keep its cache honest from day one.
+  revalidatePath("/");
+}
+
+function parse(input: ProjectInput) {
+  const result = projectInputSchema.safeParse(input);
+  if (result.success) return { data: normalizeProjectInput(result.data) };
+  const issues: Record<string, string> = {};
+  for (const issue of result.error.issues) {
+    const key = issue.path[0];
+    if (typeof key === "string" && !issues[key]) issues[key] = issue.message;
+  }
+  return { data: null, issues };
+}
+
+async function uniqueSlug(base: string, exceptId?: string): Promise<string> {
+  const db = supabaseAdmin();
+  let candidate = base;
+  for (let n = 2; n < 50; n++) {
+    const { data } = await db.from("projects").select("id").eq("slug", candidate).maybeSingle();
+    if (!data || data.id === exceptId) return candidate;
+    candidate = `${base}-${n}`;
+  }
+  return `${base}-${Date.now()}`;
+}
+
+export async function createProject(input: ProjectInput): Promise<ActionResult> {
+  try {
+    await requireAdmin();
+    const { data, issues } = parse(input);
+    if (!data) return { ok: false, error: "Check the highlighted fields", issues };
+
+    const db = supabaseAdmin();
+    const { count } = await db.from("projects").select("id", { count: "exact", head: true });
+    const slug = await uniqueSlug(data.slug);
+    const { data: row, error } = await db
+      .from("projects")
+      .insert({ ...data, slug, sort_order: data.sort_order || (count ?? 0) })
+      .select("id")
+      .single();
+    if (error) throw new Error(error.message);
+    invalidate();
+    return { ok: true, id: row.id as string };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Could not save the project" };
+  }
+}
+
+export async function updateProject(id: string, input: ProjectInput): Promise<ActionResult> {
+  try {
+    await requireAdmin();
+    const { data, issues } = parse(input);
+    if (!data) return { ok: false, error: "Check the highlighted fields", issues };
+    const db = supabaseAdmin();
+    const { data: existing } = await db.from("projects").select("slug").eq("id", id).maybeSingle();
+    if (existing && existing.slug !== data.slug) data.slug = await uniqueSlug(data.slug, id);
+
+    const { error } = await db.from("projects").update(data).eq("id", id);
+    if (error) throw new Error(error.message);
+    invalidate();
+    return { ok: true, id };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Could not save the project" };
+  }
+}
+
+export async function deleteProject(id: string): Promise<ActionResult> {
+  try {
+    await requireAdmin();
+    const { error } = await supabaseAdmin().from("projects").delete().eq("id", id);
+    if (error) throw new Error(error.message);
+    invalidate();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Could not delete the project" };
+  }
+}
+
+/** Persist a new display order (ids in order → sort_order 0..n-1) after a drag. */
+export async function reorderProjects(ids: string[]): Promise<ActionResult> {
+  try {
+    await requireAdmin();
+    const db = supabaseAdmin();
+    const updates = ids.map((id, i) => db.from("projects").update({ sort_order: i }).eq("id", id));
+    for (const u of updates) {
+      const { error } = await u;
+      if (error) throw new Error(error.message);
+    }
+    invalidate();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Could not reorder projects" };
+  }
+}
+
+export async function setProjectFlags(id: string, flags: { published?: boolean; featured?: boolean }): Promise<ActionResult> {
+  try {
+    await requireAdmin();
+    const { error } = await supabaseAdmin().from("projects").update(flags).eq("id", id);
+    if (error) throw new Error(error.message);
+    invalidate();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Could not update the project" };
+  }
+}
+
+/**
+ * Upload one already-compressed image (the client shrinks it first) to the public
+ * bucket and return its URL. Files arrive via FormData; the 1MB server-action cap
+ * is why compression happens on the client.
+ */
+export type UploadResult = { ok: true; url: string } | { ok: false; error: string };
+
+export async function uploadProjectImage(formData: FormData): Promise<UploadResult> {
+  try {
+    await requireAdmin();
+    const file = formData.get("file");
+    if (!(file instanceof File)) return { ok: false, error: "No file received" };
+    if (!file.type.startsWith("image/")) return { ok: false, error: "That file is not an image" };
+    if (file.size > 900_000) return { ok: false, error: "Image is still too large after compression" };
+
+    const ext = file.type === "image/webp" ? "webp" : "jpg";
+    const path = `${crypto.randomUUID()}.${ext}`;
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const { error } = await supabaseAdmin().storage
+      .from(PROJECT_IMAGE_BUCKET)
+      .upload(path, bytes, { contentType: file.type, upsert: false });
+    if (error) throw new Error(error.message);
+
+    const { data } = supabaseAdmin().storage.from(PROJECT_IMAGE_BUCKET).getPublicUrl(path);
+    return { ok: true, url: data.publicUrl };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Upload failed" };
+  }
+}

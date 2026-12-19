@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { SkipLink } from "@/components/SkipLink";
 import { interTight, spaceGrotesk } from "./fonts";
@@ -16,7 +17,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${interTight.variable} ${spaceGrotesk.variable}`}>
       {/* Browser extensions (e.g. Grammarly) add data-* attributes to <body> before hydration. */}
       <body suppressHydrationWarning>
-        <SkipLink />
+        {/* usePathname inside SkipLink is unknown only on dynamic routes (e.g. dashboard edit): stream it there, prerender it elsewhere. */}
+        <Suspense fallback={null}>
+          <SkipLink />
+        </Suspense>
         {children}
       </body>
     </html>
