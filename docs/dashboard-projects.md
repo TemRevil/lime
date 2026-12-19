@@ -1,6 +1,6 @@
 # Dashboard projects — setup guide
 
-Step 1 (this build): `projects` table + RLS, Supabase-Auth-gated server actions,
+Step 1 (this build): `projects` table + RLS, owner-password-gated server actions,
 and the `/dashboard/projects` list/form (create/edit/delete/reorder, live card
 preview, client-side image compression → Supabase Storage).
 
@@ -18,34 +18,29 @@ Copy `.env.example` values into `.env.local` locally and into Vercel
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase → Project Settings → API |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | same page |
 | `SUPABASE_SERVICE_ROLE_KEY` | same page, “service_role” secret (server only, never `NEXT_PUBLIC_`) |
-| `ADMIN_EMAILS` | optional override; comma-separated owner inboxes (defaults in code to `mohandamged70m@gmail.com` + `mohandamged70m@icloud.com`) |
+| `DASHBOARD_PASSWORD` | one long random owner password (20+ chars) for `/sign-in`; also signs the session cookie |
 
 > Note: Supabase’s new secret key (`sb_secret_…`) works as the service-role key.
 > The legacy `service_role` JWT also works.
 
-## 2. Supabase Auth (magic link)
+## 2. Owner sign-in (single password)
 
-The dashboard uses **Supabase Auth email magic links** — no password, no extra
-vendor. Only the allowlisted emails (`ADMIN_EMAILS`, defaulting to the owner
-Gmail + spare iCloud inbox) pass:
+No auth vendor, no email round-trip: `/sign-in` is one native form checked
+against `DASHBOARD_PASSWORD` (server-only env). On success it sets an
+`httpOnly` signed session cookie (`src/lib/dashboard/session.ts`, HMAC-SHA256,
+30 days). Verification in the proxy and in every server action is local crypto
+only — sign-in is instant and costs nothing.
 
-- `src/proxy.ts` sends signed-out `/dashboard` visitors to `/sign-in`, and
-  signed-in non-owners to the 403 screen.
-- `/auth/callback` exchanges the link code for a session and immediately signs
-  out any non-allowlisted email.
-- Every server action re-checks session + allowlist server-side (`requireAdmin`).
+- `src/proxy.ts` sends visitors without a valid cookie to `/sign-in`.
+- Every server action re-verifies the same cookie (`requireAdmin`).
+- Wrong passwords get a 400ms delay; the real defense is password length —
+  use 20+ random characters. Rotating `DASHBOARD_PASSWORD` invalidates all
+  sessions (the password is also the signing secret).
+- Log out from the dashboard aside; it clears the cookie.
 
-One-time Supabase dashboard setup (Authentication → Providers → Email):
-enable **Email**, keep magic-link sign-in on (password sign-in can stay off),
-and under **URL Configuration** add the redirect allowlist:
-
-- `http://localhost:3000/auth/callback` (local dev)
-- `https://<your-domain>/auth/callback` (production)
-- Also set **Site URL** to your production domain.
-
-Tip: Authentication → Settings → “Allow new users to sign up” can be turned
-off once both owner inboxes have signed in once; the allowlist check protects
-the dashboard either way.
+No Supabase Auth setup is needed anymore (no redirect-URL allowlist, no email
+templates). Supabase is still the database/storage, reached with the
+service-role key from server actions only.
 
 ## 3. Database
 
@@ -63,15 +58,12 @@ Apply the migration (Supabase CLI `supabase db push`, or paste
 ## 4. Use it
 
 1. `npm run dev`, open `/dashboard` → redirected to `/sign-in`.
-2. Enter `mohandamged70m@gmail.com` (or the iCloud spare), click the magic link
-   in your inbox. You land on `/dashboard/projects`.
+2. Type `DASHBOARD_PASSWORD`. You land on `/dashboard/projects` immediately.
 3. **New project**: title/tagline/category + one tech tag saves a draft in under
    a minute; Publish additionally requires a cover image.
 4. Images are resized to ≤1600px and compressed (WebP) in the browser before
    upload. Gallery images can be drag-reordered; list rows reorder via “⠿”.
 
-Local note: with `npx supabase start`, magic-link emails are printed in the
-local Studio/mailpit (usually http://127.0.0.1:54324) instead of being sent.
 
 ## Not in step 1
 

@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { supabaseBrowser } from "@/lib/supabase/client";
+import { usePathname } from "next/navigation";
+import { logoutAction } from "@/app/sign-in/actions";
 import { DROP, dropTarget, type Box } from "@/lib/drop";
 import { glassOutline } from "@/lib/glass";
 import { INTENT, intent } from "@/lib/intent";
@@ -37,12 +37,7 @@ const toPoints = (pts: [number, number][]) => pts.map(([x, y]) => `${x.toFixed(1
 export function Aside() {
   const [open, setOpen] = useState(true);
   const pathname = usePathname();
-  const router = useRouter();
   const [current, setCurrent] = useState<(typeof NAV)[number]["id"]>("sections");
-  const authConfigured = Boolean(
-    process.env.NEXT_PUBLIC_SUPABASE_URL &&
-      (process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY),
-  );
   const isActive = (id: (typeof NAV)[number]["id"]) =>
     id === "projects" ? pathname.startsWith("/dashboard/projects") : current === id && !pathname.startsWith("/dashboard/projects");
   const panel = useRef<HTMLElement>(null);
@@ -255,21 +250,12 @@ export function Aside() {
             ),
           )}
         </nav>
-        <button
-          type="button"
-          className={`${styles.item} ${styles.logout}`}
-          aria-label="Log out"
-          disabled={!authConfigured}
-          title={authConfigured ? undefined : "Supabase Auth is not configured yet"}
-          onClick={async () => {
-            await supabaseBrowser().auth.signOut();
-            router.push("/");
-            router.refresh();
-          }}
-        >
-          <span className={styles.icon}>{icons.logout}</span>
-          <span className={styles.label}>Log out</span>
-        </button>
+        <form action={logoutAction}>
+          <button type="submit" className={`${styles.item} ${styles.logout}`} aria-label="Log out">
+            <span className={styles.icon}>{icons.logout}</span>
+            <span className={styles.label}>Log out</span>
+          </button>
+        </form>
       </div>
       <button
         ref={handle}
