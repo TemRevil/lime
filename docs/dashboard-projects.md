@@ -17,11 +17,10 @@ Copy `.env.example` values into `.env.local` locally and into Vercel
 | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase → Project Settings → API |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | same page |
-| `SUPABASE_SERVICE_ROLE_KEY` | same page, “service_role” secret (server only, never `NEXT_PUBLIC_`) |
-| `DASHBOARD_PASSWORD` | one long random owner password (20+ chars) for `/sign-in`; also signs the session cookie |
+| `DASHBOARD_PASSWORD` | one long random owner password (20+ chars) for `/sign-in`; also signs the session cookie and is sent server-side as the `x-owner-secret` header RLS checks |
 
-> Note: Supabase’s new secret key (`sb_secret_…`) works as the service-role key.
-> The legacy `service_role` JWT also works.
+No service-role/secret key is used anywhere — only the existing publishable key
+from the table above.
 
 ## 2. Owner sign-in (single password)
 
@@ -39,17 +38,20 @@ only — sign-in is instant and costs nothing.
 - Log out from the dashboard aside; it clears the cookie.
 
 No Supabase Auth setup is needed anymore (no redirect-URL allowlist, no email
-templates). Supabase is still the database/storage, reached with the
-service-role key from server actions only.
+templates). Supabase is still the database/storage, reached from server actions
+with the publishable key + `x-owner-secret` header; RLS
+(`20261220000000_projects_owner_header_rls.sql`) compares the header's SHA-256
+hash, so the public anon key alone cannot write. Rotating the password means
+updating that hash in a new migration.
 
 ## 3. Database
 
-Apply the migration (Supabase CLI `supabase db push`, or paste
-`supabase/migrations/20261219000000_projects.sql` into the SQL editor). It creates:
+Apply both migrations in order (Supabase CLI `supabase db push`, or paste each
+SQL file into the SQL editor). Together they create:
 
-- `public.projects` with RLS: public may `SELECT` only `published = true`; there
-  are **no** anon/authenticated write policies — writes use the service-role key
-  from server actions after the Supabase Auth owner check.
+- `public.projects` with RLS: public may `SELECT` only `published = true`;
+  inserts/updates/deletes require the `x-owner-secret` header (the dashboard
+  password) — the publishable key alone is read-only for drafts.
 - The public Storage bucket `project-images` (public read; uploads from the
   server only).
 - Copies of the old sample `entries` projects as **unpublished drafts** (slugs

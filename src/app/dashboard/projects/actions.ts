@@ -7,7 +7,7 @@ import {
   projectInputSchema,
   type ProjectInput,
 } from "@/lib/projects/schema";
-import { PROJECT_IMAGE_BUCKET, supabaseAdmin } from "@/lib/supabase/admin";
+import { PROJECT_IMAGE_BUCKET, supabaseDashboard } from "@/lib/supabase/dashboard";
 
 export type ActionResult = { ok: true; id?: string } | { ok: false; error: string; issues?: Record<string, string> };
 
@@ -29,7 +29,7 @@ function parse(input: ProjectInput) {
 }
 
 async function uniqueSlug(base: string, exceptId?: string): Promise<string> {
-  const db = supabaseAdmin();
+  const db = supabaseDashboard();
   let candidate = base;
   for (let n = 2; n < 50; n++) {
     const { data } = await db.from("projects").select("id").eq("slug", candidate).maybeSingle();
@@ -45,7 +45,7 @@ export async function createProject(input: ProjectInput): Promise<ActionResult> 
     const { data, issues } = parse(input);
     if (!data) return { ok: false, error: "Check the highlighted fields", issues };
 
-    const db = supabaseAdmin();
+    const db = supabaseDashboard();
     const { count } = await db.from("projects").select("id", { count: "exact", head: true });
     const slug = await uniqueSlug(data.slug);
     const { data: row, error } = await db
@@ -66,7 +66,7 @@ export async function updateProject(id: string, input: ProjectInput): Promise<Ac
     await requireAdmin();
     const { data, issues } = parse(input);
     if (!data) return { ok: false, error: "Check the highlighted fields", issues };
-    const db = supabaseAdmin();
+    const db = supabaseDashboard();
     const { data: existing } = await db.from("projects").select("slug").eq("id", id).maybeSingle();
     if (existing && existing.slug !== data.slug) data.slug = await uniqueSlug(data.slug, id);
 
@@ -82,7 +82,7 @@ export async function updateProject(id: string, input: ProjectInput): Promise<Ac
 export async function deleteProject(id: string): Promise<ActionResult> {
   try {
     await requireAdmin();
-    const { error } = await supabaseAdmin().from("projects").delete().eq("id", id);
+    const { error } = await supabaseDashboard().from("projects").delete().eq("id", id);
     if (error) throw new Error(error.message);
     invalidate();
     return { ok: true };
@@ -95,7 +95,7 @@ export async function deleteProject(id: string): Promise<ActionResult> {
 export async function reorderProjects(ids: string[]): Promise<ActionResult> {
   try {
     await requireAdmin();
-    const db = supabaseAdmin();
+    const db = supabaseDashboard();
     const updates = ids.map((id, i) => db.from("projects").update({ sort_order: i }).eq("id", id));
     for (const u of updates) {
       const { error } = await u;
@@ -111,7 +111,7 @@ export async function reorderProjects(ids: string[]): Promise<ActionResult> {
 export async function setProjectFlags(id: string, flags: { published?: boolean; featured?: boolean }): Promise<ActionResult> {
   try {
     await requireAdmin();
-    const { error } = await supabaseAdmin().from("projects").update(flags).eq("id", id);
+    const { error } = await supabaseDashboard().from("projects").update(flags).eq("id", id);
     if (error) throw new Error(error.message);
     invalidate();
     return { ok: true };
@@ -138,12 +138,12 @@ export async function uploadProjectImage(formData: FormData): Promise<UploadResu
     const ext = file.type === "image/webp" ? "webp" : "jpg";
     const path = `${crypto.randomUUID()}.${ext}`;
     const bytes = new Uint8Array(await file.arrayBuffer());
-    const { error } = await supabaseAdmin().storage
+    const { error } = await supabaseDashboard().storage
       .from(PROJECT_IMAGE_BUCKET)
       .upload(path, bytes, { contentType: file.type, upsert: false });
     if (error) throw new Error(error.message);
 
-    const { data } = supabaseAdmin().storage.from(PROJECT_IMAGE_BUCKET).getPublicUrl(path);
+    const { data } = supabaseDashboard().storage.from(PROJECT_IMAGE_BUCKET).getPublicUrl(path);
     return { ok: true, url: data.publicUrl };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "Upload failed" };
