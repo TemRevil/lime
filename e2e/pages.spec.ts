@@ -41,6 +41,125 @@ test("the language switch sits in the dock, as a short label", async ({ page }) 
   await expect(switchToArabic).toHaveText("ع"); // the short label, not the full language name
 });
 
+test.describe("the stack section", () => {
+  test("floats every item's logo over the section, under the title, with a palm's shadow in the corner", async ({ page }) => {
+    await page.goto("/#stack", { waitUntil: "networkidle" });
+    await expect(page.locator('[data-boot="done"]')).toHaveCount(1, { timeout: 40_000 });
+    const stack = page.locator("#stack");
+    const marks = stack.getByRole("img");
+    // Twelve items in the seed: eleven logos and REST's braces mark, each named for a screen reader.
+    await expect(marks).toHaveCount(12);
+    await expect(stack.getByRole("img", { name: "React" })).toHaveAttribute("src", "/stack/react.svg");
+    await expect(stack.getByRole("img", { name: "REST" })).toHaveText("{REST}");
+
+    const view = page.viewportSize()!;
+    const title = (await stack.locator("h1").boundingBox())!;
+    const boxes = await marks.evaluateAll((els) => els.map((el) => el.closest("li")!.getBoundingClientRect().toJSON()));
+    for (const b of boxes) {
+      expect(b.width).toBeGreaterThan(40);
+      expect(b.left).toBeGreaterThanOrEqual(0);
+      expect(b.right).toBeLessThanOrEqual(view.width);
+      expect(b.top).toBeGreaterThan(title.y + title.height);
+      expect(b.bottom).toBeLessThan(view.height - 56); // clear of the dock
+    }
+
+    // The palm hangs from the top corner; once its canvas has drawn, it takes over from the still picture.
+    const palm = stack.locator('canvas[data-palm="live"]');
+    await expect(palm).toHaveAttribute("aria-hidden", "true");
+    const p = (await palm.boundingBox())!;
+    expect(p.y).toBeLessThanOrEqual(1);
+    expect(Math.abs(p.x + p.width - view.width)).toBeLessThanOrEqual(1);
+    const still = stack.locator("img[data-still-palm]");
+    await expect(still).toHaveAttribute("data-still-palm", "replaced");
+    expect(await still.evaluate((el) => getComputedStyle(el).opacity)).toBe("0");
+  });
+
+  test("the palm's shadow moves in the air: the fronds swing, the corner they hang from holds still", async ({ page }) => {
+    await page.goto("/#stack", { waitUntil: "networkidle" });
+    await expect(page.locator('[data-boot="done"]')).toHaveCount(1, { timeout: 40_000 });
+    const palm = page.locator('#stack canvas[data-palm="live"]');
+    await expect(palm).toHaveCount(1, { timeout: 15_000 });
+    // Ink coverage of the canvas, in a grid of cells: what moves is where the fronds are.
+    const cells = () =>
+      palm.evaluate((c: HTMLCanvasElement) => {
+        const copy = document.createElement("canvas");
+        copy.width = 40;
+        copy.height = 16;
+        const ctx = copy.getContext("2d")!;
+        ctx.drawImage(c, 0, 0, 40, 16);
+        const d = ctx.getImageData(0, 0, 40, 16).data;
+        return Array.from({ length: 40 * 16 }, (_, i) => d[i * 4 + 3]);
+      });
+    await page.waitForTimeout(3000); // past the air's rise from still
+    const a = await cells();
+    expect(Math.max(...a), "the canvas draws the fronds").toBeGreaterThan(150);
+    let moved = 0;
+    await expect
+      .poll(
+        async () => {
+          const b = await cells();
+          moved = a.reduce((n, v, i) => n + (Math.abs(v - b[i]) > 12 ? 1 : 0), 0);
+          return moved;
+        },
+        { timeout: 15_000 },
+      )
+      .toBeGreaterThan(8);
+    // The top-right corner, where the fronds come from, barely moves.
+    const b = await cells();
+    const corner = (xs: number[]) => xs.filter((_, i) => i % 40 >= 37 && Math.floor(i / 40) < 2);
+    corner(a).forEach((v, i) => expect(Math.abs(v - corner(b)[i])).toBeLessThan(25));
+  });
+
+  test("for reduced motion the palm is the still picture: no canvas takes over", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/#stack", { waitUntil: "networkidle" });
+    await expect(page.locator('[data-boot="done"]')).toHaveCount(1, { timeout: 40_000 });
+    await page.waitForTimeout(1500);
+    await expect(page.locator('#stack canvas[data-palm="live"]')).toHaveCount(0);
+    const still = page.locator("#stack img[src='/stack/palm-shadow.webp']");
+    expect(await still.evaluate((el) => getComputedStyle(el).opacity)).not.toBe("0");
+    // The fronds still cast their softer shadow on the wall.
+    expect(await still.evaluate((el) => getComputedStyle(el).filter)).toContain("drop-shadow");
+  });
+
+  test("hovering a logo shows its name in a frosted tooltip, and leaving hides it", async ({ page }) => {
+    await page.goto("/#stack", { waitUntil: "networkidle" });
+    await expect(page.locator('[data-boot="done"]')).toHaveCount(1, { timeout: 40_000 });
+    const logo = page.locator("#stack li").filter({ has: page.getByRole("img", { name: "Docker" }) });
+    const tip = logo.locator("[data-tip]");
+    const opacity = () => tip.evaluate((el) => Number(getComputedStyle(el).opacity));
+    await expect(tip).toHaveText("Docker");
+    expect(await opacity()).toBe(0);
+    // No native tooltip on top of ours.
+    await expect(logo).not.toHaveAttribute("title");
+
+    await logo.hover();
+    await expect.poll(opacity, { timeout: 5_000 }).toBe(1);
+    expect(await tip.evaluate((el) => getComputedStyle(el).backdropFilter)).toContain("blur");
+    // It sits above the logo, centred on it.
+    const t = (await tip.boundingBox())!;
+    const l = (await logo.boundingBox())!;
+    expect(t.y + t.height).toBeLessThanOrEqual(l.y + 1);
+    expect(Math.abs(t.x + t.width / 2 - (l.x + l.width / 2))).toBeLessThanOrEqual(2);
+
+    await page.mouse.move(5, 400);
+    await expect.poll(opacity, { timeout: 5_000 }).toBe(0);
+  });
+
+  test("the logos drift on their own, and hold still for reduced motion", async ({ page }) => {
+    await page.goto("/#stack", { waitUntil: "networkidle" });
+    await expect(page.locator('[data-boot="done"]')).toHaveCount(1, { timeout: 40_000 });
+    const drift = () => page.locator("#stack li span").first().evaluate((el) => getComputedStyle(el).transform);
+    const first = await drift();
+    await expect.poll(drift, { timeout: 15_000 }).not.toBe(first);
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const still = await drift();
+    await page.waitForTimeout(1500);
+    expect(await drift()).toBe(still);
+  });
+});
+
 test("the dashboard sits on the site background and says what to set up", async ({ page }) => {
   await page.goto("/dashboard");
   await expect(page).toHaveTitle("Dashboard");

@@ -69,6 +69,21 @@ describe("createStepGate", () => {
     expect(steps).toBe(0);
   });
 
+  it("judges a gesture by when its events were made, so a busy page delivering them late never makes a second step", () => {
+    const { gate, advance } = setup();
+    // One flick, 25 events made 4 ms apart. The page is busy: the first few arrive at once, the step runs and ends,
+    // and the rest of the same flick trickle in afterwards, four per slow frame (150 ms apart).
+    const made = Array.from({ length: 25 }, (_, i) => i * 4);
+    const steps = made.slice(0, 5).map((at) => gate.push(50, false, at));
+    advance(1600);
+    gate.unlock();
+    made.slice(5).forEach((at, i) => {
+      if (i % 4 === 0) advance(150);
+      steps.push(gate.push(50, false, at));
+    });
+    expect(sum(steps)).toBe(1);
+  });
+
   it("frees input after timeoutMs even if unlock() is never called", () => {
     const { gate, advance } = setup();
     expect(gate.push(200)).toBe(1);

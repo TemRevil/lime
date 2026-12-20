@@ -12,8 +12,11 @@ export type StepGate = {
   /**
    * `interrupt` says a step in flight may be cut short: while locked, a deliberate flick the other way still counts;
    * more of the same direction never does.
+   * `at` is when the event was made (`WheelEvent.timeStamp`), on the same clock as `now`. Gestures are judged by it,
+   * not by when the event is handled: a busy page hands a flick over late and spaced out, and spacing measured on
+   * arrival would split one flick into two steps.
    */
-  push(deltaY: number, interrupt?: boolean): -1 | 0 | 1;
+  push(deltaY: number, interrupt?: boolean, at?: number): -1 | 0 | 1;
   unlock(): void;
 };
 
@@ -27,8 +30,8 @@ export function createStepGate({ threshold, timeoutMs, quietMs, now }: StepGateO
   let counter = 0;
 
   return {
-    push(deltaY, interrupt = false) {
-      const t = now();
+    push(deltaY, interrupt = false, at) {
+      const t = at ?? now();
       const gap = t - lastEventAt;
       lastEventAt = t;
       if (gap >= quietMs) counter = 0;

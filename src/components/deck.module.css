@@ -138,54 +138,166 @@
 
 /* ---------- stack ---------- */
 
-.stackGrid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
+/* Brand logos floating over the section, a palm's shadow falling in from the top corner (Stack.tsx, lib/stackField.ts).
+   The content box is not positioned here, so the palm and, on the stepped layout, the field are placed against the
+   whole section, not the content column. */
+.stackContent {
+  position: static;
+}
+
+/* Phone: the logos get a box of their own under the title, three staggered columns filling the rest of the screen;
+   the field itself is not positioned, so the palm hangs from the section's corner. */
+.stackField {
+  --size: 56px;
   width: 100%;
 }
 
-.stackGroup .label {
-  margin-bottom: 14px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--ink);
+.palm {
+  position: absolute;
+  top: 0;
+  inset-inline-end: 0;
+  z-index: 0;
+  width: min(66vw, 460px);
+  height: auto;
+  opacity: 0.9;
+  /* The fronds' own softer shadow, thrown down and away from the corner onto the wall behind. */
+  filter: drop-shadow(-26px 34px 18px color-mix(in srgb, var(--ink) 30%, transparent));
+  pointer-events: none;
+  user-select: none;
 }
 
-.stackGroup ul {
+/* The palm in the air (Palm.tsx): the canvas draws the soft shadow itself, so no CSS filter there (one would be redone
+   every frame). It stays out of sight until its first frame, then the still picture under it steps aside. */
+.palmLive {
+  aspect-ratio: 1600 / 668;
+  filter: none;
+}
+
+.palmLive[data-palm="waiting"],
+.palm[data-still-palm="replaced"] {
+  opacity: 0;
+}
+
+/* The fronds hang from the corner the title is not in. */
+.deck[data-locale="ar"] .palm {
+  transform: scaleX(-1);
+}
+
+.logos {
+  position: relative;
+  height: max(calc(var(--rows) * 108px), calc(100svh - 300px));
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.stackGroup li {
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  line-height: 1.25;
+/* Margins, not a transform, centre each logo on its place: the entrance blur animates this element's transform. */
+.logo {
+  position: absolute;
+  inset-inline-start: var(--nx);
+  top: var(--ny);
+  width: var(--size);
+  height: var(--size);
+  margin-inline-start: calc(var(--size) / -2);
+  margin-top: calc(var(--size) / -2);
 }
 
-/* ---------- testimonials ---------- */
-
-.quotes {
+.float {
   display: grid;
-  gap: 16px;
+  place-items: center;
   width: 100%;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  height: 100%;
+  transform: rotate(var(--tilt));
+  animation: float var(--dur) ease-in-out var(--delay) infinite alternate;
 }
 
-.quotes li {
-  padding-top: 14px;
-  border-top: 1px solid var(--ink);
+.float img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  -webkit-user-drag: none;
 }
 
-.quotes blockquote {
-  margin: 0 0 8px;
-  font-size: 18px;
-  font-weight: 500;
-  line-height: 1.25;
-  letter-spacing: -0.025em;
+.textMark {
+  font-size: calc(var(--size) * 0.44);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.logo:hover {
+  z-index: 2;
+}
+
+/* The name on hover: frosted glass in the page colour, above the logo and clear of its rise. It comes into focus
+   (blur to sharp) rather than just fading in. The blurs exist only while it is shown: twelve hidden frosted
+   tooltips over drifting logos would be redrawn every frame. */
+.tip {
+  position: absolute;
+  bottom: calc(100% + 20px);
+  /* Centred with auto margins, not a translate: the transform is the entrance's. */
+  left: -200px;
+  right: -200px;
+  width: fit-content;
+  margin-inline: auto;
+  padding: 7px 14px;
+  border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
+  box-shadow:
+    0 10px 30px -12px color-mix(in srgb, var(--ink) 35%, transparent),
+    inset 0 1px 0 color-mix(in srgb, white 60%, transparent);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 0.2s ease,
+    visibility 0s linear 0.2s;
+}
+
+.logo:hover .tip {
+  visibility: visible;
+  opacity: 1;
+  /* Prefixed first: the build keeps whichever comes last, and Chromium reads only the standard one. */
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
+  transition: none;
+  animation: tip-in 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@keyframes tip-in {
+  from {
+    opacity: 0;
+    filter: blur(6px);
+    transform: translateY(6px) scale(0.96);
+  }
+}
+
+/* A slow rise and fall with a little sway around the logo's resting tilt. */
+@keyframes float {
+  from {
+    transform: translateY(0) rotate(calc(var(--tilt) - var(--sway)));
+  }
+  to {
+    transform: translateY(calc(-1 * var(--rise))) rotate(calc(var(--tilt) + var(--sway)));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .float {
+    animation: none;
+  }
+
+  .logo:hover .tip {
+    animation: none;
+  }
 }
 
 /* ---------- github graph ---------- */
@@ -349,20 +461,32 @@
     width: min(78vw, 1180px);
   }
 
-  .stackGrid {
-    gap: clamp(20px, 3vw, 48px);
+  /* The field is the whole screen here, so the logos sit where the design puts them on it. */
+  .stackField {
+    --size: clamp(48px, 4.6vw, 92px);
+    position: absolute;
+    inset: 0;
   }
 
-  .stackGroup li {
-    font-size: clamp(18px, 1.8vw, 28px);
+  .logos {
+    position: absolute;
+    inset: 0;
+    height: auto;
   }
 
-  .quotes {
-    gap: clamp(14px, 1.6vw, 26px);
+  .palm {
+    width: min(52vw, 1000px);
   }
 
-  .quotes blockquote {
-    font-size: clamp(17px, 1.6vw, 25px);
+  .logo {
+    inset-inline-start: var(--x);
+    top: var(--y);
+  }
+
+  /* Held still where they are while not shown, and while the water draws (it shows them as they are when it starts). */
+  .slide[data-active="false"] .float,
+  .deck[data-waving] .float {
+    animation-play-state: paused;
   }
 }
 
@@ -378,9 +502,7 @@
 
 .deck[data-locale="ar"] .label,
 .deck[data-locale="ar"] .sampleTag,
-.deck[data-locale="ar"] .portraitStub,
-.deck[data-locale="ar"] .stackGroup li,
-.deck[data-locale="ar"] .quotes blockquote {
+.deck[data-locale="ar"] .portraitStub {
   letter-spacing: normal;
   text-transform: none;
 }

@@ -3,10 +3,12 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { blurIn, blurOut, revealTargets } from "@/lib/blur";
+import { pageIsQuiet } from "@/lib/quiet";
 import { useScrollReveal } from "@/hooks/useScrollReveal";
 import { detectWater } from "@/water/capabilities";
 import { edgeOrigin } from "@/water/origin";
 import { createWater, type Water } from "@/water/sim";
+import { withLiveLayers } from "@/water/liveLayers";
 import { createSnapshotCache, viewportSize, type SnapshotCache } from "@/water/snapshot";
 import type { Content } from "@/lib/content";
 import { UI, type Locale } from "@/lib/i18n";
@@ -122,6 +124,9 @@ export function Deck({
     activeIndex.current = index;
   }, [index]);
 
+  // While the water draws a still picture of the page, the live parts behind it (the stack's drift) hold still too.
+  const holdStill = (on: boolean) => deckEl.current?.toggleAttribute("data-waving", on);
+
   // The waves enter from the frame edge nearest the cursor, so remember where it is.
   useEffect(() => {
     if (!stepped) return;
@@ -151,7 +156,7 @@ export function Deck({
         const size = viewportSize();
         const order = slideEls.current.map((_, i) => i).sort((a, b) => Math.abs(a - activeIndex.current) - Math.abs(b - activeIndex.current));
         for (const i of order) {
-          while (alive && (bootPhase.current !== "done" || waterBusy.current || document.getAnimations().length > 0)) {
+          while (alive && (bootPhase.current !== "done" || waterBusy.current || !pageIsQuiet(document.getAnimations()))) {
             await new Promise((r) => setTimeout(r, 200));
           }
           if (!alive) return;
@@ -216,11 +221,14 @@ export function Deck({
       const cache = snapshots.current;
       if (!canvas || !cache) return false;
       for (let attempt = 0; attempt < 3 && !cache.get(index, size); attempt++) await cache.ensure(index, size).catch(() => undefined);
-      const incoming = cache.get(index, size);
-      if (!incoming) return false;
+      const cached = cache.get(index, size);
+      const section = slideEls.current[index];
+      if (!cached || !section) return false;
       try {
         water.current ??= createWater(canvas);
         const outgoing = loaderCanvas(size, locale === "ar" ? t.loaderWord : undefined);
+        holdStill(true);
+        const incoming = withLiveLayers(cached, section, size);
         canvas.hidden = false;
         waterBusy.current = true;
         const run = water.current.run(outgoing, incoming, { x: 0.5, y: 0.5, axis: "h" }, DROP_MS, { half: 0, bounce: false });
@@ -241,6 +249,7 @@ export function Deck({
       } finally {
         waterBusy.current = false;
         canvas.hidden = true;
+        holdStill(false);
       }
     }
 
@@ -323,11 +332,18 @@ export function Deck({
       if (!canvas || !cache) return false;
       // A section the warm-up has not reached yet is taken now (at most a moment), rather than falling back to the blur.
       for (const i of [from, index]) if (!cache.get(i, size)) await cache.ensure(i, size).catch(() => undefined);
-      const a = cache.get(from, size);
-      const b = cache.get(index, size);
-      if (!live || !a || !b) return false;
+      const cachedFrom = cache.get(from, size);
+      const cachedTo = cache.get(index, size);
+      const fromEl = slideEls.current[from];
+      const toEl = slideEls.current[index];
+      if (!live || !cachedFrom || !cachedTo || !fromEl || !toEl) return false;
       try {
         water.current ??= createWater(canvas);
+        // What moves on its own holds still while the water draws, and the water shows it where it is now: the wave
+        // starts from the section as it was left and ends on the one that opens, exactly as each carries on.
+        holdStill(true);
+        const a = withLiveLayers(cachedFrom, fromEl, size);
+        const b = withLiveLayers(cachedTo, toEl, size);
         canvas.hidden = false;
         waterBusy.current = true;
         running.current = { from, to: index };
@@ -348,6 +364,7 @@ export function Deck({
         running.current = null;
         waterBusy.current = false;
         canvas.hidden = true;
+        holdStill(false);
       }
     }
 
@@ -432,7 +449,15 @@ export function Deck({
               )}
             </div>
           ) : null}
-          <div className={s.id === "projects" ? `${styles.content} ${styles.projectContent}` : styles.content}>
+          <div
+            className={
+              s.id === "projects"
+                ? `${styles.content} ${styles.projectContent}`
+                : s.id === "stack"
+                  ? `${styles.content} ${styles.stackContent}`
+                  : styles.content
+            }
+          >
             {s.body}
           </div>
           <div className={s.id === "about" ? styles.copy : `${styles.copy} ${styles.copyTop}`}>

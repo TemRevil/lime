@@ -1,11 +1,13 @@
 import { toCanvas } from "html-to-image";
+import { isLiveLayer } from "./liveLayers";
 
 export type Size = { w: number; h: number; ratio: number };
 
 /**
  * Rasterises one section, fully revealed, as the browser draws it, including the portrait and web fonts.
  * Inactive sections are hidden with opacity 0 (not visibility, which every descendant would copy into the clone
- * as hidden and render blank), so the clone's root is forced opaque.
+ * as hidden and render blank), so the clone's root is forced opaque. Live layers are left out: a wave draws them as they
+ * are when it starts (`withLiveLayers`).
  */
 export async function snapshotSection(el: HTMLElement, { w, h, ratio }: Size): Promise<HTMLCanvasElement> {
   await document.fonts.ready;
@@ -13,6 +15,7 @@ export async function snapshotSection(el: HTMLElement, { w, h, ratio }: Size): P
     width: w,
     height: h,
     pixelRatio: ratio,
+    filter: (node) => !isLiveLayer(node),
     // Transparent pixels would read as black in the water, so paint the page colour underneath.
     backgroundColor: getComputedStyle(document.body).backgroundColor,
     style: { visibility: "visible", opacity: "1", position: "absolute", inset: "0", width: `${w}px`, height: `${h}px` },

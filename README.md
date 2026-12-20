@@ -115,6 +115,8 @@ Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) for how to se
 
 [MIT](LICENSE) © 2026 Tem Revil
 
+Stack logos: [devicon](https://github.com/devicons/devicon) (MIT) and the Node.js mark from [Simple Icons](https://simpleicons.org) (CC0). The palm shadow is cut from a licensed Freepik stock photo.
+
 ---
 
 Built by Tem Revil, with Claude as coding assistant.

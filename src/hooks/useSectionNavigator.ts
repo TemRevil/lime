@@ -148,7 +148,7 @@ export function useSectionNavigator(ids: readonly string[], locked = false): Sec
         stack.scrollTop += e.deltaY;
         return;
       }
-      const dir = gate.current.push(e.deltaY, interruptibleRef.current);
+      const dir = gate.current.push(e.deltaY, interruptibleRef.current, e.timeStamp);
       if (dir === 0) return;
       const target = nextIndex(indexRef.current, dir, count);
       if (target === indexRef.current) {

@@ -47,10 +47,13 @@ async function waterFrame(page: Page): Promise<Buffer> {
 }
 
 test("desktop step shows real water mid-transition, then settles on the live next section", async ({ browser }) => {
+  test.slow(); // two page loads and three full screenshots, one of the stack with its palm drawing in software GL
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const ref = await ctx.newPage();
   await open(ref, "#stack");
-  const toStable = await ref.screenshot();
+  // The stack's logos drift and its palm sways forever; both pictures are taken with the drift at rest and the palm
+  // masked, so only the water can differ.
+  const toStable = await ref.screenshot({ animations: "disabled", mask: [ref.locator("#stack [data-palm], #stack [data-still-palm]")] });
   await ref.close();
 
   const page = await ctx.newPage();
@@ -66,9 +69,105 @@ test("desktop step shows real water mid-transition, then settles on the live nex
   expect(diff(mid, toStable)).toBeGreaterThan(0.02);
 
   await expect(page.locator("canvas[data-water]")).toBeHidden();
-  const after = await page.screenshot();
+  const after = await page.screenshot({ animations: "disabled", mask: [page.locator("#stack [data-palm], #stack [data-still-palm]")] });
   expect(diff(after, toStable)).toBeLessThan(0.002);
   await ctx.close();
+});
+
+/**
+ * Share of pixels in the given boxes that differ noticeably between two same-sized pictures, where a pixel matching one
+ * a pixel away counts as the same: the snapshot and the screen antialias edges differently, but anything that moved by
+ * more than that still counts.
+ */
+function diffIn(a: Buffer, b: Buffer, boxes: { x: number; y: number; width: number; height: number }[]): number {
+  const A = PNG.sync.read(a);
+  const B = PNG.sync.read(b);
+  const at = (x: number, y: number, dx: number, dy: number) => {
+    const i = (y * A.width + x) * 4;
+    const j = ((y + dy) * A.width + x + dx) * 4;
+    return Math.abs(A.data[i] - B.data[j]) + Math.abs(A.data[i + 1] - B.data[j + 1]) + Math.abs(A.data[i + 2] - B.data[j + 2]);
+  };
+  let n = 0;
+  let all = 0;
+  for (const box of boxes) {
+    for (let y = Math.max(1, Math.floor(box.y)); y < Math.min(A.height - 1, box.y + box.height); y++) {
+      for (let x = Math.max(1, Math.floor(box.x)); x < Math.min(A.width - 1, box.x + box.width); x++) {
+        let d = Infinity;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) d = Math.min(d, at(x, y, dx, dy));
+        if (d > 48) n++;
+        all++;
+      }
+    }
+  }
+  return n / all;
+}
+
+test("the water leaves the stack and comes back to it as it is: its logos and palm never jump", async ({ browser }) => {
+  test.slow();
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  // The pictures each wave is given to bend (from, then to), copied as the water uploads them.
+  await page.addInitScript(() => {
+    const w = window as unknown as { __uploads?: string[] };
+    const upload = WebGL2RenderingContext.prototype.texImage2D as (...args: unknown[]) => void;
+    WebGL2RenderingContext.prototype.texImage2D = function (this: WebGL2RenderingContext, ...args: unknown[]) {
+      const source = args[args.length - 1];
+      if (w.__uploads && (this.canvas as HTMLCanvasElement).hasAttribute?.("data-water") && source instanceof HTMLCanvasElement) {
+        w.__uploads.push(source.toDataURL("image/png"));
+      }
+      return upload.apply(this, args);
+    } as typeof WebGL2RenderingContext.prototype.texImage2D;
+  });
+  const uploads = () => page.evaluate(() => (window as unknown as { __uploads?: string[] }).__uploads ?? []);
+  const png = (url: string) => Buffer.from(url.split(",")[1], "base64");
+  const boxes = (selector: string) =>
+    page.locator(selector).evaluateAll((els) =>
+      els.map((el) => {
+        const r = el.getBoundingClientRect();
+        return { x: r.x - 8, y: r.y - 8, width: r.width + 16, height: r.height + 16 };
+      }),
+    );
+
+  await open(page, "#stack");
+  // Let the palm sway on, and set every logo far along its drift and hold it there, so the stack now looks nothing like
+  // it did when the water's picture of it was first taken.
+  await page.waitForTimeout(3000);
+  await page.evaluate(() => {
+    for (const a of document.getAnimations()) {
+      const target = (a.effect as KeyframeEffect | null)?.target as Element | null;
+      if (!target?.closest("#stack li")) continue;
+      const { duration, delay, progress } = (a.effect as KeyframeEffect).getComputedTiming() as { duration: number; delay: number; progress: number };
+      a.pause();
+      // Two legs in, the drift is at its start; three legs in, at its far end: whichever is further from where it is.
+      a.currentTime = (progress < 0.5 ? 3 : 2) * duration + delay;
+    }
+    // Hold the palm too, as the deck does for a wave, so the screenshot and the wave's picture are of the same moment.
+    document.querySelector("[data-boot]")!.toggleAttribute("data-waving", true);
+    (window as unknown as { __uploads?: string[] }).__uploads = [];
+  });
+  await page.waitForTimeout(300);
+  const leaving = await page.screenshot();
+  const logos = await boxes("#stack li[data-reveal]");
+  const palm = await boxes('#stack [data-palm="live"]');
+  expect(palm, "the palm is drawn live").toHaveLength(1);
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator('nav a[aria-current="true"]')).toHaveAttribute("href", "#projects");
+  await expect(page.locator("canvas[data-water]")).toBeHidden({ timeout: 20_000 });
+  const out = await uploads();
+  expect(out.length, "the wave was given its two pictures").toBe(2);
+  expect(diffIn(png(out[0]), leaving, logos), "the wave starts from the logos where they are").toBeLessThan(0.04);
+  expect(diffIn(png(out[0]), leaving, palm), "the wave starts from the palm as it is").toBeLessThan(0.04);
+
+  // Back again: the wave ends on the stack as it was left, which is where the live stack carries on from.
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => ((window as unknown as { __uploads?: string[] }).__uploads = []));
+  await page.keyboard.press("ArrowUp");
+  await expect(page.locator('nav a[aria-current="true"]')).toHaveAttribute("href", "#stack");
+  await expect(page.locator("canvas[data-water]")).toBeHidden({ timeout: 20_000 });
+  const arrived = await page.screenshot();
+  const back = await uploads();
+  expect(back.length, "the wave was given its two pictures").toBe(2);
+  expect(diffIn(png(back[1]), arrived, logos), "the wave ends on the logos where they are").toBeLessThan(0.04);
+  await page.close();
 });
 
 test("the water frames carry the sections' text, not blank pages", async ({ browser }) => {
