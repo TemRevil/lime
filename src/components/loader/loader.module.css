@@ -19,6 +19,25 @@
   overflow: visible;
 }
 
+/* The Arabic word, typed: sized to sit where the drawn word sits (see `snapshot.ts`, which draws the same
+   size on the canvas). Fades in with fill backwards, so a script that never runs leaves it simply visible. */
+.wordText {
+  margin: 0;
+  font-size: min(12vw, 120px);
+  font-weight: 700;
+  line-height: 1.2;
+  animation: wordIn 600ms ease-out both;
+}
+
+@keyframes wordIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 /* Each letter's outline is drawn by the pen, then inked in; the next letter starts a beat later. */
 .letter {
   fill: currentColor;
@@ -52,7 +71,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .letter {
+  .letter,
+  .wordText {
     animation: none;
   }
 

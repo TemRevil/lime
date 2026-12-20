@@ -6,6 +6,32 @@ test("the first HTML holds no plain 'Loading' text, only the page colour until t
   expect(html).not.toMatch(/<p[^>]*>\s*Loading\s*<\/p>/);
 });
 
+test("the Arabic route is an Arabic document with Arabic content, and English stays at the root", async ({ request }) => {
+  const ar = await (await request.get("/ar")).text();
+  expect(ar).toContain('lang="ar" dir="rtl"');
+  expect(ar).toContain("مهند درويش");
+  expect(ar).toContain("<title>محفظة مهند درويش | مطوّر برمجيات</title>");
+
+  const en = await (await request.get("/")).text();
+  expect(en).toContain('<html lang="en"');
+  expect(en).toContain("Mohand&#x27;s Portfolio");
+});
+
+test("on /ar the site boots in Arabic: RTL, Lemonada, Arabic dock, and a way back to English", async ({ page }) => {
+  await page.goto("/ar");
+  await expect(page).toHaveTitle("محفظة مهند درويش | مطوّر برمجيات");
+  await expect(page.locator('[data-boot="done"]')).toHaveCount(1, { timeout: 40_000 });
+
+  const wrapper = page.locator('[lang="ar"]');
+  await expect(wrapper).toHaveAttribute("dir", "rtl");
+  // Lemonada reaches the titles: the deck's font stack names it first.
+  const family = await page.locator("h1").first().evaluate((el) => getComputedStyle(el).fontFamily);
+  expect(family).toContain("Lemonada");
+
+  await expect(page.locator('nav a[aria-current="true"]')).toHaveAttribute("aria-label", "من أنا");
+  await expect(page.getByRole("link", { name: "English" })).toHaveAttribute("href", "/");
+});
+
 test("the dashboard is a clean page on the site background", async ({ page }) => {
   await page.goto("/dashboard");
   await expect(page).toHaveTitle("Dashboard");

@@ -1,0 +1,920 @@
+"use client";
+
+import { useEffect, useRef, useState, type DragEvent as ReactDragEvent } from "react";
+import { useForm, useWatch, type FieldErrors } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useRouter } from "next/navigation";
+import {
+  createProject,
+  updateProject,
+  uploadProjectImage,
+} from "@/app/dashboard/projects/actions";
+import { compressImage } from "@/lib/projects/compressImage";
+import { isImageFile, planGalleryUpload, uploadFailureMessage } from "@/lib/projects/media";
+import {
+  MAX_GALLERY_IMAGES,
+  PROJECT_CATEGORIES,
+  PROJECT_STATUSES,
+  projectInputSchema,
+  slugify,
+  type ProjectInput,
+} from "@/lib/projects/schema";
+import styles from "./projects.module.css";
+
+type Props = {
+  initial: ProjectInput;
+  projectId?: string;
+  usedTags: string[];
+};
+
+type Notice = { kind: "ok" | "error"; text: string } | null;
+type UploadOutcome = { ok: true; url: string } | { ok: false; error: string };
+
+function ids(...values: Array<string | false | null | undefined>) {
+  return values.filter(Boolean).join(" ") || undefined;
+}
+
+function plural(count: number, one: string, many: string) {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+/** Wait one paint so refs exist after React commits the next state. */
+function afterPaint(run: () => void) {
+  if (typeof requestAnimationFrame === "function") requestAnimationFrame(run);
+  else setTimeout(run, 0);
+}
+
+function hasFiles(event: ReactDragEvent<HTMLElement>) {
+  return Array.from(event.dataTransfer?.types ?? []).includes("Files");
+}
+
+function leavesContainer(event: ReactDragEvent<HTMLElement>) {
+  const next = event.relatedTarget;
+  return !(next instanceof Node && event.currentTarget.contains(next));
+}
+
+function describeSkipped(rejected: File[], overflow: number) {
+  const notes: string[] = [];
+  if (rejected.length > 0) {
+    const names = rejected
+      .slice(0, 2)
+      .map((file) => `“${file.name}”`)
+      .join(", ");
+    const more = rejected.length > 2 ? ` and ${rejected.length - 2} more` : "";
+    notes.push(
+      rejected.length === 1
+        ? `${names} is not an image and was skipped.`
+        : `${names}${more} are not images and were skipped.`,
+    );
+  }
+  if (overflow > 0) {
+    notes.push(
+      `${plural(overflow, "image", "images")} skipped — the gallery holds up to ${MAX_GALLERY_IMAGES}.`,
+    );
+  }
+  return notes.join(" ");
+}
+
+export function ProjectForm({ initial, projectId, usedTags }: Props) {
+  const router = useRouter();
+  // Editing an existing project keeps its slug unless the owner edits it directly.
+  const [slugTouched, setSlugTouched] = useState(Boolean(projectId));
+  const [notice, setNotice] = useState<Notice>(null);
+  const [tagDraft, setTagDraft] = useState("");
+  const [coverBusy, setCoverBusy] = useState(false);
+  const [galleryBusy, setGalleryBusy] = useState<{ index: number; total: number; name: string } | null>(null);
+  const [coverError, setCoverError] = useState<string | null>(null);
+  const [galleryError, setGalleryError] = useState<string | null>(null);
+  const [coverOver, setCoverOver] = useState(false);
+  const [galleryOver, setGalleryOver] = useState(false);
+  const [galleryDrag, setGalleryDrag] = useState<number | null>(null);
+  const [galleryDragOver, setGalleryDragOver] = useState<number | null>(null);
+  const [submittingAction, setSubmittingAction] = useState<"draft" | "publish" | null>(null);
+
+  const coverInput = useRef<HTMLInputElement>(null);
+  const galleryInput = useRef<HTMLInputElement>(null);
+  const coverPicker = useRef<HTMLButtonElement>(null);
+  const galleryPicker = useRef<HTMLButtonElement>(null);
+  const galleryGrid = useRef<HTMLUListElement>(null);
+  const coverUploading = useRef(false);
+  const galleryUploading = useRef(false);
+  const submitLock = useRef(false);
+
+  const form = useForm<ProjectInput>({
+    resolver: zodResolver(projectInputSchema),
+    defaultValues: initial,
+    mode: "onBlur",
+  });
+  const {
+    register,
+    handleSubmit,
+    setValue,
+    setError,
+    control,
+    formState: { errors, isSubmitting },
+  } = form;
+
+  const watched = useWatch({ control });
+  const title = watched.title ?? "";
+  const tech = watched.tech ?? [];
+  const gallery = watched.gallery ?? [];
+  const featureValues = watched.features ?? [];
+  const galleryFull = gallery.length >= MAX_GALLERY_IMAGES;
+  const busy = coverBusy || galleryBusy !== null || isSubmitting || submittingAction !== null;
+  const coverMessage = coverError ?? errors.cover_url?.message ?? null;
+  const galleryMessage = galleryError ?? errors.gallery?.message ?? null;
+
+  const coverDescribedBy = ids("cover-hint", coverMessage && "cover-url-error");
+  const galleryDescribedBy = ids("gallery-hint", galleryMessage && "gallery-error");
+
+  useEffect(() => {
+    if (!slugTouched) {
+      setValue("slug", slugify(title), { shouldValidate: false });
+    }
+  }, [title, slugTouched, setValue]);
+
+  async function uploadImage(file: File): Promise<UploadOutcome> {
+    try {
+      const compressed = await compressImage(file);
+      const fd = new FormData();
+      fd.set("file", compressed);
+      const result = await uploadProjectImage(fd);
+      if (!result.ok) {
+        return { ok: false, error: uploadFailureMessage(result.error || "Upload failed") };
+      }
+      return { ok: true, url: result.url };
+    } catch (error) {
+      return {
+        ok: false,
+        error: uploadFailureMessage(error instanceof Error ? error.message : "Upload failed"),
+      };
+    }
+  }
+
+  async function onCover(files: File[] | FileList | null | undefined) {
+    const file = files ? Array.from(files)[0] : undefined;
+    if (!file || coverUploading.current || galleryUploading.current) return;
+    setCoverError(null);
+    if (!isImageFile(file)) {
+      setCoverError(`“${file.name}” is not an image. Choose a JPEG, PNG, WebP, GIF or AVIF file.`);
+      return;
+    }
+    coverUploading.current = true;
+    setCoverBusy(true);
+    try {
+      const result = await uploadImage(file);
+      if (!result.ok) {
+        setCoverError(`Couldn’t upload “${file.name}”. ${result.error}`);
+        return;
+      }
+      setValue("cover_url", result.url, { shouldValidate: true, shouldDirty: true });
+    } finally {
+      coverUploading.current = false;
+      setCoverBusy(false);
+    }
+  }
+
+  function pickCover() {
+    if (!busy) coverInput.current?.click();
+  }
+
+  function removeCover() {
+    if (busy) return;
+    setCoverError(null);
+    setValue("cover_url", "", { shouldValidate: true, shouldDirty: true });
+    afterPaint(() => coverPicker.current?.focus());
+  }
+
+  async function onGallery(files: File[] | FileList | null | undefined) {
+    if (!files || galleryUploading.current || coverUploading.current) return;
+    const incoming = Array.from(files);
+    if (incoming.length === 0) return;
+
+    setGalleryError(null);
+    const current = form.getValues("gallery") ?? [];
+    const plan = planGalleryUpload(incoming, current.length);
+    const skipped = describeSkipped(plan.rejected, plan.overflow);
+
+    if (plan.accepted.length === 0) {
+      setGalleryError(skipped || "No images to upload.");
+      return;
+    }
+
+    galleryUploading.current = true;
+    const failed: Array<{ name: string; error: string }> = [];
+    try {
+      for (let i = 0; i < plan.accepted.length; i++) {
+        const file = plan.accepted[i];
+        setGalleryBusy({ index: i + 1, total: plan.accepted.length, name: file.name });
+        const result = await uploadImage(file);
+        if (!result.ok) {
+          failed.push({ name: file.name, error: result.error });
+          continue;
+        }
+        const latest = form.getValues("gallery") ?? [];
+        if (latest.length < MAX_GALLERY_IMAGES) {
+          setValue("gallery", [...latest, result.url], { shouldValidate: true, shouldDirty: true });
+        }
+      }
+    } finally {
+      galleryUploading.current = false;
+      setGalleryBusy(null);
+    }
+
+    const notes = [skipped];
+    if (failed.length === 1) {
+      notes.push(`Couldn’t upload “${failed[0].name}”. ${failed[0].error}`);
+    } else if (failed.length > 1) {
+      notes.push(`Couldn’t upload ${failed.length} images. “${failed[0].name}”: ${failed[0].error}`);
+    }
+    const message = notes.filter(Boolean).join(" ");
+    if (message) setGalleryError(message);
+  }
+
+  function moveGallery(from: number, to: number, refocus = false) {
+    if (busy) return;
+    const current = form.getValues("gallery") ?? [];
+    if (from === to || from < 0 || to < 0 || from >= current.length || to >= current.length) return;
+    const next = [...current];
+    const [item] = next.splice(from, 1);
+    next.splice(to, 0, item);
+    setGalleryError(null);
+    setValue("gallery", next, { shouldValidate: true, shouldDirty: true });
+    if (!refocus) return;
+
+    const direction = to < from ? "earlier" : "later";
+    const opposite = direction === "earlier" ? "later" : "earlier";
+    afterPaint(() => {
+      const grid = galleryGrid.current;
+      const enabled = (action: string) =>
+        grid?.querySelector<HTMLButtonElement>(
+          `[data-gallery-action="${action}"][data-gallery-index="${to}"]:not(:disabled)`,
+        );
+      const target =
+        enabled(direction) ??
+        enabled(opposite) ??
+        grid?.querySelector<HTMLButtonElement>(`[data-gallery-remove="${to}"]`);
+      target?.focus();
+    });
+  }
+
+  function removeGallery(index: number) {
+    if (busy) return;
+    const current = form.getValues("gallery") ?? [];
+    const next = current.filter((_, j) => j !== index);
+    setGalleryError(null);
+    setValue("gallery", next, { shouldValidate: true, shouldDirty: true });
+    afterPaint(() => {
+      const target =
+        galleryGrid.current?.querySelector<HTMLButtonElement>(
+          `[data-gallery-remove="${Math.min(index, next.length - 1)}"]`,
+        ) ?? galleryPicker.current;
+      target?.focus();
+    });
+  }
+
+  function addTag(raw: string) {
+    const tag = raw.trim();
+    if (!tag || tech.includes(tag)) return;
+    setValue("tech", [...tech, tag], { shouldValidate: true });
+    setTagDraft("");
+  }
+
+  async function submit(published: boolean) {
+    if (submitLock.current || busy) return;
+    submitLock.current = true;
+    setNotice(null);
+    setSubmittingAction(published ? "publish" : "draft");
+    try {
+      setValue("published", published);
+      await handleSubmit(
+        async (values) => {
+          const payload = { ...values, published };
+          const result = projectId ? await updateProject(projectId, payload) : await createProject(payload);
+          if (!result.ok) {
+            setNotice({ kind: "error", text: result.error });
+            if (result.issues) {
+              for (const [field, message] of Object.entries(result.issues)) {
+                setError(field as keyof ProjectInput, { type: "server", message });
+              }
+            }
+            return;
+          }
+          setNotice({ kind: "ok", text: published ? "Project published." : "Draft saved." });
+          router.push("/dashboard/projects");
+          router.refresh();
+        },
+        (formErrors: FieldErrors<ProjectInput>) => {
+          const first = (Object.keys(formErrors) as Array<keyof ProjectInput>).find((key) => formErrors[key]);
+          if (first === "cover_url") afterPaint(() => coverPicker.current?.focus());
+          if (first === "gallery") afterPaint(() => galleryPicker.current?.focus());
+        },
+      )();
+    } finally {
+      submitLock.current = false;
+      setSubmittingAction(null);
+    }
+  }
+
+  const err = (name: keyof ProjectInput) =>
+    errors[name] ? (
+      <p role="alert" className={styles.error}>
+        {errors[name]?.message as string}
+      </p>
+    ) : null;
+
+  return (
+    <div className={styles.formGrid}>
+      <form
+        className={styles.form}
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+        }}
+      >
+        {notice && (
+          <p
+            role={notice.kind === "error" ? "alert" : "status"}
+            className={`${styles.toast} ${notice.kind === "error" ? styles.toastError : ""}`}
+          >
+            {notice.text}
+          </p>
+        )}
+
+        <section className={styles.section} aria-labelledby="sec-basics">
+          <h2 id="sec-basics">Basics</h2>
+          <div className={styles.fields}>
+            <div className={styles.field}>
+              <label htmlFor="title">Title *</label>
+              <input id="title" className={styles.input} {...register("title")} />
+              {err("title")}
+            </div>
+            <div className={styles.field}>
+              <label htmlFor="slug">Slug</label>
+              <input
+                id="slug"
+                className={styles.input}
+                {...register("slug", {
+                  onChange: () => setSlugTouched(true),
+                })}
+              />
+              {err("slug")}
+            </div>
+            <div className={styles.field}>
+              <label htmlFor="tagline">Tagline *</label>
+              <input id="tagline" className={styles.input} {...register("tagline")} />
+              {err("tagline")}
+            </div>
+            <div className={`${styles.fields} ${styles.two}`}>
+              <div className={styles.field}>
+                <label htmlFor="category">Category *</label>
+                <select id="category" className={styles.select} {...register("category")}>
+                  {PROJECT_CATEGORIES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+                {err("category")}
+              </div>
+              <div className={styles.field}>
+                <label htmlFor="status">Status</label>
+                <select id="status" className={styles.select} {...register("status")}>
+                  {PROJECT_STATUSES.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+                {err("status")}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className={styles.section} aria-labelledby="sec-media" aria-describedby="media-hint">
+          <h2 id="sec-media">Media</h2>
+          <p className={styles.sectionSub} id="media-hint">
+            A cover is required to publish. Gallery images appear in the details modal in this order.
+          </p>
+          <div className={styles.mediaStack}>
+            <div className={styles.mediaBlock} role="group" aria-labelledby="cover-label">
+              <span className={styles.mediaLabel} id="cover-label">
+                Cover image
+                <span className={styles.mediaPill}>Required to publish</span>
+              </span>
+              <input
+                ref={coverInput}
+                id="cover"
+                type="file"
+                accept="image/*"
+                className={styles.fileInput}
+                tabIndex={-1}
+                aria-label="Choose cover image"
+                aria-describedby={coverDescribedBy}
+                aria-invalid={Boolean(coverMessage)}
+                disabled={busy}
+                onChange={(e) => {
+                  const file = e.target.files?.[0] ?? null;
+                  e.target.value = "";
+                  void onCover(file ? [file] : null);
+                }}
+              />
+              <div
+                className={styles.coverBox}
+                data-over={coverOver}
+                onDragOver={(e) => {
+                  if (!hasFiles(e)) return;
+                  e.preventDefault();
+                  if (busy) return;
+                  if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+                  setCoverOver(true);
+                }}
+                onDragLeave={(e) => {
+                  if (leavesContainer(e)) setCoverOver(false);
+                }}
+                onDrop={(e) => {
+                  if (!hasFiles(e)) return;
+                  e.preventDefault();
+                  setCoverOver(false);
+                  if (!busy) void onCover(e.dataTransfer.files);
+                }}
+              >
+                {watched.cover_url ? (
+                  <div className={styles.coverPreview}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      className={styles.coverThumb}
+                      src={watched.cover_url}
+                      alt={`Cover preview for ${title || "this project"}`}
+                      width={320}
+                      height={200}
+                    />
+                    <div className={styles.coverMeta}>
+                      <p className={styles.coverName}>Current cover</p>
+                      <p className={styles.hint} id="cover-hint">
+                        Shown on the project card and at the top of the details modal. Drop another image here to
+                        replace it, or choose a file. Resized to 1600px and compressed before upload.
+                      </p>
+                      <div className={styles.coverActions}>
+                        <button
+                          type="button"
+                          className={`${styles.ghost} ${styles.small}`}
+                          disabled={busy}
+                          aria-describedby={coverDescribedBy}
+                          onClick={pickCover}
+                        >
+                          Replace…
+                        </button>
+                        <button
+                          type="button"
+                          className={`${styles.ghost} ${styles.small}`}
+                          disabled={busy}
+                          aria-describedby={coverDescribedBy}
+                          onClick={removeCover}
+                        >
+                          Remove cover
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    ref={coverPicker}
+                    type="button"
+                    className={styles.coverDrop}
+                    disabled={busy}
+                    aria-describedby={coverDescribedBy}
+                    onClick={pickCover}
+                  >
+                    <span className={styles.coverPlus} aria-hidden="true">
+                      +
+                    </span>
+                    <strong>Add a cover image</strong>
+                    <span className={styles.coverDropHint} id="cover-hint">
+                      Drop an image here or browse. JPEG, PNG, WebP, GIF or AVIF — resized and compressed
+                      automatically.
+                    </span>
+                  </button>
+                )}
+              </div>
+              {coverBusy ? (
+                <p className={styles.uploadStatus} role="status">
+                  Uploading cover…
+                </p>
+              ) : null}
+              {coverMessage ? (
+                <p id="cover-url-error" role="alert" className={styles.error}>
+                  {coverMessage}
+                </p>
+              ) : null}
+            </div>
+
+            <div className={styles.mediaBlock} role="group" aria-labelledby="gallery-label">
+              <div className={styles.mediaHead}>
+                <span className={styles.mediaLabel} id="gallery-label">
+                  Gallery
+                </span>
+                <span
+                  className={`${styles.mediaCount} ${galleryFull ? styles.mediaCountFull : ""}`}
+                  aria-label={`${gallery.length} of ${MAX_GALLERY_IMAGES} gallery images`}
+                >
+                  {gallery.length} / {MAX_GALLERY_IMAGES}
+                </span>
+              </div>
+              <p className={styles.galleryHint} id="gallery-hint">
+                Up to {MAX_GALLERY_IMAGES} images. Drag cards or use the arrows to reorder — the first image appears
+                first in the details modal.
+              </p>
+              {galleryFull ? (
+                <p className={styles.galleryFull}>
+                  <strong>Gallery is full.</strong> Remove an image below to add another.
+                </p>
+              ) : (
+                <button
+                  ref={galleryPicker}
+                  type="button"
+                  className={styles.galleryDrop}
+                  data-over={galleryOver}
+                  disabled={busy}
+                  aria-describedby={galleryDescribedBy}
+                  onClick={() => galleryInput.current?.click()}
+                  onDragOver={(e) => {
+                    if (!hasFiles(e)) return;
+                    e.preventDefault();
+                    if (busy) return;
+                    if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+                    setGalleryOver(true);
+                  }}
+                  onDragLeave={(e) => {
+                    if (leavesContainer(e)) setGalleryOver(false);
+                  }}
+                  onDrop={(e) => {
+                    if (!hasFiles(e)) return;
+                    e.preventDefault();
+                    setGalleryOver(false);
+                    if (!busy) void onGallery(e.dataTransfer.files);
+                  }}
+                >
+                  <span className={styles.galleryDropPlus} aria-hidden="true">
+                    +
+                  </span>
+                  <span>
+                    <strong>Add gallery images</strong> — drop them here or browse
+                  </span>
+                </button>
+              )}
+              <input
+                ref={galleryInput}
+                id="gallery"
+                type="file"
+                accept="image/*"
+                multiple
+                className={styles.fileInput}
+                tabIndex={-1}
+                aria-label="Choose gallery images"
+                aria-describedby={galleryDescribedBy}
+                aria-invalid={Boolean(galleryMessage)}
+                disabled={busy || galleryFull}
+                onChange={(e) => {
+                  const files = e.target.files ? Array.from(e.target.files) : null;
+                  e.target.value = "";
+                  void onGallery(files);
+                }}
+              />
+              {galleryBusy ? (
+                <p className={styles.uploadStatus} role="status">
+                  Uploading {galleryBusy.index} of {galleryBusy.total}: {galleryBusy.name}…
+                </p>
+              ) : null}
+              {galleryMessage ? (
+                <p id="gallery-error" role="alert" className={styles.error}>
+                  {galleryMessage}
+                </p>
+              ) : null}
+
+              {gallery.length > 0 ? (
+                <ul
+                  ref={galleryGrid}
+                  className={styles.galleryGrid}
+                  aria-label="Gallery images"
+                  aria-describedby="gallery-hint"
+                  data-over={galleryOver}
+                  onDragOver={(e) => {
+                    if (!hasFiles(e)) return;
+                    e.preventDefault();
+                    if (busy) return;
+                    if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+                    if (!galleryFull) setGalleryOver(true);
+                  }}
+                  onDragLeave={(e) => {
+                    if (leavesContainer(e)) setGalleryOver(false);
+                  }}
+                  onDrop={(e) => {
+                    if (!hasFiles(e)) return;
+                    e.preventDefault();
+                    setGalleryOver(false);
+                    if (!busy) void onGallery(e.dataTransfer.files);
+                  }}
+                >
+                  {gallery.map((url, i) => (
+                    <li
+                      key={url}
+                      className={styles.galleryCard}
+                      data-dragging={galleryDrag === i}
+                      data-over={galleryDragOver === i && galleryDrag !== i}
+                      draggable={gallery.length > 1 && !busy}
+                      onDragStart={(e) => {
+                        if (busy || gallery.length < 2) {
+                          e.preventDefault();
+                          return;
+                        }
+                        e.dataTransfer.effectAllowed = "move";
+                        e.dataTransfer.setData("text/plain", String(i));
+                        setGalleryDrag(i);
+                      }}
+                      onDragEnd={() => {
+                        setGalleryDrag(null);
+                        setGalleryDragOver(null);
+                      }}
+                      onDragOver={(e) => {
+                        if (hasFiles(e) || galleryDrag === null) return;
+                        e.preventDefault();
+                        if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+                        if (galleryDrag !== i) {
+                          setGalleryDragOver((previous) => (previous === i ? previous : i));
+                        }
+                      }}
+                      onDrop={(e) => {
+                        if (hasFiles(e)) return;
+                        e.preventDefault();
+                        e.stopPropagation();
+                        const from = galleryDrag;
+                        setGalleryDrag(null);
+                        setGalleryDragOver(null);
+                        if (from !== null && from !== i) moveGallery(from, i);
+                      }}
+                    >
+                      <div className={styles.galleryMedia}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={url}
+                          alt={`Gallery image ${i + 1}`}
+                          width={128}
+                          height={96}
+                          draggable={false}
+                        />
+                        <span className={styles.galleryIndex} aria-hidden="true">
+                          {i + 1}
+                        </span>
+                        <span className={styles.galleryGrip} aria-hidden="true" title="Drag to reorder">
+                          ⠿
+                        </span>
+                      </div>
+                      <div className={styles.galleryActions}>
+                        <button
+                          type="button"
+                          className={styles.galleryAction}
+                          data-gallery-action="earlier"
+                          data-gallery-index={i}
+                          disabled={busy || i === 0}
+                          aria-label={`Move image ${i + 1} earlier`}
+                          title="Move earlier"
+                          onClick={() => moveGallery(i, i - 1, true)}
+                        >
+                          <span aria-hidden="true">←</span>
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.galleryAction}
+                          data-gallery-action="later"
+                          data-gallery-index={i}
+                          disabled={busy || i === gallery.length - 1}
+                          aria-label={`Move image ${i + 1} later`}
+                          title="Move later"
+                          onClick={() => moveGallery(i, i + 1, true)}
+                        >
+                          <span aria-hidden="true">→</span>
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.galleryAction}
+                          data-variant="remove"
+                          data-gallery-remove={i}
+                          disabled={busy}
+                          aria-label={`Remove image ${i + 1}`}
+                          title="Remove image"
+                          onClick={() => removeGallery(i)}
+                        >
+                          <span aria-hidden="true">×</span>
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          </div>
+        </section>
+
+        <section className={styles.section} aria-labelledby="sec-tech">
+          <h2 id="sec-tech">Tech</h2>
+          <div className={styles.field}>
+            <label htmlFor="tech-input">Technologies *</label>
+            <input
+              id="tech-input"
+              className={styles.input}
+              list="used-tech"
+              value={tagDraft}
+              placeholder="Type and press Enter"
+              onChange={(e) => setTagDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === ",") {
+                  e.preventDefault();
+                  addTag(tagDraft);
+                }
+              }}
+              onBlur={() => addTag(tagDraft)}
+            />
+            <datalist id="used-tech">
+              {usedTags.map((t) => (
+                <option key={t} value={t} />
+              ))}
+            </datalist>
+            {tech.length > 0 && (
+              <div className={styles.chips}>
+                {tech.map((tag) => (
+                  <span key={tag} className={styles.chip}>
+                    {tag}
+                    <button
+                      type="button"
+                      aria-label={`Remove ${tag}`}
+                      onClick={() => setValue("tech", tech.filter((t) => t !== tag), { shouldValidate: true })}
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+            {err("tech")}
+          </div>
+        </section>
+
+        <section className={styles.section} aria-labelledby="sec-links">
+          <h2 id="sec-links">Links</h2>
+          <div className={`${styles.fields} ${styles.two}`}>
+            <div className={styles.field}>
+              <label htmlFor="live_url">Live URL</label>
+              <input id="live_url" className={styles.input} placeholder="https://…" {...register("live_url")} />
+              {err("live_url")}
+            </div>
+            <div className={styles.field}>
+              <label htmlFor="repo_url">GitHub URL</label>
+              <input id="repo_url" className={styles.input} placeholder="https://github.com/…" {...register("repo_url")} />
+              {err("repo_url")}
+            </div>
+          </div>
+        </section>
+
+        <section className={styles.section} aria-labelledby="sec-details">
+          <h2 id="sec-details">Details</h2>
+          <div className={styles.fields}>
+            <div className={styles.field}>
+              <label htmlFor="description">Description (markdown)</label>
+              <textarea id="description" className={styles.textarea} rows={8} {...register("description")} />
+              {err("description")}
+            </div>
+            <div className={`${styles.fields} ${styles.two}`}>
+              <div className={styles.field}>
+                <label htmlFor="role">Role</label>
+                <input id="role" className={styles.input} {...register("role")} />
+                {err("role")}
+              </div>
+              <div className={styles.field}>
+                <label htmlFor="year">Year</label>
+                <input id="year" className={styles.input} inputMode="numeric" placeholder="2026" {...register("year")} />
+                {err("year")}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className={styles.section} aria-labelledby="sec-case">
+          <h2 id="sec-case">Case study</h2>
+          <div className={styles.fields}>
+            <div className={styles.field}>
+              <label htmlFor="problem">Problem</label>
+              <textarea id="problem" className={styles.textarea} {...register("problem")} />
+            </div>
+            <div className={styles.field}>
+              <label htmlFor="solution">Solution</label>
+              <textarea id="solution" className={styles.textarea} {...register("solution")} />
+            </div>
+            <div className={styles.field}>
+              <span>Key features</span>
+              <div className={styles.fields}>
+                {featureValues.map((value, i) => (
+                  <div key={i} style={{ display: "flex", gap: 8 }}>
+                    <input
+                      className={styles.input}
+                      aria-label={`Feature ${i + 1}`}
+                      value={value}
+                      onChange={(e) =>
+                        setValue(
+                          "features",
+                          featureValues.map((f, j) => (j === i ? e.target.value : f)),
+                        )
+                      }
+                    />
+                    <button
+                      type="button"
+                      className={styles.ghost + " " + styles.small}
+                      onClick={() => setValue("features", featureValues.filter((_, j) => j !== i))}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  className={styles.ghost + " " + styles.small}
+                  onClick={() => setValue("features", [...featureValues, ""])}
+                >
+                  Add feature
+                </button>
+              </div>
+            </div>
+            <div className={styles.field}>
+              <label htmlFor="learnings">Learnings</label>
+              <textarea id="learnings" className={styles.textarea} {...register("learnings")} />
+            </div>
+          </div>
+        </section>
+
+        <section className={styles.section} aria-labelledby="sec-settings">
+          <h2 id="sec-settings">Settings</h2>
+          <div className={styles.checks}>
+            <label className={styles.switch}>
+              <input type="checkbox" {...register("featured")} /> Featured
+            </label>
+            <label className={styles.switch}>
+              <input type="checkbox" {...register("published")} /> Published
+            </label>
+            <div className={styles.field}>
+              <label htmlFor="sort_order">Sort order</label>
+              <input id="sort_order" type="number" min={0} className={styles.input} {...register("sort_order", { valueAsNumber: true })} />
+              {err("sort_order")}
+            </div>
+          </div>
+          <p className={styles.hint}>“Save as draft” forces unpublished; “Publish” needs a cover image.</p>
+        </section>
+
+        <div className={styles.formActions}>
+          <button type="button" className={styles.ghost} disabled={busy} onClick={() => void submit(false)}>
+            {submittingAction === "draft" ? "Saving…" : "Save as draft"}
+          </button>
+          <button type="button" className={styles.primary} disabled={busy} onClick={() => void submit(true)}>
+            {submittingAction === "publish" ? "Publishing…" : "Publish"}
+          </button>
+        </div>
+      </form>
+
+      <aside className={styles.previewCol} aria-label="Live preview">
+        <h2>Live preview</h2>
+        <article className={styles.previewCard}>
+          {watched.cover_url ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={watched.cover_url} alt="" width={340} height={212} />
+          ) : (
+            <div className={styles.thumbEmpty} style={{ width: "100%", height: 150, border: 0 }}>
+              No cover yet
+            </div>
+          )}
+          <div className={styles.previewBody}>
+            <h3>{watched.title || "Untitled project"}</h3>
+            <p>{watched.tagline || "Your tagline will appear here."}</p>
+            <p>
+              <span className={`${styles.badge} ${watched.status === "live" ? styles.badgeLive : ""}`}>
+                {watched.status}
+              </span>{" "}
+              <span className={styles.badge}>{watched.category}</span>
+            </p>
+            {tech.length > 0 && (
+              <ul className={styles.previewTags}>
+                {tech.slice(0, 4).map((t) => (
+                  <li key={t}>{t}</li>
+                ))}
+              </ul>
+            )}
+            <p className={styles.previewMeta}>
+              {gallery.length > 0
+                ? `${plural(gallery.length, "gallery image", "gallery images")} in the modal`
+                : "No gallery images yet"}
+            </p>
+          </div>
+        </article>
+      </aside>
+    </div>
+  );
+}

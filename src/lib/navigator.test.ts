@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createStepGate, nextIndex } from "./navigator";
+import { createStepGate, nextIndex, stackHasRoom } from "./navigator";
 
 function setup(over: Partial<Parameters<typeof createStepGate>[0]> = {}) {
   let t = 0;
@@ -139,5 +139,25 @@ describe("nextIndex", () => {
     expect(nextIndex(4, 1, 5)).toBe(4);
     expect(nextIndex(0, -1, 5)).toBe(0);
     expect(nextIndex(3, -1, 5)).toBe(2);
+  });
+});
+
+describe("stackHasRoom", () => {
+  const stack = { scrollTop: 200, scrollHeight: 1200, clientHeight: 400 }; // 800px of travel
+
+  it("takes the wheel while the card stack can still move that way", () => {
+    expect(stackHasRoom(stack, 100)).toBe(true);
+    expect(stackHasRoom(stack, -100)).toBe(true);
+  });
+
+  it("gives the wheel back to the section at either end", () => {
+    expect(stackHasRoom({ ...stack, scrollTop: 0 }, -100)).toBe(false);
+    expect(stackHasRoom({ ...stack, scrollTop: 800 }, 100)).toBe(false);
+    expect(stackHasRoom({ ...stack, scrollTop: 799 }, 100)).toBe(false);
+  });
+
+  it("has no room when the element cannot scroll at all", () => {
+    expect(stackHasRoom({ scrollTop: 0, scrollHeight: 400, clientHeight: 400 }, 100)).toBe(false);
+    expect(stackHasRoom(stack, 0)).toBe(false);
   });
 });

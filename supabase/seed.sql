@@ -1,6 +1,6 @@
 -- Sample content so the design can be seen and tested. Replace with real entries; set sample = false.
 insert into public.entries (kind, position, data, sample) values
-  ('about', 0, '{"name":"Your Name","role":"Software developer","intro":"Developer building calm, fast web products from first sketch to production.","bio":"A short paragraph about who you are, what you build and what you care about. Replace this text with your own."}', true),
+  ('about', 0, '{"name":"Mohand Darwish","role":"Software developer","intro":"Developer building calm, fast web products from first sketch to production.","bio":"A short paragraph about who you are, what you build and what you care about. Replace this text with your own."}', true),
   ('stack', 0, '{"group":"Frontend","items":["React","Next.js","TypeScript","CSS"]}', true),
   ('stack', 1, '{"group":"Backend","items":["Node.js","PostgreSQL","Supabase","REST"]}', true),
   ('stack', 2, '{"group":"Tooling","items":["Git","Docker","Playwright","Vercel"]}', true),

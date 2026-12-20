@@ -6,7 +6,7 @@ export function Stack({ groups }: { groups: StackGroup[] }) {
     <div className={styles.stackGrid}>
       {groups.map((g) => (
         <section key={g.group} data-reveal className={styles.stackGroup}>
-          <h3 className={styles.label}>{g.group}</h3>
+          <h2 className={styles.label}>{g.group}</h2>
           <ul role="list">
             {g.items.map((item) => (
               <li key={item}>{item}</li>

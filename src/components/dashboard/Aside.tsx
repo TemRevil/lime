@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { logoutAction } from "@/app/sign-in/actions";
 import { DROP, dropTarget, type Box } from "@/lib/drop";
 import { glassOutline } from "@/lib/glass";
 import { INTENT, intent } from "@/lib/intent";
@@ -33,7 +36,10 @@ const toPoints = (pts: [number, number][]) => pts.map(([x, y]) => `${x.toFixed(1
  */
 export function Aside() {
   const [open, setOpen] = useState(true);
+  const pathname = usePathname();
   const [current, setCurrent] = useState<(typeof NAV)[number]["id"]>("sections");
+  const isActive = (id: (typeof NAV)[number]["id"]) =>
+    id === "projects" ? pathname.startsWith("/dashboard/projects") : current === id && !pathname.startsWith("/dashboard/projects");
   const panel = useRef<HTMLElement>(null);
   const glass = useRef<HTMLDivElement>(null);
   const handle = useRef<HTMLButtonElement>(null);
@@ -216,24 +222,40 @@ export function Aside() {
       </svg>
       <div className={styles.content}>
         <nav aria-label="Dashboard sections" className={styles.nav}>
-          {NAV.map((n) => (
-            <button
-              key={n.id}
-              type="button"
-              className={styles.item}
-              aria-label={n.label}
-              aria-current={current === n.id ? "page" : undefined}
-              onClick={() => setCurrent(n.id)}
-            >
-              <span className={styles.icon}>{n.icon}</span>
-              <span className={styles.label}>{n.label}</span>
-            </button>
-          ))}
+          {NAV.map((n) =>
+            n.id === "projects" ? (
+              <Link
+                key={n.id}
+                href="/dashboard/projects"
+                className={styles.item}
+                aria-label={n.label}
+                aria-current={isActive(n.id) ? "page" : undefined}
+                onClick={() => setCurrent(n.id)}
+              >
+                <span className={styles.icon}>{n.icon}</span>
+                <span className={styles.label}>{n.label}</span>
+              </Link>
+            ) : (
+              <button
+                key={n.id}
+                type="button"
+                className={styles.item}
+                aria-label={n.label}
+                aria-current={isActive(n.id) ? "page" : undefined}
+                onClick={() => setCurrent(n.id)}
+              >
+                <span className={styles.icon}>{n.icon}</span>
+                <span className={styles.label}>{n.label}</span>
+              </button>
+            ),
+          )}
         </nav>
-        <button type="button" className={`${styles.item} ${styles.logout}`} aria-label="Log out">
-          <span className={styles.icon}>{icons.logout}</span>
-          <span className={styles.label}>Log out</span>
-        </button>
+        <form action={logoutAction}>
+          <button type="submit" className={`${styles.item} ${styles.logout}`} aria-label="Log out">
+            <span className={styles.icon}>{icons.logout}</span>
+            <span className={styles.label}>Log out</span>
+          </button>
+        </form>
       </div>
       <button
         ref={handle}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createStepGate, nextIndex } from "@/lib/navigator";
+import { createStepGate, nextIndex, stackHasRoom } from "@/lib/navigator";
 
 /** Stepped (one gesture, one section) scrolling is for mouse and trackpad on a desktop-width screen. */
 export const STEPPED_QUERY = "(pointer: fine) and (min-width: 1024px)";
@@ -137,8 +137,17 @@ export function useSectionNavigator(ids: readonly string[], locked = false): Sec
     if (!stepped) return;
 
     const onWheel = (e: WheelEvent) => {
+      // An open modal (a project's details) owns wheel and scroll; don't swallow its scrolling.
+      if (document.querySelector("dialog[open]")) return;
       e.preventDefault();
       if (lockedRef.current) return; // the step gate must not start a step that goTo would refuse
+      // The project cards scroll inside the active section. Spend the wheel there wherever the pointer is, so a flick
+      // over the section title cannot skip the cards and jump straight to the next section.
+      const stack = document.querySelector<HTMLElement>('section[data-active="true"] [data-scroll-stack]');
+      if (stack && stackHasRoom(stack, e.deltaY)) {
+        stack.scrollTop += e.deltaY;
+        return;
+      }
       const dir = gate.current.push(e.deltaY, interruptibleRef.current);
       if (dir === 0) return;
       const target = nextIndex(indexRef.current, dir, count);
@@ -150,6 +159,8 @@ export function useSectionNavigator(ids: readonly string[], locked = false): Sec
     };
 
     const onKey = (e: KeyboardEvent) => {
+      // While a modal dialog is open it handles its own keys (Escape closes it, arrows scroll it).
+      if (document.querySelector("dialog[open]")) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const el = e.target as HTMLElement | null;
       if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;

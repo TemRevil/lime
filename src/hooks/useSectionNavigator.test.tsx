@@ -1,4 +1,4 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useSectionNavigator } from "./useSectionNavigator";
 
@@ -14,9 +14,11 @@ function stubMedia(matches: boolean) {
 }
 
 function wheel(deltaY: number) {
+  const event = new WheelEvent("wheel", { deltaY, cancelable: true });
   act(() => {
-    window.dispatchEvent(new WheelEvent("wheel", { deltaY, cancelable: true }));
+    window.dispatchEvent(event);
   });
+  return event;
 }
 
 function key(k: string) {
@@ -26,6 +28,7 @@ function key(k: string) {
 }
 
 beforeEach(() => {
+  cleanup(); // no Vitest globals here, so Testing Library's automatic afterEach cleanup is not registered
   window.location.hash = "";
   window.history.replaceState(null, "", "/");
 });
@@ -157,5 +160,52 @@ describe("useSectionNavigator", () => {
     const { result } = renderHook(() => useSectionNavigator(ids));
     act(() => result.current.setActive(0));
     expect(result.current.index).toBe(2);
+  });
+
+  it("leaves wheel and keys alone while a modal dialog is open, and steps again once it closes", () => {
+    stubMedia(true);
+    const dialog = document.createElement("dialog");
+    dialog.setAttribute("open", "");
+    document.body.append(dialog);
+    try {
+      const { result } = renderHook(() => useSectionNavigator(ids));
+      const event = wheel(300);
+      // Not preventDefault'd: the modal's own scroll area keeps the wheel.
+      expect(event.defaultPrevented).toBe(false);
+      key("ArrowDown");
+      expect(result.current.index).toBe(0);
+      expect(result.current.transitioning).toBe(false);
+      dialog.removeAttribute("open");
+      wheel(300);
+      expect(result.current.index).toBe(1);
+    } finally {
+      dialog.remove();
+    }
+  });
+
+  it("spends the wheel on the active card stack before stepping the section", () => {
+    stubMedia(true);
+    window.history.replaceState(null, "", "/#projects");
+    const section = document.createElement("section");
+    section.setAttribute("data-active", "true");
+    const stack = document.createElement("div");
+    stack.setAttribute("data-scroll-stack", "");
+    Object.defineProperties(stack, {
+      scrollHeight: { value: 1000, configurable: true },
+      clientHeight: { value: 400, configurable: true },
+    });
+    section.append(stack);
+    document.body.append(section);
+    try {
+      const { result } = renderHook(() => useSectionNavigator(ids));
+      wheel(300); // a flick over the title, not over the cards
+      expect(stack.scrollTop).toBe(300);
+      expect(result.current.index).toBe(2);
+      stack.scrollTop = 600; // the cards are done
+      wheel(300);
+      expect(result.current.index).toBe(3);
+    } finally {
+      section.remove();
+    }
   });
 });

@@ -59,7 +59,8 @@ test.describe("phone", () => {
     for (const id of ["stack", "projects", "testimonials", "github"]) {
       await page.evaluate((id) => document.getElementById(id)!.scrollIntoView(), id);
       await page.waitForTimeout(500);
-      await expect(page.locator(`#${id}`)).toBeInViewport({ ratio: 0.3 });
+      // The projects section is several viewports tall (one scroll step per card), so 15% is plenty.
+      await expect(page.locator(`#${id}`)).toBeInViewport({ ratio: 0.15 });
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   });

@@ -1,0 +1,23 @@
+{
+  "name": "Mohand Darwish | Software Engineer",
+  "short_name": "Mohand",
+  "description": "Developer portfolio of Mohand Darwish.",
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#ebeee0",
+  "background_color": "#ebeee0",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

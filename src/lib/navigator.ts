@@ -78,3 +78,14 @@ export function createStepGate({ threshold, timeoutMs, quietMs, now }: StepGateO
 export function nextIndex(index: number, dir: -1 | 1, count: number): number {
   return Math.min(count - 1, Math.max(0, index + dir));
 }
+
+/** True while an inner card stack can still take this wheel before the section itself moves on. */
+export function stackHasRoom(
+  el: { scrollTop: number; scrollHeight: number; clientHeight: number },
+  deltaY: number,
+): boolean {
+  const max = el.scrollHeight - el.clientHeight;
+  if (deltaY > 0) return el.scrollTop < max - 1;
+  if (deltaY < 0) return el.scrollTop > 1;
+  return false;
+}

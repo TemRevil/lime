@@ -37,10 +37,20 @@ const ICONS: Record<string, ReactNode> = {
 type Item = { id: string; label: string };
 
 /** Icon-only section switcher along the bottom edge, with a lime glow on the screen's bottom edge that rises under the current icon. */
-export function Dock({ items, current, onGo }: { items: readonly Item[]; current: number; onGo: (i: number, e: React.MouseEvent) => void }) {
+export function Dock({
+  items,
+  current,
+  onGo,
+  label = "Sections",
+}: {
+  items: readonly Item[];
+  current: number;
+  onGo: (i: number, e: React.MouseEvent) => void;
+  label?: string;
+}) {
   const list = useRef<HTMLUListElement>(null);
   return (
-    <nav className={styles.dock} aria-label="Sections">
+    <nav className={styles.dock} aria-label={label}>
       <DockGlow list={list} current={current} className={styles.glow} />
       <ul role="list" ref={list}>
         {items.map((item, i) => (

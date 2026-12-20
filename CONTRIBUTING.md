@@ -19,7 +19,7 @@ git clone https://github.com/TemRevil/lime.git
 cd lime
 npm install
 npx supabase start
-cp .env.example .env.local   # paste the anon key from `npx supabase status`
+cp .env.example .env.local   # paste the publishable key from `npx supabase status`
 npm run dev
 ```
 

@@ -9,11 +9,14 @@ import { edgeOrigin } from "@/water/origin";
 import { createWater, type Water } from "@/water/sim";
 import { createSnapshotCache, viewportSize, type SnapshotCache } from "@/water/snapshot";
 import type { Content } from "@/lib/content";
+import { UI, type Locale } from "@/lib/i18n";
+import type { ProjectCard } from "@/lib/projects/portfolio";
 import { useSectionNavigator } from "@/hooks/useSectionNavigator";
 import { Dock } from "./Dock";
 import { Loader } from "./loader/Loader";
 import { loaderCanvas } from "./loader/snapshot";
 import { GithubGraph } from "./sections/GithubGraph";
+import { Projects } from "./sections/Projects";
 import { Stack } from "./sections/Stack";
 import { Testimonials } from "./sections/Testimonials";
 import styles from "./deck.module.css";
@@ -37,54 +40,72 @@ type SlideDef = {
   body: ReactNode;
 };
 
-export function Deck({ content, portraitSrc }: { content: Content; portraitSrc: string | null }) {
+/** The sections never change; the navigator can start before the slides that render them. */
+const SLIDE_IDS = ["about", "stack", "projects", "testimonials", "github"] as const;
+const PROJECTS_INDEX = SLIDE_IDS.indexOf("projects");
+
+export function Deck({
+  content,
+  projects,
+  portraitSrc,
+  locale = "en",
+}: {
+  content: Content;
+  /** The Projects slide's cards: published dashboard projects on `/`, static Arabic copy on `/ar`. */
+  projects: ProjectCard[];
+  portraitSrc: string | null;
+  /** Which language's chrome (nav, titles, loader) to speak; the content itself arrives already localized. */
+  locale?: Locale;
+}) {
   const { about } = content;
+  const t = UI[locale];
+
+  // Until the site has loaded, the loader covers it and nothing can be scrolled or focused.
+  const [boot, setBoot] = useState<Boot>("loading");
+  const nav = useSectionNavigator(SLIDE_IDS, boot !== "done");
+  const { index, direction, from, transitionId, stepped, transitioning, endTransition, goTo, setActive, setInterruptible } = nav;
 
   const slides = useMemo<SlideDef[]>(
     () => [
       {
         id: "about",
-        nav: "About",
+        nav: t.nav.about,
         title: about.name.split(/\s+/),
         body: null,
       },
       {
         id: "stack",
-        nav: "Stack",
-        title: ["Stack"],
+        nav: t.nav.stack,
+        title: [t.nav.stack],
         body: <Stack groups={content.stack} />,
       },
       {
         id: "projects",
-        nav: "Projects",
-        title: ["Projects"],
-        body: null,
+        nav: t.nav.projects,
+        title: [t.nav.projects],
+        body: <Projects projects={projects} contained={stepped} locale={locale} />,
       },
       {
         id: "testimonials",
-        nav: "Clients",
-        title: ["Clients"],
+        nav: t.nav.testimonials,
+        title: [t.nav.testimonials],
         body: <Testimonials items={content.testimonials} />,
       },
       {
         id: "github",
-        nav: "Commits",
-        title: ["Commits"],
-        body: <GithubGraph />,
+        nav: t.nav.github,
+        title: [t.nav.github],
+        body: <GithubGraph locale={locale} />,
       },
     ],
-    [about, content],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `t` is `UI[locale]`, a stable module object.
+    [about, content, projects, stepped, locale],
   );
 
-  const ids = useMemo(() => slides.map((s) => s.id), [slides]);
-  // Until the site has loaded, the loader covers it and nothing can be scrolled or focused.
-  const [boot, setBoot] = useState<Boot>("loading");
   const [leaving, setLeaving] = useState(false);
   // Where the boot has got to, readable from the effect that drives it (its own state changes re-run it).
   const bootPhase = useRef<Boot>("loading");
   const deckEl = useRef<HTMLDivElement>(null);
-  const nav = useSectionNavigator(ids, boot !== "done");
-  const { index, direction, from, transitionId, stepped, transitioning, endTransition, goTo, setActive, setInterruptible } = nav;
 
   // The slide on screen. During a transition it stays on the outgoing slide until that slide has blurred out.
   const [swappedId, setSwappedId] = useState(-1);
@@ -206,7 +227,7 @@ export function Deck({ content, portraitSrc }: { content: Content; portraitSrc: 
       if (!incoming) return false;
       try {
         water.current ??= createWater(canvas);
-        const outgoing = loaderCanvas(size);
+        const outgoing = loaderCanvas(size, locale === "ar" ? t.loaderWord : undefined);
         canvas.hidden = false;
         waterBusy.current = true;
         const run = water.current.run(outgoing, incoming, { x: 0.5, y: 0.5, axis: "h" }, DROP_MS, { half: 0, bounce: false });
@@ -370,11 +391,20 @@ export function Deck({ content, portraitSrc }: { content: Content; portraitSrc: 
     return () => io.disconnect();
   }, [stepped, setActive]);
 
+  // Every visit to Projects starts at the first card, including when coming back from the next section, so the
+  // cards always have to be scrolled through before the section lets go - wherever the pointer is.
+  useEffect(() => {
+    if (!stepped || index !== PROJECTS_INDEX) return;
+    const stack = slideEls.current[PROJECTS_INDEX]?.querySelector<HTMLElement>("[data-scroll-stack]");
+    if (stack) stack.scrollTop = 0;
+  }, [stepped, index]);
+
   useScrollReveal(deckEl, !stepped && boot === "done");
 
   return (
-    <div ref={deckEl} className={styles.deck} data-boot={boot}>
+    <div ref={deckEl} className={styles.deck} data-boot={boot} data-locale={locale}>
       <Dock
+        label={t.dockLabel}
         items={slides.map((s) => ({ id: s.id, label: s.nav }))}
         current={index}
         onGo={(i, e) => {
@@ -400,17 +430,23 @@ export function Deck({ content, portraitSrc }: { content: Content; portraitSrc: 
             <div className={styles.portrait}>
               {portraitSrc ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={portraitSrc} alt={`Portrait of ${about.name}`} />
+                <img src={portraitSrc} alt={t.portraitAlt(about.name)} width={817} height={1379} />
               ) : (
-                <div className={styles.portraitStub} role="img" aria-label="Portrait placeholder">
-                  <span>Portrait placeholder</span>
+                <div className={styles.portraitStub} role="img" aria-label={t.portraitPlaceholder}>
+                  <span>{t.portraitPlaceholder}</span>
                 </div>
               )}
             </div>
           ) : null}
-          <div className={styles.content}>{s.body}</div>
+          <div className={s.id === "projects" ? `${styles.content} ${styles.projectContent}` : styles.content}>
+            {s.body}
+          </div>
           <div className={s.id === "about" ? styles.copy : `${styles.copy} ${styles.copyTop}`}>
-            <h1 data-reveal className={styles.title}>
+            <h1
+              data-reveal
+              className={styles.title}
+              style={locale === "ar" && arTitleScale(s.title) < 1 ? { fontSize: `calc(var(--title) * ${arTitleScale(s.title)})` } : undefined}
+            >
               {s.title.map((line) => (
                 <span key={line}>{line}</span>
               ))}
@@ -419,7 +455,7 @@ export function Deck({ content, portraitSrc }: { content: Content; portraitSrc: 
         </section>
       ))}
 
-      {boot === "loading" ? <Loader leaving={leaving} /> : null}
+      {boot === "loading" ? <Loader leaving={leaving} locale={locale} /> : null}
 
       {stepped && waterOk ? <canvas ref={waterCanvas} data-water hidden className={styles.water} aria-hidden="true" /> : null}
     </div>
@@ -428,4 +464,17 @@ export function Deck({ content, portraitSrc }: { content: Content; portraitSrc: 
 
 function reducedMotion() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/**
+ * How much a long Arabic title shrinks to fit the line. Connected Arabic glyphs run wider per letter than
+ * Latin, so at the English title size the longest words (`المساهمات`, `المشاريع`) ran past both edges on a
+ * phone and were clipped. Short lines (the hero name) keep the full size.
+ */
+function arTitleScale(lines: string[]): number {
+  const longest = Math.max(0, ...lines.map((line) => [...line].length));
+  if (longest >= 9) return 0.62;
+  if (longest === 8) return 0.72;
+  if (longest === 7) return 0.82;
+  return 1;
 }

@@ -56,7 +56,7 @@ cd lime
 npm install
 
 npx supabase start                 # local database, seeded with sample rows
-cp .env.example .env.local         # then paste the anon key from `npx supabase status`
+cp .env.example .env.local         # then paste the publishable key from `npx supabase status`
 npm run dev                        # http://localhost:3000
 ```
 
@@ -67,7 +67,7 @@ Stop the database with `npx supabase stop`.
 | Variable | Where | What it does |
 | :-- | :-- | :-- |
 | `NEXT_PUBLIC_SUPABASE_URL` | `.env.local` | Local Supabase API, normally `http://127.0.0.1:54321` |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | `.env.local` | Public read key from `npx supabase status` |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `.env.local` | Public read key (`sb_publishable_...`) from `npx supabase status`; the legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY` still works as a fallback |
 | `GITHUB_USERNAME`, `GITHUB_TOKEN` | `.env.local` (server only) | Feeds the commit graph. Without them development shows clearly marked sample data and production shows an error with a Retry button. |
 
 **Your own content.** Edit the rows in the `entries` table (`kind`: `about`, `stack`, `project`, `testimonial`) and set `sample` to `false`. Drop your portrait at `public/portrait.webp` to replace the placeholder.

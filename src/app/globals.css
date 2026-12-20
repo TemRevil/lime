@@ -55,6 +55,16 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+/*
+ * The Arabic route (`/ar`, see `app/ar/layout.tsx`): the one `<html>` is shared with English, so the Arabic
+ * document is this wrapper — `lang="ar" dir="rtl"` on it, Lemonada in place of Inter Tight for everything
+ * inside. Latin falls back to Inter Tight, so tech names keep their original shapes.
+ */
+.arLocale {
+  --font: var(--font-lemonada), var(--font-inter-tight), "Helvetica Neue", Arial, sans-serif;
+  font-family: var(--font);
+}
+
 a {
   color: inherit;
 }
@@ -67,4 +77,49 @@ a {
 :focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 3px;
+}
+
+/* Keyboard users can bypass the dock and land on the content. Hidden until focused. */
+.skipLink {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 100;
+  padding: 10px 16px;
+  border: 1.5px solid var(--ink);
+  background: var(--bg);
+  color: var(--ink);
+  font-weight: 600;
+  transform: translateY(-160%);
+}
+
+.skipLink:focus-visible {
+  transform: translateY(0);
+}
+
+/* The other language, top corner (inline-end, so it mirrors with direction). Rendered by the root layout's
+   client links, which read the pathname to know which language is on screen. */
+.localeSwitch {
+  position: fixed;
+  top: 16px;
+  inset-inline-end: var(--pad);
+  z-index: 40;
+  padding: 6px 14px;
+  border: 1.5px solid var(--ink);
+  border-radius: 99px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.localeSwitch:hover {
+  background: var(--accent);
+}
+
+a,
+button {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: color-mix(in srgb, var(--accent) 60%, transparent);
 }
