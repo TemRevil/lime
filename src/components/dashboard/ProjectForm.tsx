@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { useForm, useWatch } from "react-hook-form";
+import { useEffect, useRef, useState, type DragEvent as ReactDragEvent } from "react";
+import { useForm, useWatch, type FieldErrors } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import {
@@ -10,7 +10,9 @@ import {
   uploadProjectImage,
 } from "@/app/dashboard/projects/actions";
 import { compressImage } from "@/lib/projects/compressImage";
+import { isImageFile, planGalleryUpload, uploadFailureMessage } from "@/lib/projects/media";
 import {
+  MAX_GALLERY_IMAGES,
   PROJECT_CATEGORIES,
   PROJECT_STATUSES,
   projectInputSchema,
@@ -26,6 +28,52 @@ type Props = {
 };
 
 type Notice = { kind: "ok" | "error"; text: string } | null;
+type UploadOutcome = { ok: true; url: string } | { ok: false; error: string };
+
+function ids(...values: Array<string | false | null | undefined>) {
+  return values.filter(Boolean).join(" ") || undefined;
+}
+
+function plural(count: number, one: string, many: string) {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+/** Wait one paint so refs exist after React commits the next state. */
+function afterPaint(run: () => void) {
+  if (typeof requestAnimationFrame === "function") requestAnimationFrame(run);
+  else setTimeout(run, 0);
+}
+
+function hasFiles(event: ReactDragEvent<HTMLElement>) {
+  return Array.from(event.dataTransfer?.types ?? []).includes("Files");
+}
+
+function leavesContainer(event: ReactDragEvent<HTMLElement>) {
+  const next = event.relatedTarget;
+  return !(next instanceof Node && event.currentTarget.contains(next));
+}
+
+function describeSkipped(rejected: File[], overflow: number) {
+  const notes: string[] = [];
+  if (rejected.length > 0) {
+    const names = rejected
+      .slice(0, 2)
+      .map((file) => `“${file.name}”`)
+      .join(", ");
+    const more = rejected.length > 2 ? ` and ${rejected.length - 2} more` : "";
+    notes.push(
+      rejected.length === 1
+        ? `${names} is not an image and was skipped.`
+        : `${names}${more} are not images and were skipped.`,
+    );
+  }
+  if (overflow > 0) {
+    notes.push(
+      `${plural(overflow, "image", "images")} skipped — the gallery holds up to ${MAX_GALLERY_IMAGES}.`,
+    );
+  }
+  return notes.join(" ");
+}
 
 export function ProjectForm({ initial, projectId, usedTags }: Props) {
   const router = useRouter();
@@ -33,10 +81,24 @@ export function ProjectForm({ initial, projectId, usedTags }: Props) {
   const [slugTouched, setSlugTouched] = useState(Boolean(projectId));
   const [notice, setNotice] = useState<Notice>(null);
   const [tagDraft, setTagDraft] = useState("");
-  const [busyImage, setBusyImage] = useState<string | null>(null);
-  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [coverBusy, setCoverBusy] = useState(false);
+  const [galleryBusy, setGalleryBusy] = useState<{ index: number; total: number; name: string } | null>(null);
+  const [coverError, setCoverError] = useState<string | null>(null);
+  const [galleryError, setGalleryError] = useState<string | null>(null);
+  const [coverOver, setCoverOver] = useState(false);
   const [galleryOver, setGalleryOver] = useState(false);
+  const [galleryDrag, setGalleryDrag] = useState<number | null>(null);
+  const [galleryDragOver, setGalleryDragOver] = useState<number | null>(null);
+  const [submittingAction, setSubmittingAction] = useState<"draft" | "publish" | null>(null);
+
+  const coverInput = useRef<HTMLInputElement>(null);
   const galleryInput = useRef<HTMLInputElement>(null);
+  const coverPicker = useRef<HTMLButtonElement>(null);
+  const galleryPicker = useRef<HTMLButtonElement>(null);
+  const galleryGrid = useRef<HTMLUListElement>(null);
+  const coverUploading = useRef(false);
+  const galleryUploading = useRef(false);
+  const submitLock = useRef(false);
 
   const form = useForm<ProjectInput>({
     resolver: zodResolver(projectInputSchema),
@@ -53,48 +115,162 @@ export function ProjectForm({ initial, projectId, usedTags }: Props) {
   } = form;
 
   const watched = useWatch({ control });
-  const title = watched.title;
+  const title = watched.title ?? "";
   const tech = watched.tech ?? [];
   const gallery = watched.gallery ?? [];
   const featureValues = watched.features ?? [];
+  const galleryFull = gallery.length >= MAX_GALLERY_IMAGES;
+  const busy = coverBusy || galleryBusy !== null || isSubmitting || submittingAction !== null;
+  const coverMessage = coverError ?? errors.cover_url?.message ?? null;
+  const galleryMessage = galleryError ?? errors.gallery?.message ?? null;
+
+  const coverDescribedBy = ids("cover-hint", coverMessage && "cover-url-error");
+  const galleryDescribedBy = ids("gallery-hint", galleryMessage && "gallery-error");
 
   useEffect(() => {
     if (!slugTouched) {
-      setValue("slug", slugify(title ?? ""), { shouldValidate: false });
+      setValue("slug", slugify(title), { shouldValidate: false });
     }
   }, [title, slugTouched, setValue]);
 
-  async function upload(file: File): Promise<string | null> {
-    setBusyImage(file.name);
+  async function uploadImage(file: File): Promise<UploadOutcome> {
     try {
       const compressed = await compressImage(file);
       const fd = new FormData();
       fd.set("file", compressed);
       const result = await uploadProjectImage(fd);
       if (!result.ok) {
-        setNotice({ kind: "error", text: result.error || "Upload failed" });
-        return null;
+        return { ok: false, error: uploadFailureMessage(result.error || "Upload failed") };
       }
-      return result.url;
+      return { ok: true, url: result.url };
+    } catch (error) {
+      return {
+        ok: false,
+        error: uploadFailureMessage(error instanceof Error ? error.message : "Upload failed"),
+      };
+    }
+  }
+
+  async function onCover(files: File[] | FileList | null | undefined) {
+    const file = files ? Array.from(files)[0] : undefined;
+    if (!file || coverUploading.current || galleryUploading.current) return;
+    setCoverError(null);
+    if (!isImageFile(file)) {
+      setCoverError(`“${file.name}” is not an image. Choose a JPEG, PNG, WebP, GIF or AVIF file.`);
+      return;
+    }
+    coverUploading.current = true;
+    setCoverBusy(true);
+    try {
+      const result = await uploadImage(file);
+      if (!result.ok) {
+        setCoverError(`Couldn’t upload “${file.name}”. ${result.error}`);
+        return;
+      }
+      setValue("cover_url", result.url, { shouldValidate: true, shouldDirty: true });
     } finally {
-      setBusyImage(null);
+      coverUploading.current = false;
+      setCoverBusy(false);
     }
   }
 
-  async function onCover(file: File | undefined) {
-    if (!file) return;
-    const url = await upload(file);
-    if (url) setValue("cover_url", url, { shouldValidate: true });
+  function pickCover() {
+    if (!busy) coverInput.current?.click();
   }
 
-  async function onGallery(files: FileList | File[]) {
-    for (const file of [...files]) {
-      const url = await upload(file);
-      if (url) {
-        const current = form.getValues("gallery") ?? [];
-        if (current.length < 12) setValue("gallery", [...current, url], { shouldValidate: true });
+  function removeCover() {
+    if (busy) return;
+    setCoverError(null);
+    setValue("cover_url", "", { shouldValidate: true, shouldDirty: true });
+    afterPaint(() => coverPicker.current?.focus());
+  }
+
+  async function onGallery(files: File[] | FileList | null | undefined) {
+    if (!files || galleryUploading.current || coverUploading.current) return;
+    const incoming = Array.from(files);
+    if (incoming.length === 0) return;
+
+    setGalleryError(null);
+    const current = form.getValues("gallery") ?? [];
+    const plan = planGalleryUpload(incoming, current.length);
+    const skipped = describeSkipped(plan.rejected, plan.overflow);
+
+    if (plan.accepted.length === 0) {
+      setGalleryError(skipped || "No images to upload.");
+      return;
+    }
+
+    galleryUploading.current = true;
+    const failed: Array<{ name: string; error: string }> = [];
+    try {
+      for (let i = 0; i < plan.accepted.length; i++) {
+        const file = plan.accepted[i];
+        setGalleryBusy({ index: i + 1, total: plan.accepted.length, name: file.name });
+        const result = await uploadImage(file);
+        if (!result.ok) {
+          failed.push({ name: file.name, error: result.error });
+          continue;
+        }
+        const latest = form.getValues("gallery") ?? [];
+        if (latest.length < MAX_GALLERY_IMAGES) {
+          setValue("gallery", [...latest, result.url], { shouldValidate: true, shouldDirty: true });
+        }
       }
+    } finally {
+      galleryUploading.current = false;
+      setGalleryBusy(null);
     }
+
+    const notes = [skipped];
+    if (failed.length === 1) {
+      notes.push(`Couldn’t upload “${failed[0].name}”. ${failed[0].error}`);
+    } else if (failed.length > 1) {
+      notes.push(`Couldn’t upload ${failed.length} images. “${failed[0].name}”: ${failed[0].error}`);
+    }
+    const message = notes.filter(Boolean).join(" ");
+    if (message) setGalleryError(message);
+  }
+
+  function moveGallery(from: number, to: number, refocus = false) {
+    if (busy) return;
+    const current = form.getValues("gallery") ?? [];
+    if (from === to || from < 0 || to < 0 || from >= current.length || to >= current.length) return;
+    const next = [...current];
+    const [item] = next.splice(from, 1);
+    next.splice(to, 0, item);
+    setGalleryError(null);
+    setValue("gallery", next, { shouldValidate: true, shouldDirty: true });
+    if (!refocus) return;
+
+    const direction = to < from ? "earlier" : "later";
+    const opposite = direction === "earlier" ? "later" : "earlier";
+    afterPaint(() => {
+      const grid = galleryGrid.current;
+      const enabled = (action: string) =>
+        grid?.querySelector<HTMLButtonElement>(
+          `[data-gallery-action="${action}"][data-gallery-index="${to}"]:not(:disabled)`,
+        );
+      const target =
+        enabled(direction) ??
+        enabled(opposite) ??
+        grid?.querySelector<HTMLButtonElement>(`[data-gallery-remove="${to}"]`);
+      target?.focus();
+    });
+  }
+
+  function removeGallery(index: number) {
+    if (busy) return;
+    const current = form.getValues("gallery") ?? [];
+    const next = current.filter((_, j) => j !== index);
+    setGalleryError(null);
+    setValue("gallery", next, { shouldValidate: true, shouldDirty: true });
+    afterPaint(() => {
+      const target =
+        galleryGrid.current?.querySelector<HTMLButtonElement>(
+          `[data-gallery-remove="${Math.min(index, next.length - 1)}"]`,
+        ) ?? galleryPicker.current;
+      target?.focus();
+    });
   }
 
   function addTag(raw: string) {
@@ -104,39 +280,48 @@ export function ProjectForm({ initial, projectId, usedTags }: Props) {
     setTagDraft("");
   }
 
-  function moveGallery(from: number, to: number) {
-    if (to < 0 || to >= gallery.length) return;
-    const next = [...gallery];
-    const [item] = next.splice(from, 1);
-    next.splice(to, 0, item);
-    setValue("gallery", next, { shouldValidate: true });
-  }
-
   async function submit(published: boolean) {
+    if (submitLock.current || busy) return;
+    submitLock.current = true;
     setNotice(null);
-    setValue("published", published);
-    await handleSubmit(async (values) => {
-      const payload = { ...values, published };
-      const result = projectId ? await updateProject(projectId, payload) : await createProject(payload);
-      if (!result.ok) {
-        setNotice({ kind: "error", text: result.error });
-        if (result.issues) {
-          for (const [field, message] of Object.entries(result.issues)) {
-            setError(field as keyof ProjectInput, { type: "server", message });
+    setSubmittingAction(published ? "publish" : "draft");
+    try {
+      setValue("published", published);
+      await handleSubmit(
+        async (values) => {
+          const payload = { ...values, published };
+          const result = projectId ? await updateProject(projectId, payload) : await createProject(payload);
+          if (!result.ok) {
+            setNotice({ kind: "error", text: result.error });
+            if (result.issues) {
+              for (const [field, message] of Object.entries(result.issues)) {
+                setError(field as keyof ProjectInput, { type: "server", message });
+              }
+            }
+            return;
           }
-        }
-        return;
-      }
-      setNotice({ kind: "ok", text: published ? "Project published." : "Draft saved." });
-      router.push("/dashboard/projects");
-      router.refresh();
-    })();
+          setNotice({ kind: "ok", text: published ? "Project published." : "Draft saved." });
+          router.push("/dashboard/projects");
+          router.refresh();
+        },
+        (formErrors: FieldErrors<ProjectInput>) => {
+          const first = (Object.keys(formErrors) as Array<keyof ProjectInput>).find((key) => formErrors[key]);
+          if (first === "cover_url") afterPaint(() => coverPicker.current?.focus());
+          if (first === "gallery") afterPaint(() => galleryPicker.current?.focus());
+        },
+      )();
+    } finally {
+      submitLock.current = false;
+      setSubmittingAction(null);
+    }
   }
 
   const err = (name: keyof ProjectInput) =>
-    errors[name] ? <p className={styles.error}>{errors[name]?.message as string}</p> : null;
-
-  const busy = isSubmitting || busyImage !== null;
+    errors[name] ? (
+      <p role="alert" className={styles.error}>
+        {errors[name]?.message as string}
+      </p>
+    ) : null;
 
   return (
     <div className={styles.formGrid}>
@@ -148,7 +333,10 @@ export function ProjectForm({ initial, projectId, usedTags }: Props) {
         }}
       >
         {notice && (
-          <p role="status" className={`${styles.toast} ${notice.kind === "error" ? styles.toastError : ""}`}>
+          <p
+            role={notice.kind === "error" ? "alert" : "status"}
+            className={`${styles.toast} ${notice.kind === "error" ? styles.toastError : ""}`}
+          >
             {notice.text}
           </p>
         )}
@@ -204,100 +392,327 @@ export function ProjectForm({ initial, projectId, usedTags }: Props) {
           </div>
         </section>
 
-        <section className={styles.section} aria-labelledby="sec-media">
+        <section className={styles.section} aria-labelledby="sec-media" aria-describedby="media-hint">
           <h2 id="sec-media">Media</h2>
-          <div className={styles.fields}>
-            <div className={styles.field}>
-              <label htmlFor="cover">Cover image{watched.published ? " *" : ""}</label>
+          <p className={styles.sectionSub} id="media-hint">
+            A cover is required to publish. Gallery images appear in the details modal in this order.
+          </p>
+          <div className={styles.mediaStack}>
+            <div className={styles.mediaBlock} role="group" aria-labelledby="cover-label">
+              <span className={styles.mediaLabel} id="cover-label">
+                Cover image
+                <span className={styles.mediaPill}>Required to publish</span>
+              </span>
               <input
+                ref={coverInput}
                 id="cover"
                 type="file"
                 accept="image/*"
-                className={styles.input}
-                onChange={(e) => void onCover(e.target.files?.[0])}
+                className={styles.fileInput}
+                tabIndex={-1}
+                aria-label="Choose cover image"
+                aria-describedby={coverDescribedBy}
+                aria-invalid={Boolean(coverMessage)}
+                disabled={busy}
+                onChange={(e) => {
+                  const file = e.target.files?.[0] ?? null;
+                  e.target.value = "";
+                  void onCover(file ? [file] : null);
+                }}
               />
-              <p className={styles.hint}>Resized/compressed automatically before upload.</p>
-              {err("cover_url")}
-              {watched.cover_url ? (
-                <p className={styles.hint}>
+              <div
+                className={styles.coverBox}
+                data-over={coverOver}
+                onDragOver={(e) => {
+                  if (!hasFiles(e)) return;
+                  e.preventDefault();
+                  if (busy) return;
+                  if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+                  setCoverOver(true);
+                }}
+                onDragLeave={(e) => {
+                  if (leavesContainer(e)) setCoverOver(false);
+                }}
+                onDrop={(e) => {
+                  if (!hasFiles(e)) return;
+                  e.preventDefault();
+                  setCoverOver(false);
+                  if (!busy) void onCover(e.dataTransfer.files);
+                }}
+              >
+                {watched.cover_url ? (
+                  <div className={styles.coverPreview}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      className={styles.coverThumb}
+                      src={watched.cover_url}
+                      alt={`Cover preview for ${title || "this project"}`}
+                      width={320}
+                      height={200}
+                    />
+                    <div className={styles.coverMeta}>
+                      <p className={styles.coverName}>Current cover</p>
+                      <p className={styles.hint} id="cover-hint">
+                        Shown on the project card and at the top of the details modal. Drop another image here to
+                        replace it, or choose a file. Resized to 1600px and compressed before upload.
+                      </p>
+                      <div className={styles.coverActions}>
+                        <button
+                          type="button"
+                          className={`${styles.ghost} ${styles.small}`}
+                          disabled={busy}
+                          aria-describedby={coverDescribedBy}
+                          onClick={pickCover}
+                        >
+                          Replace…
+                        </button>
+                        <button
+                          type="button"
+                          className={`${styles.ghost} ${styles.small}`}
+                          disabled={busy}
+                          aria-describedby={coverDescribedBy}
+                          onClick={removeCover}
+                        >
+                          Remove cover
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
                   <button
+                    ref={coverPicker}
                     type="button"
-                    className={styles.ghost + " " + styles.small}
-                    onClick={() => setValue("cover_url", "", { shouldValidate: true })}
+                    className={styles.coverDrop}
+                    disabled={busy}
+                    aria-describedby={coverDescribedBy}
+                    onClick={pickCover}
                   >
-                    Remove cover
+                    <span className={styles.coverPlus} aria-hidden="true">
+                      +
+                    </span>
+                    <strong>Add a cover image</strong>
+                    <span className={styles.coverDropHint} id="cover-hint">
+                      Drop an image here or browse. JPEG, PNG, WebP, GIF or AVIF — resized and compressed
+                      automatically.
+                    </span>
                   </button>
+                )}
+              </div>
+              {coverBusy ? (
+                <p className={styles.uploadStatus} role="status">
+                  Uploading cover…
+                </p>
+              ) : null}
+              {coverMessage ? (
+                <p id="cover-url-error" role="alert" className={styles.error}>
+                  {coverMessage}
                 </p>
               ) : null}
             </div>
 
-            <div className={styles.field}>
-              <span id="gallery-label">Gallery</span>
-              <div
-                className={styles.dropzone}
-                data-over={galleryOver}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setGalleryOver(true);
-                }}
-                onDragLeave={() => setGalleryOver(false)}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  setGalleryOver(false);
-                  void onGallery(e.dataTransfer.files);
-                }}
-              >
-                Drop images here, reorder with drag or the arrows.
-                <input
-                  ref={galleryInput}
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  aria-label="Upload gallery images"
-                  onChange={(e) => {
-                    if (e.target.files) void onGallery(e.target.files);
-                    e.target.value = "";
-                  }}
-                />
+            <div className={styles.mediaBlock} role="group" aria-labelledby="gallery-label">
+              <div className={styles.mediaHead}>
+                <span className={styles.mediaLabel} id="gallery-label">
+                  Gallery
+                </span>
+                <span
+                  className={`${styles.mediaCount} ${galleryFull ? styles.mediaCountFull : ""}`}
+                  aria-label={`${gallery.length} of ${MAX_GALLERY_IMAGES} gallery images`}
+                >
+                  {gallery.length} / {MAX_GALLERY_IMAGES}
+                </span>
               </div>
-              {gallery.length > 0 && (
-                <div className={styles.galleryGrid} aria-labelledby="gallery-label">
+              <p className={styles.galleryHint} id="gallery-hint">
+                Up to {MAX_GALLERY_IMAGES} images. Drag cards or use the arrows to reorder — the first image appears
+                first in the details modal.
+              </p>
+              {galleryFull ? (
+                <p className={styles.galleryFull}>
+                  <strong>Gallery is full.</strong> Remove an image below to add another.
+                </p>
+              ) : (
+                <button
+                  ref={galleryPicker}
+                  type="button"
+                  className={styles.galleryDrop}
+                  data-over={galleryOver}
+                  disabled={busy}
+                  aria-describedby={galleryDescribedBy}
+                  onClick={() => galleryInput.current?.click()}
+                  onDragOver={(e) => {
+                    if (!hasFiles(e)) return;
+                    e.preventDefault();
+                    if (busy) return;
+                    if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+                    setGalleryOver(true);
+                  }}
+                  onDragLeave={(e) => {
+                    if (leavesContainer(e)) setGalleryOver(false);
+                  }}
+                  onDrop={(e) => {
+                    if (!hasFiles(e)) return;
+                    e.preventDefault();
+                    setGalleryOver(false);
+                    if (!busy) void onGallery(e.dataTransfer.files);
+                  }}
+                >
+                  <span className={styles.galleryDropPlus} aria-hidden="true">
+                    +
+                  </span>
+                  <span>
+                    <strong>Add gallery images</strong> — drop them here or browse
+                  </span>
+                </button>
+              )}
+              <input
+                ref={galleryInput}
+                id="gallery"
+                type="file"
+                accept="image/*"
+                multiple
+                className={styles.fileInput}
+                tabIndex={-1}
+                aria-label="Choose gallery images"
+                aria-describedby={galleryDescribedBy}
+                aria-invalid={Boolean(galleryMessage)}
+                disabled={busy || galleryFull}
+                onChange={(e) => {
+                  const files = e.target.files ? Array.from(e.target.files) : null;
+                  e.target.value = "";
+                  void onGallery(files);
+                }}
+              />
+              {galleryBusy ? (
+                <p className={styles.uploadStatus} role="status">
+                  Uploading {galleryBusy.index} of {galleryBusy.total}: {galleryBusy.name}…
+                </p>
+              ) : null}
+              {galleryMessage ? (
+                <p id="gallery-error" role="alert" className={styles.error}>
+                  {galleryMessage}
+                </p>
+              ) : null}
+
+              {gallery.length > 0 ? (
+                <ul
+                  ref={galleryGrid}
+                  className={styles.galleryGrid}
+                  aria-label="Gallery images"
+                  aria-describedby="gallery-hint"
+                  data-over={galleryOver}
+                  onDragOver={(e) => {
+                    if (!hasFiles(e)) return;
+                    e.preventDefault();
+                    if (busy) return;
+                    if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+                    if (!galleryFull) setGalleryOver(true);
+                  }}
+                  onDragLeave={(e) => {
+                    if (leavesContainer(e)) setGalleryOver(false);
+                  }}
+                  onDrop={(e) => {
+                    if (!hasFiles(e)) return;
+                    e.preventDefault();
+                    setGalleryOver(false);
+                    if (!busy) void onGallery(e.dataTransfer.files);
+                  }}
+                >
                   {gallery.map((url, i) => (
-                    <div
-                      key={`${url}-${i}`}
-                      className={styles.galleryItem}
-                      draggable
-                      onDragStart={() => setDragIndex(i)}
-                      onDragOver={(e) => e.preventDefault()}
-                      onDrop={(e) => {
+                    <li
+                      key={url}
+                      className={styles.galleryCard}
+                      data-dragging={galleryDrag === i}
+                      data-over={galleryDragOver === i && galleryDrag !== i}
+                      draggable={gallery.length > 1 && !busy}
+                      onDragStart={(e) => {
+                        if (busy || gallery.length < 2) {
+                          e.preventDefault();
+                          return;
+                        }
+                        e.dataTransfer.effectAllowed = "move";
+                        e.dataTransfer.setData("text/plain", String(i));
+                        setGalleryDrag(i);
+                      }}
+                      onDragEnd={() => {
+                        setGalleryDrag(null);
+                        setGalleryDragOver(null);
+                      }}
+                      onDragOver={(e) => {
+                        if (hasFiles(e) || galleryDrag === null) return;
                         e.preventDefault();
-                        if (dragIndex !== null) moveGallery(dragIndex, i);
-                        setDragIndex(null);
+                        if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+                        if (galleryDrag !== i) {
+                          setGalleryDragOver((previous) => (previous === i ? previous : i));
+                        }
+                      }}
+                      onDrop={(e) => {
+                        if (hasFiles(e)) return;
+                        e.preventDefault();
+                        e.stopPropagation();
+                        const from = galleryDrag;
+                        setGalleryDrag(null);
+                        setGalleryDragOver(null);
+                        if (from !== null && from !== i) moveGallery(from, i);
                       }}
                     >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={url} alt={`Gallery ${i + 1}`} />
-                      <button
-                        type="button"
-                        aria-label={`Remove gallery image ${i + 1}`}
-                        onClick={() => setValue("gallery", gallery.filter((_, j) => j !== i))}
-                      >
-                        ×
-                      </button>
-                      <span>
-                        <button type="button" aria-label={`Move image ${i + 1} left`} onClick={() => moveGallery(i, i - 1)}>
-                          ←
+                      <div className={styles.galleryMedia}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={url}
+                          alt={`Gallery image ${i + 1}`}
+                          width={128}
+                          height={96}
+                          draggable={false}
+                        />
+                        <span className={styles.galleryIndex} aria-hidden="true">
+                          {i + 1}
+                        </span>
+                        <span className={styles.galleryGrip} aria-hidden="true" title="Drag to reorder">
+                          ⠿
+                        </span>
+                      </div>
+                      <div className={styles.galleryActions}>
+                        <button
+                          type="button"
+                          className={styles.galleryAction}
+                          data-gallery-action="earlier"
+                          data-gallery-index={i}
+                          disabled={busy || i === 0}
+                          aria-label={`Move image ${i + 1} earlier`}
+                          title="Move earlier"
+                          onClick={() => moveGallery(i, i - 1, true)}
+                        >
+                          <span aria-hidden="true">←</span>
                         </button>
-                        <button type="button" aria-label={`Move image ${i + 1} right`} onClick={() => moveGallery(i, i + 1)}>
-                          →
+                        <button
+                          type="button"
+                          className={styles.galleryAction}
+                          data-gallery-action="later"
+                          data-gallery-index={i}
+                          disabled={busy || i === gallery.length - 1}
+                          aria-label={`Move image ${i + 1} later`}
+                          title="Move later"
+                          onClick={() => moveGallery(i, i + 1, true)}
+                        >
+                          <span aria-hidden="true">→</span>
                         </button>
-                      </span>
-                    </div>
+                        <button
+                          type="button"
+                          className={styles.galleryAction}
+                          data-variant="remove"
+                          data-gallery-remove={i}
+                          disabled={busy}
+                          aria-label={`Remove image ${i + 1}`}
+                          title="Remove image"
+                          onClick={() => removeGallery(i)}
+                        >
+                          <span aria-hidden="true">×</span>
+                        </button>
+                      </div>
+                    </li>
                   ))}
-                </div>
-              )}
-              {busyImage && <p className={styles.hint}>Uploading {busyImage}…</p>}
-              {err("gallery")}
+                </ul>
+              ) : null}
             </div>
           </div>
         </section>
@@ -457,10 +872,10 @@ export function ProjectForm({ initial, projectId, usedTags }: Props) {
 
         <div className={styles.formActions}>
           <button type="button" className={styles.ghost} disabled={busy} onClick={() => void submit(false)}>
-            {isSubmitting ? "Saving…" : "Save as draft"}
+            {submittingAction === "draft" ? "Saving…" : "Save as draft"}
           </button>
           <button type="button" className={styles.primary} disabled={busy} onClick={() => void submit(true)}>
-            Publish
+            {submittingAction === "publish" ? "Publishing…" : "Publish"}
           </button>
         </div>
       </form>
@@ -470,7 +885,7 @@ export function ProjectForm({ initial, projectId, usedTags }: Props) {
         <article className={styles.previewCard}>
           {watched.cover_url ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={watched.cover_url} alt="" />
+            <img src={watched.cover_url} alt="" width={340} height={212} />
           ) : (
             <div className={styles.thumbEmpty} style={{ width: "100%", height: 150, border: 0 }}>
               No cover yet
@@ -492,6 +907,11 @@ export function ProjectForm({ initial, projectId, usedTags }: Props) {
                 ))}
               </ul>
             )}
+            <p className={styles.previewMeta}>
+              {gallery.length > 0
+                ? `${plural(gallery.length, "gallery image", "gallery images")} in the modal`
+                : "No gallery images yet"}
+            </p>
           </div>
         </article>
       </aside>

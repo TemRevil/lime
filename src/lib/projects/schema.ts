@@ -2,6 +2,7 @@ import { z } from "zod";
 
 export const PROJECT_CATEGORIES = ["web", "mobile", "open-source", "tool"] as const;
 export const PROJECT_STATUSES = ["live", "wip", "mvp"] as const;
+export const MAX_GALLERY_IMAGES = 12;
 
 export type ProjectCategory = (typeof PROJECT_CATEGORIES)[number];
 export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
@@ -52,7 +53,7 @@ export const projectInputSchema = z
     tagline: z.string().trim().min(1, "Add a one-line tagline").max(180),
     description: z.string().max(20000),
     cover_url: z.string().trim().max(2048),
-    gallery: z.array(z.string().trim().url()).max(12),
+    gallery: z.array(z.string().trim().url()).max(MAX_GALLERY_IMAGES),
     category: z.enum(PROJECT_CATEGORIES),
     tech: stringList.min(1, "Add at least one technology"),
     status: z.enum(PROJECT_STATUSES),

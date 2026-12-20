@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  MAX_GALLERY_IMAGES,
   emptyProjectInput,
   normalizeProjectInput,
   projectInputSchema,
@@ -43,6 +44,11 @@ describe("projectInputSchema", () => {
     expect(projectInputSchema.safeParse({ ...valid, year: "26" }).success).toBe(false);
     expect(projectInputSchema.safeParse({ ...valid, live_url: "ftp://x" }).success).toBe(false);
     expect(projectInputSchema.safeParse({ ...valid, tech: [] }).success).toBe(false);
+  });
+  it("caps the gallery at its shared limit", () => {
+    const gallery = Array.from({ length: MAX_GALLERY_IMAGES + 1 }, (_, i) => `https://example.com/${i}.webp`);
+    expect(projectInputSchema.safeParse({ ...valid, gallery: gallery.slice(0, -1) }).success).toBe(true);
+    expect(projectInputSchema.safeParse({ ...valid, gallery }).success).toBe(false);
   });
 });
 

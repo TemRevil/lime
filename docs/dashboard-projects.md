@@ -42,7 +42,8 @@ templates). Supabase is still the database/storage, reached from server actions
 with the publishable key + `x-owner-secret` header; RLS
 (`20261220000000_projects_owner_header_rls.sql`) compares the header's SHA-256
 hash, so the public anon key alone cannot write. Rotating the password means
-updating that hash in a new migration.
+updating that hash in a new migration (replace the hash in
+`20261220000001_projects_owner_header_sync.sql` and apply it).
 
 ## 3. Database
 
@@ -67,9 +68,26 @@ SQL file into the SQL editor). Together they create:
 4. Drag “⠿” in the list to reorder; the homepage shows published projects in that
    order. Uncheck **Published** to hide a project from `/` again.
 5. Images are resized to ≤1600px and compressed (WebP) in the browser before
-   upload. Gallery images can be drag-reordered.
+   upload. Gallery images can be drag-reordered with a mouse or reordered with
+   the arrow buttons on each card (keyboard/touch). The gallery holds up to 12
+   images; extra files are skipped before upload.
 
-## 5. How the homepage reads projects
+## 5. Troubleshooting media uploads
+
+If the Media section reports `new row violates row-level security policy`:
+
+- The hosted database has not applied the latest owner-header migration, or
+  `DASHBOARD_PASSWORD` was changed without updating the hash. Apply
+  `supabase/migrations/20261220000001_projects_owner_header_sync.sql` (SQL
+  editor or `supabase db push`). It re-creates `public.is_dashboard_owner()` and
+  every owner policy idempotently.
+- Check the hash in that migration matches `sha256(DASHBOARD_PASSWORD)`. The
+  function reads the `x-owner-secret` request header that the dashboard's
+  server actions send; the browser never sees that header.
+- Confirm the public `project-images` storage bucket exists
+  (`20261219000000_projects.sql` creates it with public read access).
+
+## 6. How the homepage reads projects
 
 - `src/app/page.tsx` loads `entries` (about, stack, testimonials) and
   `getPublishedProjects()` (`src/lib/projects/public.ts`) per request, so edits
