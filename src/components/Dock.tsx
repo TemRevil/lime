@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, type ReactNode } from "react";
+import type { Locale } from "@/lib/i18n";
 import { DockGlow } from "./DockGlow";
 import styles from "./dock.module.css";
 
@@ -20,12 +22,6 @@ const ICONS: Record<string, ReactNode> = {
     </>
   ),
   projects: <path d="M11.2 9.6 4.9 16l6.3 6.4M20.8 9.6l6.3 6.4-6.3 6.4M18.2 6.8l-4.5 18.6" />,
-  testimonials: (
-    <>
-      <path d="M5 7.6c0-1 .8-1.8 1.8-1.8h18.4c1 0 1.8.8 1.8 1.8v12.1c0 1-.8 1.8-1.8 1.8H15.2L9 26.8v-5.3H6.8c-1 0-1.8-.8-1.8-1.8z" />
-      <path d="M10 11.6h12M10 16h7" />
-    </>
-  ),
   github: (
     <>
       <path d="M16 11.4c2.6-.1 4.6 1.9 4.5 4.6-.1 2.5-2 4.5-4.6 4.5-2.5 0-4.4-2-4.4-4.6 0-2.5 1.9-4.5 4.5-4.5z" />
@@ -36,39 +32,57 @@ const ICONS: Record<string, ReactNode> = {
 
 type Item = { id: string; label: string };
 
-/** Icon-only section switcher along the bottom edge, with a lime glow on the screen's bottom edge that rises under the current icon. */
+/**
+ * Bottom navigation: the section icons, their glow, and the page chrome that belongs with them -
+ * the switch to the other language, held slightly apart from the icons.
+ */
 export function Dock({
   items,
   current,
   onGo,
   label = "Sections",
+  locale = "en",
 }: {
   items: readonly Item[];
   current: number;
   onGo: (i: number, e: React.MouseEvent) => void;
   label?: string;
+  locale?: Locale;
 }) {
   const list = useRef<HTMLUListElement>(null);
   return (
     <nav className={styles.dock} aria-label={label}>
-      <DockGlow list={list} current={current} className={styles.glow} />
-      <ul role="list" ref={list}>
-        {items.map((item, i) => (
-          <li key={item.id}>
-            <a
-              href={`#${item.id}`}
-              aria-label={item.label}
-              title={item.label}
-              aria-current={i === current ? "true" : undefined}
-              onClick={(e) => onGo(i, e)}
-            >
-              <svg viewBox="0 0 32 32" aria-hidden="true">
-                {ICONS[item.id]}
-              </svg>
-            </a>
-          </li>
-        ))}
-      </ul>
+      <div className={styles.sections}>
+        <DockGlow list={list} current={current} className={styles.glow} />
+        <ul role="list" ref={list}>
+          {items.map((item, i) => (
+            <li key={item.id}>
+              <a
+                href={`#${item.id}`}
+                aria-label={item.label}
+                title={item.label}
+                aria-current={i === current ? "true" : undefined}
+                onClick={(e) => onGo(i, e)}
+              >
+                <svg viewBox="0 0 32 32" aria-hidden="true">
+                  {ICONS[item.id]}
+                </svg>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className={styles.chrome}>
+        {locale === "ar" ? (
+          <Link className={styles.locale} href="/" lang="en" aria-label="English" title="English">
+            en
+          </Link>
+        ) : (
+          <Link className={styles.locale} href="/ar/" lang="ar" aria-label="العربية" title="العربية">
+            ع
+          </Link>
+        )}
+      </div>
     </nav>
   );
 }

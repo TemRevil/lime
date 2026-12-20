@@ -35,7 +35,7 @@ test("stepping down on the last section does nothing and input stays usable", as
   await expect(page.locator("canvas[data-water]")).toBeHidden();
   await page.keyboard.press("ArrowUp");
   await page.waitForTimeout(3000);
-  await expect(current(page)).toHaveAttribute("aria-label", "Clients");
+  await expect(current(page)).toHaveAttribute("aria-label", "Projects");
 });
 
 test("a hash opens that section with no water", async ({ page }) => {
@@ -56,7 +56,7 @@ test.describe("phone", () => {
     await page.mouse.wheel(0, 900);
     await page.waitForTimeout(600);
     expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(before);
-    for (const id of ["stack", "projects", "testimonials", "github"]) {
+    for (const id of ["stack", "projects", "github"]) {
       await page.evaluate((id) => document.getElementById(id)!.scrollIntoView(), id);
       await page.waitForTimeout(500);
       // The projects section is several viewports tall (one scroll step per card), so 15% is plenty.

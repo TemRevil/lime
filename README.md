@@ -28,7 +28,7 @@ A portrait, a big name bottom-left, five full-screen sections, and a WebGL rippl
 - ✍️ **A handwritten loader.** "Loading" is written letter by letter in Finger Paint (outlines baked into the page, so no font download and it starts on first paint). When the fonts, portrait and first section are ready, one water drop falls on the word and the site appears through the ripples.
 - 🖱️ **Cursor-aware.** Scrolling down, the wave rises from the bottom edge; scrolling up, it falls from the top. Where it starts along that edge follows your cursor.
 - 📱 **Touch friendly.** Phones and tablets scroll normally, with blur fade-ins and no water.
-- 🧱 **Five sections.** About, stack, projects, client testimonials and a GitHub commit graph.
+- 🧱 **Four sections.** About, stack, projects and a GitHub commit graph.
 - 🗄️ **Content in a database.** Everything you edit lives in one Supabase table, so changing text never needs a rebuild.
 - 🎨 **A strict palette.** 60 / 30 / 10: `#ebeee0` background, `#0c0a09` text, `#CDFF41` accent only.
 - ♿ **Accessible by default.** Real DOM text (selectable, searchable), keyboard navigation, `inert` inactive sections, reduced motion respected.

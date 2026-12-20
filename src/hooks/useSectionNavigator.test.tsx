@@ -2,7 +2,7 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useSectionNavigator } from "./useSectionNavigator";
 
-const ids = ["about", "stack", "projects", "testimonials", "github"];
+const ids = ["about", "stack", "projects", "github"];
 
 function stubMedia(matches: boolean) {
   window.matchMedia = ((query: string) => ({
@@ -93,10 +93,10 @@ describe("useSectionNavigator", () => {
   it("does nothing at the last section when stepping down, and no transition starts", () => {
     stubMedia(true);
     const { result } = renderHook(() => useSectionNavigator(ids));
-    act(() => result.current.goTo(4));
+    act(() => result.current.goTo(3));
     act(() => result.current.endTransition());
-    act(() => result.current.goTo(5 as number));
-    expect(result.current.index).toBe(4);
+    act(() => result.current.goTo(4 as number));
+    expect(result.current.index).toBe(3);
     expect(result.current.transitioning).toBe(false);
   });
 
@@ -112,7 +112,7 @@ describe("useSectionNavigator", () => {
     stubMedia(true);
     const { result } = renderHook(() => useSectionNavigator(ids));
     act(() => result.current.goTo(3));
-    expect(window.location.hash).toBe("#testimonials");
+    expect(window.location.hash).toBe("#github");
     act(() => result.current.endTransition());
     act(() => {
       window.history.replaceState(null, "", "/#stack");
@@ -128,7 +128,7 @@ describe("useSectionNavigator", () => {
     expect(result.current.index).toBe(1);
     act(() => result.current.endTransition());
     key("End");
-    expect(result.current.index).toBe(4);
+    expect(result.current.index).toBe(3);
     act(() => result.current.endTransition());
     key("Home");
     expect(result.current.index).toBe(0);

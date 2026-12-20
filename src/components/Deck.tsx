@@ -18,7 +18,6 @@ import { loaderCanvas } from "./loader/snapshot";
 import { GithubGraph } from "./sections/GithubGraph";
 import { Projects } from "./sections/Projects";
 import { Stack } from "./sections/Stack";
-import { Testimonials } from "./sections/Testimonials";
 import styles from "./deck.module.css";
 
 const WATER_MS = 1500;
@@ -41,7 +40,7 @@ type SlideDef = {
 };
 
 /** The sections never change; the navigator can start before the slides that render them. */
-const SLIDE_IDS = ["about", "stack", "projects", "testimonials", "github"] as const;
+const SLIDE_IDS = ["about", "stack", "projects", "github"] as const;
 const PROJECTS_INDEX = SLIDE_IDS.indexOf("projects");
 
 export function Deck({
@@ -84,12 +83,6 @@ export function Deck({
         nav: t.nav.projects,
         title: [t.nav.projects],
         body: <Projects projects={projects} contained={stepped} locale={locale} />,
-      },
-      {
-        id: "testimonials",
-        nav: t.nav.testimonials,
-        title: [t.nav.testimonials],
-        body: <Testimonials items={content.testimonials} />,
       },
       {
         id: "github",
@@ -405,6 +398,7 @@ export function Deck({
     <div ref={deckEl} className={styles.deck} data-boot={boot} data-locale={locale}>
       <Dock
         label={t.dockLabel}
+        locale={locale}
         items={slides.map((s) => ({ id: s.id, label: s.nav }))}
         current={index}
         onGo={(i, e) => {

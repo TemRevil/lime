@@ -97,27 +97,6 @@ a {
   transform: translateY(0);
 }
 
-/* The other language, top corner (inline-end, so it mirrors with direction). Rendered by the root layout's
-   client links, which read the pathname to know which language is on screen. */
-.localeSwitch {
-  position: fixed;
-  top: 16px;
-  inset-inline-end: var(--pad);
-  z-index: 40;
-  padding: 6px 14px;
-  border: 1.5px solid var(--ink);
-  border-radius: 99px;
-  background: var(--bg);
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.localeSwitch:hover {
-  background: var(--accent);
-}
-
 a,
 button {
   touch-action: manipulation;

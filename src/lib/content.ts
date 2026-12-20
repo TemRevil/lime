@@ -13,13 +13,11 @@ type Flagged = { sample: boolean };
 export type About = Flagged & { name: string; role: string; intro: string; bio: string };
 export type StackGroup = Flagged & { group: string; items: string[] };
 export type Project = Flagged & { title: string; summary: string; year: string; tags: string[]; image?: string };
-export type Testimonial = Flagged & { quote: string; author: string; role: string };
 
 export type Content = {
   about: About;
   stack: StackGroup[];
   projects: Project[];
-  testimonials: Testimonial[];
 };
 
 export class ContentError extends Error {
@@ -43,7 +41,6 @@ export function buildContent(rows: Row[]): Content {
     about,
     stack: of<Omit<StackGroup, "sample">>(rows, "stack"),
     projects: of<Omit<Project, "sample">>(rows, "project"),
-    testimonials: of<Omit<Testimonial, "sample">>(rows, "testimonial"),
   };
 }
 

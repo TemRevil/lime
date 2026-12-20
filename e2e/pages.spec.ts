@@ -32,10 +32,20 @@ test("on /ar the site boots in Arabic: RTL, Lemonada, Arabic dock, and a way bac
   await expect(page.getByRole("link", { name: "English" })).toHaveAttribute("href", "/");
 });
 
-test("the dashboard is a clean page on the site background", async ({ page }) => {
+test("the language switch sits in the dock, as a short label", async ({ page }) => {
+  await page.goto("/", { waitUntil: "networkidle" });
+  await expect(page.locator('[data-boot="done"]')).toHaveCount(1, { timeout: 40_000 });
+  const dock = page.locator("nav");
+  const switchToArabic = dock.getByRole("link", { name: "العربية" });
+  await expect(switchToArabic).toHaveAttribute("href", "/ar");
+  await expect(switchToArabic).toHaveText("ع"); // the short label, not the full language name
+});
+
+test("the dashboard sits on the site background and says what to set up", async ({ page }) => {
   await page.goto("/dashboard");
   await expect(page).toHaveTitle("Dashboard");
-  await expect(page.locator("main")).toBeEmpty();
+  // No DASHBOARD_PASSWORD in the e2e environment: the setup notice, not a blank page.
+  await expect(page.getByRole("heading", { name: "Dashboard not set up yet" })).toBeVisible();
   expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(235, 238, 224)");
   await expect(page.locator('head meta[name="robots"]')).toHaveAttribute("content", /noindex/);
 });
@@ -120,7 +130,9 @@ test.describe("the dashboard aside", () => {
     await page.goto("/dashboard");
     const aside = page.getByRole("complementary", { name: "Dashboard" });
     const nav = aside.getByRole("navigation", { name: "Dashboard sections" });
-    await expect(nav.getByRole("button")).toHaveText(["Sections", "Projects", "Tags", "Calendar", "Settings"]);
+    // Projects is the one entry with a page behind it, so it is a link; the rest are section buttons.
+    await expect(nav.getByRole("button")).toHaveText(["Sections", "Tags", "Calendar", "Settings"]);
+    await expect(nav.getByRole("link", { name: "Projects" })).toHaveAttribute("href", "/dashboard/projects");
     await expect(aside.locator("> div").last().getByRole("button").last()).toHaveAttribute("aria-label", "Log out");
 
     const b = await panelBox(page);
@@ -141,7 +153,7 @@ test.describe("the dashboard aside", () => {
     const open = await width();
     await handleOf(page).click();
     await expect.poll(width, { timeout: 45_000 }).toBeLessThan(open / 2);
-    await expect(nav.getByRole("button", { name: "Projects" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Projects" })).toBeVisible();
     await expect(handleOf(page)).toHaveAttribute("aria-expanded", "false");
     // The panel folded out from under the pointer: the nub stays in view a moment, riding the edge to its new place.
     await expect.poll(() => opacity(page), { timeout: 45_000 }).toBeGreaterThan(0.5);

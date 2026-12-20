@@ -9,7 +9,7 @@ import type { ProjectCategory, ProjectStatus } from "./projects/schema";
 export type Locale = "en" | "ar";
 
 export type UiStrings = {
-  nav: { about: string; stack: string; projects: string; testimonials: string; github: string };
+  nav: { about: string; stack: string; projects: string; github: string };
   dockLabel: string;
   skipToContent: string;
   portraitAlt: (name: string) => string;
@@ -55,7 +55,7 @@ export type UiStrings = {
 
 export const UI: Record<Locale, UiStrings> = {
   en: {
-    nav: { about: "About", stack: "Stack", projects: "Projects", testimonials: "Clients", github: "Commits" },
+    nav: { about: "About", stack: "Stack", projects: "Projects", github: "Commits" },
     dockLabel: "Sections",
     skipToContent: "Skip to content",
     portraitAlt: (name) => `Portrait of ${name}`,
@@ -95,7 +95,7 @@ export const UI: Record<Locale, UiStrings> = {
     },
   },
   ar: {
-    nav: { about: "من أنا", stack: "المهارات", projects: "المشاريع", testimonials: "العملاء", github: "المساهمات" },
+    nav: { about: "من أنا", stack: "المهارات", projects: "المشاريع", github: "المساهمات" },
     dockLabel: "الأقسام",
     skipToContent: "تخط إلى المحتوى",
     portraitAlt: (name) => `صورة ${name}`,
@@ -181,26 +181,6 @@ export const AR_CONTENT: Content = {
       summary: "جملة واحدة عن التصميم والحركة في هذا المشروع.",
       year: "2025",
       tags: ["تصميم", "حركة"],
-      sample: true,
-    },
-  ],
-  testimonials: [
-    {
-      quote: "سطر قصير ومحدّد من عميل حقيقي عن العمل والنتيجة.",
-      author: "اسم العميل",
-      role: "الشركة",
-      sample: true,
-    },
-    {
-      quote: "سطر ثانٍ عن شعور العمل معًا، وعن تجربة التعامل.",
-      author: "اسم العميل",
-      role: "الشركة",
-      sample: true,
-    },
-    {
-      quote: "سطر ثالث عن أثر ما تغيّر بعد إطلاق المنتج.",
-      author: "اسم العميل",
-      role: "الشركة",
       sample: true,
     },
   ],

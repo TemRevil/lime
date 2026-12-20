@@ -89,7 +89,7 @@ If the Media section reports `new row violates row-level security policy`:
 
 ## 6. How the homepage reads projects
 
-- `src/app/page.tsx` loads `entries` (about, stack, testimonials) and
+- `src/app/page.tsx` loads `entries` (about, stack) and
   `getPublishedProjects()` (`src/lib/projects/public.ts`) per request, so edits
   appear on the next reload without a rebuild. Dashboard actions also call
   `revalidatePath("/")`.

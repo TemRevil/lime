@@ -15,12 +15,10 @@ describe("buildContent", () => {
       { kind: "project", position: 2, sample: false, data: { title: "second", summary: "", year: "2026", tags: [] } },
       { kind: "project", position: 1, sample: true, data: { title: "first", summary: "", year: "2026", tags: [] } },
       { kind: "stack", position: 0, sample: true, data: { group: "Frontend", items: ["React"] } },
-      { kind: "testimonial", position: 0, sample: true, data: { quote: "q", author: "a", role: "r" } },
     ];
     const content = buildContent(rows);
     expect(content.projects.map((p) => p.title)).toEqual(["first", "second"]);
     expect(content.stack[0].group).toBe("Frontend");
-    expect(content.testimonials).toHaveLength(1);
   });
 
   it("keeps the sample flag so the interface can mark sample content", () => {

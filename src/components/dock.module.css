@@ -6,8 +6,16 @@
   background: linear-gradient(to top, var(--bg) 60%, transparent);
   z-index: 5;
   display: flex;
+  align-items: center;
   justify-content: center;
+  gap: 12px;
   pointer-events: none;
+}
+
+/* The icon group, with the glow centred on it (the chrome beside it must not pull the glow off centre). */
+.sections {
+  position: relative;
+  display: flex;
 }
 
 .dock ul {
@@ -17,7 +25,7 @@
   list-style: none;
 }
 
-.dock a {
+.dock ul a {
   pointer-events: auto;
   position: relative;
   display: grid;
@@ -28,7 +36,7 @@
   text-decoration: none;
 }
 
-.dock svg {
+.dock ul svg {
   position: relative;
   width: 28px;
   height: 28px;
@@ -41,12 +49,12 @@
   transition: opacity 0.6s ease, transform 0.6s ease;
 }
 
-.dock a:hover svg,
-.dock a[aria-current="true"] svg {
+.dock ul a:hover svg,
+.dock ul a[aria-current="true"] svg {
   opacity: 1;
 }
 
-.dock a[aria-current="true"] svg {
+.dock ul a[aria-current="true"] svg {
   transform: translateY(-2px);
 }
 
@@ -54,7 +62,8 @@
 .glow {
   position: absolute;
   left: 50%;
-  bottom: 0;
+  /* Down to the screen's bottom edge, past the dock's own padding. */
+  bottom: calc(-1 * clamp(10px, 2vh, 22px));
   pointer-events: none;
   filter: blur(6px) saturate(1.15);
 }
@@ -70,6 +79,32 @@
   width: var(--size);
 }
 
+/* The page chrome that lives with the sections: the other language, held a little apart from the icons
+   so the two groups read as separate things. */
+.chrome {
+  display: flex;
+  align-items: center;
+  margin-inline-start: 8px;
+  pointer-events: auto;
+}
+
+.locale {
+  display: grid;
+  place-items: center;
+  min-width: 32px;
+  height: 32px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  opacity: 0.7;
+  transition: opacity 0.25s ease;
+}
+
+.locale:hover {
+  opacity: 1;
+}
+
 /* Stepped desktop layout (same test as deck.module.css): nothing scrolls under the dock there, so no fade, which would
    otherwise wash out the bottom of the first section's name and the portrait. */
 @media (pointer: fine) and (min-width: 1024px) {
@@ -78,8 +113,19 @@
   }
 }
 
+@media (max-width: 480px) {
+  .dock {
+    gap: 6px;
+  }
+
+  .chrome {
+    margin-inline-start: 4px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .dock svg {
+  .dock ul svg,
+  .locale {
     transition: none;
   }
 }
