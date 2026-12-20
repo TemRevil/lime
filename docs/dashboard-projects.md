@@ -1,12 +1,10 @@
 # Dashboard projects — setup guide
 
-Step 1 (this build): `projects` table + RLS, owner-password-gated server actions,
-and the `/dashboard/projects` list/form (create/edit/delete/reorder, live card
-preview, client-side image compression → Supabase Storage).
-
-Step 2 (next): the public English homepage reads published `projects` (the slide
-card becomes clickable and opens the details modal). `/ar` keeps using the static
-Arabic copy in `src/lib/i18n.ts` and never reads this table.
+The `projects` tab of the dashboard drives the Projects section of the English homepage (`/`):
+published rows appear as cards in the dashboard's sort order, and clicking a card opens its
+details modal (cover, gallery, links, markdown description and case study). Drafts never reach
+the public page. `/ar` keeps its hand-written Arabic copy in `src/lib/i18n.ts` and never reads
+the `projects` table.
 
 ## 1. Environment variables
 
@@ -20,7 +18,9 @@ Copy `.env.example` values into `.env.local` locally and into Vercel
 | `DASHBOARD_PASSWORD` | one long random owner password (20+ chars) for `/sign-in`; also signs the session cookie and is sent server-side as the `x-owner-secret` header RLS checks |
 
 No service-role/secret key is used anywhere — only the existing publishable key
-from the table above.
+from the table above. The public homepage reads with the publishable key alone, so RLS
+(`published = true`) is what keeps drafts private there; the owner header is only sent by
+dashboard server actions.
 
 ## 2. Owner sign-in (single password)
 
@@ -37,7 +37,7 @@ only — sign-in is instant and costs nothing.
   sessions (the password is also the signing secret).
 - Log out from the dashboard aside; it clears the cookie.
 
-No Supabase Auth setup is needed anymore (no redirect-URL allowlist, no email
+No Supabase Auth setup is needed (no redirect-URL allowlist, no email
 templates). Supabase is still the database/storage, reached from server actions
 with the publishable key + `x-owner-secret` header; RLS
 (`20261220000000_projects_owner_header_rls.sql`) compares the header's SHA-256
@@ -46,7 +46,7 @@ updating that hash in a new migration.
 
 ## 3. Database
 
-Apply both migrations in order (Supabase CLI `supabase db push`, or paste each
+Apply the migrations in order (Supabase CLI `supabase db push`, or paste each
 SQL file into the SQL editor). Together they create:
 
 - `public.projects` with RLS: public may `SELECT` only `published = true`;
@@ -55,7 +55,8 @@ SQL file into the SQL editor). Together they create:
 - The public Storage bucket `project-images` (public read; uploads from the
   server only).
 - Copies of the old sample `entries` projects as **unpublished drafts** (slugs
-  generated from titles), so nothing is lost.
+  generated from titles), so nothing is lost. Publish them from the dashboard to
+  show them on `/`.
 
 ## 4. Use it
 
@@ -63,12 +64,28 @@ SQL file into the SQL editor). Together they create:
 2. Type `DASHBOARD_PASSWORD`. You land on `/dashboard/projects` immediately.
 3. **New project**: title/tagline/category + one tech tag saves a draft in under
    a minute; Publish additionally requires a cover image.
-4. Images are resized to ≤1600px and compressed (WebP) in the browser before
-   upload. Gallery images can be drag-reordered; list rows reorder via “⠿”.
+4. Drag “⠿” in the list to reorder; the homepage shows published projects in that
+   order. Uncheck **Published** to hide a project from `/` again.
+5. Images are resized to ≤1600px and compressed (WebP) in the browser before
+   upload. Gallery images can be drag-reordered.
 
+## 5. How the homepage reads projects
 
-## Not in step 1
-
-- Public card/modal wiring on `/` (step 2).
-- Markdown rendering of `description` (the modal in step 2 renders it; no HTML
-  is stored or rendered in the dashboard to keep the XSS surface at zero).
+- `src/app/page.tsx` loads `entries` (about, stack, testimonials) and
+  `getPublishedProjects()` (`src/lib/projects/public.ts`) per request, so edits
+  appear on the next reload without a rebuild. Dashboard actions also call
+  `revalidatePath("/")`.
+- `toProjectCard()` (`src/lib/projects/portfolio.ts`) maps a row to the card and
+  modal model. If nothing is published yet, the Projects slide shows a calm
+  empty state instead of a blank stack.
+- Each card is a button-sized overlay (`View project`); it opens a native
+  `<dialog>` portaled to `<body>` (`components/sections/ProjectModal.tsx`).
+  While it is open, the section navigator ignores wheel/keys, page scroll is
+  locked, Escape or a backdrop click closes it, and focus returns to the card.
+- `description` is rendered with a small built-in markdown renderer
+  (`src/lib/projects/markdown.tsx`) that returns React nodes — headings,
+  paragraphs, line breaks, lists, blockquotes, code, rules, emphasis and
+  http(s)/mailto links. Raw HTML shows as literal text and `javascript:`/`data:`
+  links never become anchors, so the XSS surface stays at zero with no markdown
+  dependency. `problem`, `solution`, `features` and `learnings` are plain text
+  (line breaks preserved).

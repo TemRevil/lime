@@ -10,6 +10,7 @@ import { createWater, type Water } from "@/water/sim";
 import { createSnapshotCache, viewportSize, type SnapshotCache } from "@/water/snapshot";
 import type { Content } from "@/lib/content";
 import { UI, type Locale } from "@/lib/i18n";
+import type { ProjectCard } from "@/lib/projects/portfolio";
 import { useSectionNavigator } from "@/hooks/useSectionNavigator";
 import { Dock } from "./Dock";
 import { Loader } from "./loader/Loader";
@@ -45,10 +46,13 @@ const PROJECTS_INDEX = SLIDE_IDS.indexOf("projects");
 
 export function Deck({
   content,
+  projects,
   portraitSrc,
   locale = "en",
 }: {
   content: Content;
+  /** The Projects slide's cards: published dashboard projects on `/`, static Arabic copy on `/ar`. */
+  projects: ProjectCard[];
   portraitSrc: string | null;
   /** Which language's chrome (nav, titles, loader) to speak; the content itself arrives already localized. */
   locale?: Locale;
@@ -79,7 +83,7 @@ export function Deck({
         id: "projects",
         nav: t.nav.projects,
         title: [t.nav.projects],
-        body: <Projects projects={content.projects} contained={stepped} locale={locale} />,
+        body: <Projects projects={projects} contained={stepped} locale={locale} />,
       },
       {
         id: "testimonials",
@@ -95,7 +99,7 @@ export function Deck({
       },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `t` is `UI[locale]`, a stable module object.
-    [about, content, stepped, locale],
+    [about, content, projects, stepped, locale],
   );
 
   const [leaving, setLeaving] = useState(false);

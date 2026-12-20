@@ -4,8 +4,10 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { Deck } from "@/components/Deck";
 import { ErrorScreen } from "@/components/errors/ErrorScreen";
-import { ContentError, getContent } from "@/lib/content";
+import { ContentError, getContent, type Content } from "@/lib/content";
 import { ERRORS } from "@/lib/errors";
+import { toProjectCard, type ProjectRecord } from "@/lib/projects/portfolio";
+import { getPublishedProjects } from "@/lib/projects/public";
 
 export default function Home() {
   return (
@@ -22,9 +24,12 @@ export default function Home() {
 async function Portfolio() {
   await connection();
 
-  let content;
+  // About, stack and testimonials still come from `entries`; projects come from the dashboard's
+  // published `projects` table (the same tables' unpublished drafts never reach the public key).
+  let content: Content;
+  let published: ProjectRecord[];
   try {
-    content = await getContent();
+    [content, published] = await Promise.all([getContent(), getPublishedProjects()]);
   } catch (e) {
     // Visitors get the designed page; the cause and the fix are for the developer's own screen only.
     const message = e instanceof ContentError ? e.message : "Unexpected error while loading content";
@@ -36,5 +41,5 @@ async function Portfolio() {
   // A real portrait at public/portrait.webp replaces the visible placeholder automatically.
   const portraitSrc = existsSync(path.join(process.cwd(), "public", "portrait.webp")) ? "/portrait.webp" : null;
 
-  return <Deck content={content} portraitSrc={portraitSrc} />;
+  return <Deck content={content} projects={published.map(toProjectCard)} portraitSrc={portraitSrc} />;
 }

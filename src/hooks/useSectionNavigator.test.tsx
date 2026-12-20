@@ -14,9 +14,11 @@ function stubMedia(matches: boolean) {
 }
 
 function wheel(deltaY: number) {
+  const event = new WheelEvent("wheel", { deltaY, cancelable: true });
   act(() => {
-    window.dispatchEvent(new WheelEvent("wheel", { deltaY, cancelable: true }));
+    window.dispatchEvent(event);
   });
+  return event;
 }
 
 function key(k: string) {
@@ -158,6 +160,27 @@ describe("useSectionNavigator", () => {
     const { result } = renderHook(() => useSectionNavigator(ids));
     act(() => result.current.setActive(0));
     expect(result.current.index).toBe(2);
+  });
+
+  it("leaves wheel and keys alone while a modal dialog is open, and steps again once it closes", () => {
+    stubMedia(true);
+    const dialog = document.createElement("dialog");
+    dialog.setAttribute("open", "");
+    document.body.append(dialog);
+    try {
+      const { result } = renderHook(() => useSectionNavigator(ids));
+      const event = wheel(300);
+      // Not preventDefault'd: the modal's own scroll area keeps the wheel.
+      expect(event.defaultPrevented).toBe(false);
+      key("ArrowDown");
+      expect(result.current.index).toBe(0);
+      expect(result.current.transitioning).toBe(false);
+      dialog.removeAttribute("open");
+      wheel(300);
+      expect(result.current.index).toBe(1);
+    } finally {
+      dialog.remove();
+    }
   });
 
   it("spends the wheel on the active card stack before stepping the section", () => {

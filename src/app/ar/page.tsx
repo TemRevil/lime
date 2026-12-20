@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Deck } from "@/components/Deck";
 import { AR_CONTENT } from "@/lib/i18n";
+import { staticProjectCards } from "@/lib/projects/portfolio";
 
 export const metadata: Metadata = {
   title: "محفظة مهند درويش | مطوّر برمجيات",
@@ -31,5 +32,12 @@ export default function HomeAr() {
  */
 function PortfolioAr() {
   const portraitSrc = existsSync(path.join(process.cwd(), "public", "portrait.webp")) ? "/portrait.webp" : null;
-  return <Deck content={AR_CONTENT} portraitSrc={portraitSrc} locale="ar" />;
+  return (
+    <Deck
+      content={AR_CONTENT}
+      projects={staticProjectCards(AR_CONTENT.projects)}
+      portraitSrc={portraitSrc}
+      locale="ar"
+    />
+  );
 }

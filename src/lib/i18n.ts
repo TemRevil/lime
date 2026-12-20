@@ -1,4 +1,5 @@
 import type { Content } from "./content";
+import type { ProjectCategory, ProjectStatus } from "./projects/schema";
 
 /**
  * The two languages of the portfolio: English at `/` (database content, exactly as before) and Arabic at
@@ -21,6 +22,24 @@ export type UiStrings = {
     preview: string;
     previewAlt: (title: string) => string;
     technologies: string;
+    /** Visible cue on a card that opens the details modal. */
+    view: string;
+    /** Accessible name of the whole-card button that opens the details modal. */
+    viewLabel: (title: string) => string;
+    close: string;
+    empty: string;
+    category: Record<ProjectCategory, string>;
+    status: Record<ProjectStatus, string>;
+    details: {
+      problem: string;
+      solution: string;
+      features: string;
+      learnings: string;
+      live: string;
+      repo: string;
+      gallery: string;
+      galleryAlt: (title: string, index: number) => string;
+    };
   };
   github: {
     loading: string;
@@ -47,6 +66,22 @@ export const UI: Record<Locale, UiStrings> = {
       preview: "Preview",
       previewAlt: (title) => `Preview of ${title}`,
       technologies: "Technologies",
+      view: "View project",
+      viewLabel: (title) => `View project: ${title}`,
+      close: "Close",
+      empty: "No projects published yet.",
+      category: { web: "Web", mobile: "Mobile", "open-source": "Open source", tool: "Tool" },
+      status: { live: "Live", wip: "In progress", mvp: "MVP" },
+      details: {
+        problem: "The problem",
+        solution: "The solution",
+        features: "Key features",
+        learnings: "What I learned",
+        live: "Live site",
+        repo: "Source code",
+        gallery: "Gallery",
+        galleryAlt: (title, index) => `${title}, image ${index}`,
+      },
     },
     github: {
       loading: "Loading commit activity…",
@@ -71,6 +106,22 @@ export const UI: Record<Locale, UiStrings> = {
       preview: "معاينة",
       previewAlt: (title) => `معاينة ${title}`,
       technologies: "التقنيات",
+      view: "عرض المشروع",
+      viewLabel: (title) => `عرض المشروع: ${title}`,
+      close: "إغلاق",
+      empty: "لا توجد مشاريع منشورة بعد.",
+      category: { web: "ويب", mobile: "تطبيق جوال", "open-source": "مفتوح المصدر", tool: "أداة" },
+      status: { live: "مباشر", wip: "قيد العمل", mvp: "نسخة أولى" },
+      details: {
+        problem: "المشكلة",
+        solution: "الحل",
+        features: "أبرز المزايا",
+        learnings: "ما تعلّمته",
+        live: "الموقع المباشر",
+        repo: "الشيفرة المصدرية",
+        gallery: "معرض الصور",
+        galleryAlt: (title, index) => `${title}، صورة ${index}`,
+      },
     },
     github: {
       loading: "جاري تحميل نشاط المساهمات…",

@@ -137,6 +137,8 @@ export function useSectionNavigator(ids: readonly string[], locked = false): Sec
     if (!stepped) return;
 
     const onWheel = (e: WheelEvent) => {
+      // An open modal (a project's details) owns wheel and scroll; don't swallow its scrolling.
+      if (document.querySelector("dialog[open]")) return;
       e.preventDefault();
       if (lockedRef.current) return; // the step gate must not start a step that goTo would refuse
       // The project cards scroll inside the active section. Spend the wheel there wherever the pointer is, so a flick
@@ -157,6 +159,8 @@ export function useSectionNavigator(ids: readonly string[], locked = false): Sec
     };
 
     const onKey = (e: KeyboardEvent) => {
+      // While a modal dialog is open it handles its own keys (Escape closes it, arrows scroll it).
+      if (document.querySelector("dialog[open]")) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const el = e.target as HTMLElement | null;
       if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
