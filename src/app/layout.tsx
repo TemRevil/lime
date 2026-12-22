@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { SkipLink } from "@/components/SkipLink";
 import { interTight, spaceGrotesk } from "./fonts";
 import "./globals.css";
+import "@/styles/utilities.css";
 
 export const metadata: Metadata = {
   title: "Mohand's Portfolio | Software Engineer",

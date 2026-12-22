@@ -24,23 +24,36 @@ describe("UI strings", () => {
       ar.portraitPlaceholder,
       ar.loading,
       ar.loaderWord,
-      ar.projects.preview,
       ar.projects.previewAlt("المشروع الأول"),
       ar.projects.technologies,
+      ar.projects.selectedWork,
+      ar.projects.projectCount(4),
+      ar.projects.caseLabel("٠١"),
       ar.projects.view,
-      ar.projects.viewLabel("المشروع الأول"),
-      ar.projects.close,
       ar.projects.empty,
+      ar.projects.listLabel,
       ...Object.values(ar.projects.category),
       ...Object.values(ar.projects.status),
+      ar.projects.details.overview,
       ar.projects.details.problem,
       ar.projects.details.solution,
       ar.projects.details.features,
+      ar.projects.details.result,
       ar.projects.details.learnings,
       ar.projects.details.live,
       ar.projects.details.repo,
       ar.projects.details.gallery,
       ar.projects.details.galleryAlt("المشروع الأول", 1),
+      ar.projects.details.role,
+      ar.projects.details.year,
+      ar.projects.details.type,
+      ar.projects.details.state,
+      ar.projects.details.stack,
+      ar.projects.details.allProjects,
+      ar.projects.details.backToPortfolio,
+      ar.projects.details.previous,
+      ar.projects.details.next,
+      ar.projects.details.moreProjects,
       ar.github.loading,
       ar.github.unavailable,
       ar.github.retry,
@@ -66,6 +79,12 @@ describe("AR_CONTENT", () => {
       expect(p.title).toMatch(ARABIC);
       expect(p.summary).toMatch(ARABIC);
     }
+  });
+
+  it("gives every project a unique, URL-safe slug for its /ar page", () => {
+    const slugs = AR_CONTENT.projects.map((project, index) => project.slug ?? `project-${index + 1}`);
+    expect(new Set(slugs).size).toBe(slugs.length);
+    for (const slug of slugs) expect(slug).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
   });
 
   it("keeps the sample flag, as the English seed does", () => {

@@ -1,0 +1,342 @@
+/* The Projects slide: an index of projects on the left, one large cover preview
+   on the right. The row is the link; the preview is decorative and follows it.
+
+   The deck gives this section a fixed, screen-filling box on the stepped desktop
+   layout, so the index scrolls inside it (and carries [data-scroll-stack] for the
+   section navigator). On touch it is ordinary flow: no preview column, no inner
+   scroll. */
+
+.projects {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: 100%;
+  min-height: 0;
+  color: var(--ink);
+}
+
+/* ---------- the line above the index ---------- */
+
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 10px;
+  border-bottom: 1.5px solid var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.range {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- index + preview ---------- */
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 40%);
+  align-items: center;
+  gap: clamp(24px, 3.6vw, 56px);
+  flex: 1;
+  min-height: 0;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-height: 0;
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.list::-webkit-scrollbar {
+  display: none;
+}
+
+.list:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 6px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 4px 16px;
+  padding: 18px 10px;
+  border-bottom: 1px solid var(--line);
+  border-radius: 4px;
+  color: inherit;
+  text-decoration: none;
+  transition: background-color 0.18s ease;
+}
+
+.row:hover,
+.row:focus-visible,
+.row[data-active] {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+.row:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+.num {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-top: 2px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease;
+}
+
+.row[data-active] .num {
+  border-color: var(--ink);
+  background: var(--accent);
+  color: var(--ink);
+}
+
+.rowMain {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.rowTitle {
+  font-size: clamp(1.4rem, 2.1vw, 2rem);
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.045em;
+}
+
+.rowTagline {
+  max-width: 46ch;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+
+.rowTech {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: color-mix(in srgb, var(--ink) 46%, var(--bg));
+}
+
+.rowMeta {
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+  padding-top: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: end;
+  color: var(--ink-soft);
+}
+
+.year {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.arrow {
+  font-size: 15px;
+  color: var(--ink);
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+.row:hover .arrow,
+.row:focus-visible .arrow,
+.row[data-active] .arrow {
+  opacity: 1;
+}
+
+/* ---------- the cover preview ---------- */
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1.5px solid var(--ink);
+  border-radius: 18px;
+  background: var(--paper, #f5f6eb);
+  box-shadow:
+    0 30px 60px -34px rgb(12 10 9 / 45%),
+    0 0 90px rgb(205 255 65 / 18%);
+}
+
+.cover {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  max-height: 34svh;
+  border-bottom: 1.5px solid var(--ink);
+  background: #e8ecd9;
+}
+
+.cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.coverEmpty {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: 24px;
+  text-align: center;
+  font-size: clamp(1.2rem, 2vw, 1.8rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: color-mix(in srgb, var(--ink) 45%, #e8ecd9);
+  background:
+    repeating-linear-gradient(135deg, transparent 0 14px, color-mix(in srgb, var(--ink) 6%, transparent) 14px 15px),
+    #e8ecd9;
+}
+
+.caption {
+  display: grid;
+  gap: 6px;
+  padding: 14px 18px 16px;
+}
+
+.kicker {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.captionTitle {
+  font-size: clamp(1.2rem, 1.8vw, 1.5rem);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+.captionTech {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.captionCta {
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* ---------- empty ---------- */
+
+.empty {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 220px;
+  padding: 48px 24px;
+  border: 1px dashed color-mix(in srgb, var(--ink) 25%, transparent);
+  border-radius: 18px;
+  background: color-mix(in srgb, #f5f6eb 60%, transparent);
+  text-align: center;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
+/* ---------- touch layout: rows only ---------- */
+
+@media (max-width: 1023px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+
+  .preview {
+    display: none;
+  }
+
+  .list {
+    max-height: none;
+    overflow: visible;
+  }
+}
+
+@media (max-width: 640px) {
+  .row {
+    grid-template-columns: 26px minmax(0, 1fr) auto;
+    gap: 2px 10px;
+    padding: 14px 4px;
+  }
+
+  .num {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    font-size: 11px;
+  }
+
+  .rowTitle {
+    font-size: 1.35rem;
+  }
+
+  .rowTagline {
+    font-size: 12px;
+  }
+
+  .rowTech {
+    font-size: 10px;
+  }
+
+  .rowMeta {
+    font-size: 9px;
+  }
+
+  .head {
+    font-size: 10px;
+  }
+}
+
+/* ---------- Arabic ----------
+   Letter-spacing breaks the joins between Arabic letters, and uppercase means
+   nothing there. Titles also need the looser line-height Lemonada's glyphs fit in. */
+
+.projects[data-locale="ar"] .head,
+.projects[data-locale="ar"] .rowMeta,
+.projects[data-locale="ar"] .kicker {
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.projects[data-locale="ar"] .rowTitle,
+.projects[data-locale="ar"] .captionTitle {
+  line-height: 1.15;
+  letter-spacing: normal;
+}
+
+.projects[data-locale="ar"] .rowTech {
+  letter-spacing: normal;
+}

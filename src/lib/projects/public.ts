@@ -1,12 +1,15 @@
 import { createClient } from "@supabase/supabase-js";
 import { ContentError } from "@/lib/content";
-import type { ProjectRecord } from "./portfolio";
+import type { ProjectNeighbor, ProjectRecord, ProjectSummaryRecord } from "./portfolio";
 
-/** Only the columns the public card + modal render, plus the ordering keys. */
-export const PUBLIC_PROJECT_COLUMNS =
-  "id, title, tagline, description, cover_url, gallery, category, tech, status, live_url, repo_url, role, year, problem, solution, features, learnings, sort_order, created_at";
+/** What a project card renders: no long text and no gallery go to the section. */
+export const PROJECT_SUMMARY_COLUMNS =
+  "id, slug, title, tagline, cover_url, category, tech, status, year, sort_order, created_at";
 
-type QueryResult = { data: ProjectRecord[] | null; error: { message: string } | null };
+/** The summary plus the case study, for one project's page. */
+export const PUBLIC_PROJECT_COLUMNS = `${PROJECT_SUMMARY_COLUMNS}, description, gallery, live_url, repo_url, role, problem, solution, features, result, learnings`;
+
+type QueryResult = { data: unknown[] | null; error: { message: string } | null };
 
 type PublishedProjectsClient = {
   from: (table: "projects") => {
@@ -20,6 +23,24 @@ type PublishedProjectsClient = {
   };
 };
 
+/** One published project by slug, with the projects either side of it in display order. */
+export type PublishedProject = {
+  project: ProjectRecord;
+  previous: ProjectNeighbor | null;
+  next: ProjectNeighbor | null;
+};
+
+function ordered(client: PublishedProjectsClient, columns: string) {
+  // RLS already hides drafts; the filter repeats the intent and keeps a draft
+  // that happens to share a slug from answering for a published one.
+  return client
+    .from("projects")
+    .select(columns)
+    .eq("published", true)
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: true });
+}
+
 /**
  * Published projects for the English homepage, in the dashboard's display order.
  *
@@ -28,15 +49,31 @@ type PublishedProjectsClient = {
  */
 export async function getPublishedProjects(
   client: PublishedProjectsClient = publicClient(),
-): Promise<ProjectRecord[]> {
-  const { data, error } = await client
-    .from("projects")
-    .select(PUBLIC_PROJECT_COLUMNS)
-    .eq("published", true)
-    .order("sort_order", { ascending: true })
-    .order("created_at", { ascending: true });
+): Promise<ProjectSummaryRecord[]> {
+  const { data, error } = await ordered(client, PROJECT_SUMMARY_COLUMNS);
   if (error) throw new ContentError(error.message);
-  return data ?? [];
+  return (data ?? []) as ProjectSummaryRecord[];
+}
+
+/**
+ * One published project by its slug, ready for its page.
+ *
+ * Reads the whole ordered list once (a portfolio has few rows) so previous/next
+ * always agree with the section's order, instead of being a second guess at it.
+ * Null means no published project has that slug; the page turns that into a 404.
+ */
+export async function getPublishedProject(
+  slug: string,
+  client: PublishedProjectsClient = publicClient(),
+): Promise<PublishedProject | null> {
+  const { data, error } = await ordered(client, PUBLIC_PROJECT_COLUMNS);
+  if (error) throw new ContentError(error.message);
+  const rows = (data ?? []) as ProjectRecord[];
+  const index = rows.findIndex((row) => row.slug === slug);
+  if (index < 0) return null;
+  const neighbor = (row: ProjectRecord | undefined): ProjectNeighbor | null =>
+    row ? { slug: row.slug, title: row.title } : null;
+  return { project: rows[index], previous: neighbor(rows[index - 1]), next: neighbor(rows[index + 1]) };
 }
 
 function publicClient(): PublishedProjectsClient {

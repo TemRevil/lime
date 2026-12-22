@@ -37,6 +37,7 @@ const project: Project = {
   problem: "",
   solution: "",
   features: [],
+  result: "",
   learnings: "",
   featured: false,
   published: false,

@@ -1,0 +1,9 @@
+/* Utilities only: no Tailwind preflight, so the portfolio's CSS-module styles keep their look.
+   The Tailwind entry lives here because components may reach for a utility class; everything
+   with its own look is a CSS module next to its component. */
+@layer theme, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+/* Generate only the classes used in the app. */
+@source "../**/*.{ts,tsx}";

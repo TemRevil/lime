@@ -19,26 +19,42 @@ export type UiStrings = {
   /** The loader's word: drawn glyphs in English, typed text (the canvas copy in `loader/snapshot.ts`) in Arabic. */
   loaderWord: string;
   projects: {
-    preview: string;
     previewAlt: (title: string) => string;
     technologies: string;
-    /** Visible cue on a card that opens the details modal. */
+    /** Head of the projects index. */
+    selectedWork: string;
+    /** "04 projects", in the language's own counting. */
+    projectCount: (count: number) => string;
+    /** The small label over the cover preview, e.g. "Case 01". */
+    caseLabel: (index: string) => string;
+    /** The cue on a row that opens the project's page. */
     view: string;
-    /** Accessible name of the whole-card button that opens the details modal. */
-    viewLabel: (title: string) => string;
-    close: string;
     empty: string;
+    /** Spoken name of the scrollable project list in the stepped layout. */
+    listLabel: string;
     category: Record<ProjectCategory, string>;
     status: Record<ProjectStatus, string>;
     details: {
+      overview: string;
       problem: string;
       solution: string;
       features: string;
+      result: string;
       learnings: string;
       live: string;
       repo: string;
       gallery: string;
       galleryAlt: (title: string, index: number) => string;
+      role: string;
+      year: string;
+      type: string;
+      state: string;
+      stack: string;
+      allProjects: string;
+      backToPortfolio: string;
+      previous: string;
+      next: string;
+      moreProjects: string;
     };
   };
   github: {
@@ -63,24 +79,37 @@ export const UI: Record<Locale, UiStrings> = {
     loading: "Loading…",
     loaderWord: "Loading",
     projects: {
-      preview: "Preview",
-      previewAlt: (title) => `Preview of ${title}`,
+      previewAlt: (title) => `Cover of ${title}`,
       technologies: "Technologies",
-      view: "View project",
-      viewLabel: (title) => `View project: ${title}`,
-      close: "Close",
+      selectedWork: "Selected work",
+      projectCount: (count) => `${String(count).padStart(2, "0")} ${count === 1 ? "project" : "projects"}`,
+      caseLabel: (index) => `Case ${index}`,
+      view: "Open case study",
       empty: "No projects published yet.",
+      listLabel: "Project list, scroll to browse",
       category: { web: "Web", mobile: "Mobile", "open-source": "Open source", tool: "Tool" },
       status: { live: "Live", wip: "In progress", mvp: "MVP" },
       details: {
+        overview: "Overview",
         problem: "The problem",
         solution: "The solution",
         features: "Key features",
+        result: "The result",
         learnings: "What I learned",
         live: "Live site",
         repo: "Source code",
         gallery: "Gallery",
         galleryAlt: (title, index) => `${title}, image ${index}`,
+        role: "Role",
+        year: "Year",
+        type: "Type",
+        state: "State",
+        stack: "Stack",
+        allProjects: "All projects",
+        backToPortfolio: "Back to the portfolio",
+        previous: "Previous project",
+        next: "Next project",
+        moreProjects: "More projects",
       },
     },
     github: {
@@ -103,24 +132,37 @@ export const UI: Record<Locale, UiStrings> = {
     loading: "جاري التحميل…",
     loaderWord: "جاري التحميل",
     projects: {
-      preview: "معاينة",
-      previewAlt: (title) => `معاينة ${title}`,
+      previewAlt: (title) => `غلاف ${title}`,
       technologies: "التقنيات",
-      view: "عرض المشروع",
-      viewLabel: (title) => `عرض المشروع: ${title}`,
-      close: "إغلاق",
+      selectedWork: "أعمال مختارة",
+      projectCount: (count) => (count === 1 ? "مشروع واحد" : `${String(count).padStart(2, "0")} مشاريع`),
+      caseLabel: (index) => `المشروع ${index}`,
+      view: "افتح دراسة الحالة",
       empty: "لا توجد مشاريع منشورة بعد.",
+      listLabel: "قائمة المشاريع، مرّر للتصفح",
       category: { web: "ويب", mobile: "تطبيق جوال", "open-source": "مفتوح المصدر", tool: "أداة" },
       status: { live: "مباشر", wip: "قيد العمل", mvp: "نسخة أولى" },
       details: {
+        overview: "نظرة عامة",
         problem: "المشكلة",
         solution: "الحل",
         features: "أبرز المزايا",
+        result: "النتيجة",
         learnings: "ما تعلّمته",
         live: "الموقع المباشر",
         repo: "الشيفرة المصدرية",
         gallery: "معرض الصور",
         galleryAlt: (title, index) => `${title}، صورة ${index}`,
+        role: "الدور",
+        year: "السنة",
+        type: "النوع",
+        state: "الحالة",
+        stack: "التقنيات",
+        allProjects: "كل المشاريع",
+        backToPortfolio: "العودة إلى المحفظة",
+        previous: "المشروع السابق",
+        next: "المشروع التالي",
+        moreProjects: "مشاريع أخرى",
       },
     },
     github: {
@@ -156,6 +198,7 @@ export const AR_CONTENT: Content = {
   ],
   projects: [
     {
+      slug: "project-one",
       title: "المشروع الأول",
       summary: "جملة واحدة عمّا يفعله المشروع، ولمن هو موجّه.",
       year: "2026",
@@ -163,6 +206,7 @@ export const AR_CONTENT: Content = {
       sample: true,
     },
     {
+      slug: "project-two",
       title: "المشروع الثاني",
       summary: "جملة ثانية عن كيف كان العمل مع العميل، وعن النتيجة بعد الإطلاق.",
       year: "2026",
@@ -170,6 +214,7 @@ export const AR_CONTENT: Content = {
       sample: true,
     },
     {
+      slug: "project-three",
       title: "المشروع الثالث",
       summary: "جملة ثالثة قليلة الكلام، كثيرة الدلالة.",
       year: "2025",
@@ -177,6 +222,7 @@ export const AR_CONTENT: Content = {
       sample: true,
     },
     {
+      slug: "project-four",
       title: "المشروع الرابع",
       summary: "جملة واحدة عن التصميم والحركة في هذا المشروع.",
       year: "2025",

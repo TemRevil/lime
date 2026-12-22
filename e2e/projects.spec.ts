@@ -1,0 +1,32 @@
+import { expect, test } from "@playwright/test";
+
+/** The loader covers the site until it is ready. */
+async function loaded(page: import("@playwright/test").Page) {
+  await expect(page.locator('[data-boot="done"]')).toHaveCount(1, { timeout: 40_000 });
+}
+
+test("a project row opens its own page, and the way back returns to Projects", async ({ page }) => {
+  await page.goto("/#projects", { waitUntil: "networkidle" });
+  await loaded(page);
+
+  const link = page.locator('#projects a[href^="/projects/"]').first();
+  await expect(link).toBeVisible();
+  const href = (await link.getAttribute("href"))!;
+  await link.click();
+
+  await expect(page).toHaveURL(new RegExp(href.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  // The deck is gone: this is the reading page, with its own masthead.
+  await expect(page.locator("[data-boot]")).toHaveCount(0);
+  const title = page.locator("h1");
+  await expect(title).toBeVisible();
+  expect((await title.textContent())?.trim().length).toBeGreaterThan(0);
+
+  await page.getByRole("link", { name: /All projects/ }).first().click();
+  await expect(page).toHaveURL(/#projects$/);
+});
+
+test("an unknown project slug shows the 404 page, never indexed", async ({ page }) => {
+  await page.goto("/projects/this-project-does-not-exist");
+  await expect(page.getByRole("heading", { name: /Nothing here but empty paper/ })).toBeVisible();
+  await expect(page.locator('head meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+});

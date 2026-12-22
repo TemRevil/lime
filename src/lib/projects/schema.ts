@@ -26,6 +26,7 @@ export type Project = {
   problem: string;
   solution: string;
   features: string[];
+  result: string;
   learnings: string;
   featured: boolean;
   published: boolean;
@@ -70,6 +71,7 @@ export const projectInputSchema = z
     problem: z.string().max(5000),
     solution: z.string().max(5000),
     features: stringList.max(20),
+    result: z.string().max(5000),
     learnings: z.string().max(5000),
     featured: z.boolean(),
     published: z.boolean(),
@@ -105,6 +107,7 @@ export const emptyProjectInput: ProjectInput = {
   problem: "",
   solution: "",
   features: [],
+  result: "",
   learnings: "",
   featured: false,
   published: false,
@@ -157,6 +160,7 @@ export function projectToInput(project: Project): ProjectInput {
     problem: project.problem,
     solution: project.solution,
     features: project.features,
+    result: project.result,
     learnings: project.learnings,
     featured: project.featured,
     published: project.published,

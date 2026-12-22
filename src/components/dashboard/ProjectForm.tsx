@@ -901,6 +901,10 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
               </div>
             </div>
             <div className={styles.field}>
+              <label htmlFor="result">Result</label>
+              <textarea id="result" className={styles.textarea} {...register("result")} />
+            </div>
+            <div className={styles.field}>
               <label htmlFor="learnings">Learnings</label>
               <textarea id="learnings" className={styles.textarea} {...register("learnings")} />
             </div>

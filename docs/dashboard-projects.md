@@ -1,10 +1,11 @@
 # Dashboard projects — setup guide
 
 The `projects` tab of the dashboard drives the Projects section of the English homepage (`/`):
-published rows appear as cards in the dashboard's sort order, and clicking a card opens its
-details modal (cover, gallery, links, markdown description and case study). Drafts never reach
-the public page. `/ar` keeps its hand-written Arabic copy in `src/lib/i18n.ts` and never reads
-the `projects` table.
+published rows appear in the Projects index in the dashboard's sort order, and clicking a
+project opens its own page at `/projects/<slug>` (cover, gallery, links, markdown description,
+case study and result). Drafts never reach the public page. `/ar` keeps its hand-written Arabic
+copy in `src/lib/i18n.ts` and never reads the `projects` table; its cards open
+`/ar/projects/<slug>`.
 
 ## 1. Environment variables
 
@@ -58,6 +59,9 @@ SQL file into the SQL editor). Together they create:
 4. Drag “⠿” on a card to reorder (it also moves with the arrow keys when focused); the
    homepage shows published projects in that order. Uncheck **Published** to hide a
    project from `/` again.
+   The **slug** is the project's URL (`/projects/<slug>`): editing it changes the address,
+   and the old one stops working. **Result** is the short "what changed" line shown near the
+   end of the project page; it can be left empty.
 5. Images are resized to ≤1600px and compressed (WebP) in the browser before
    upload. Gallery images can be drag-reordered with a mouse or reordered with
    the arrow buttons on each card (keyboard/touch). The gallery holds up to 12
@@ -91,10 +95,11 @@ If the Media section reports `new row violates row-level security policy`:
 - `toProjectCard()` (`src/lib/projects/portfolio.ts`) maps a row to the card and
   modal model. If nothing is published yet, the Projects slide shows a calm
   empty state instead of a blank stack.
-- Each card is a button-sized overlay (`View project`); it opens a native
-  `<dialog>` portaled to `<body>` (`components/sections/ProjectModal.tsx`).
-  While it is open, the section navigator ignores wheel/keys, page scroll is
-  locked, Escape or a backdrop click closes it, and focus returns to the card.
+- Each card is a real link to the project's page (`/projects/<slug>`). The
+  English route (`src/app/projects/[slug]/page.tsx`) reads one published row
+  with its neighbours and renders the shared `ProjectPage` component; the
+  Arabic one (`src/app/ar/projects/[slug]/page.tsx`) renders the same component
+  from the hand-written copy. An unknown slug shows the site's 404 page.
 - `description` is rendered with a small built-in markdown renderer
   (`src/lib/projects/markdown.tsx`) that returns React nodes — headings,
   paragraphs, line breaks, lists, blockquotes, code, rules, emphasis and

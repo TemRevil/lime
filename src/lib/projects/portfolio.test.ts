@@ -1,39 +1,64 @@
 import { describe, expect, it } from "vitest";
 import { AR_CONTENT } from "@/lib/i18n";
-import { staticProjectCards, toProjectCard, type ProjectRecord } from "./portfolio";
+import type { Project as ContentProject } from "@/lib/content";
+import {
+  contentProjectSlug,
+  staticProjectCards,
+  staticProjectPage,
+  toProjectPage,
+  toProjectSummary,
+  type ProjectRecord,
+} from "./portfolio";
 
 const row: ProjectRecord = {
   id: "3f0c6f4e-0000-4000-8000-000000000001",
+  slug: "lime-portfolio",
   title: "Lime Portfolio",
   tagline: "A calm one-page portfolio.",
-  description: "## What it is\n\nA **calm** portfolio.",
   cover_url: "https://example.supabase.co/storage/v1/object/public/project-images/cover.webp",
-  gallery: ["https://example.supabase.co/storage/v1/object/public/project-images/a.webp", " "],
   category: "web",
-  tech: ["Next.js", "Supabase"],
+  tech: ["Next.js", " Supabase ", ""],
   status: "live",
+  year: "2026",
+  sort_order: 0,
+  created_at: "2026-01-01T00:00:00Z",
+  description: "## What it is\n\nA **calm** portfolio.",
+  gallery: ["https://example.supabase.co/storage/v1/object/public/project-images/a.webp", " "],
   live_url: "https://example.com",
   repo_url: "https://github.com/example/lime",
   role: "Designer & developer",
-  year: "2026",
   problem: "Too many templates.",
   solution: "One calm page.",
   features: ["Water transitions", "Dashboard"],
+  result: "One page that feels like the owner.",
   learnings: "Ship small.",
 };
 
-describe("toProjectCard", () => {
-  it("maps a dashboard row to the card and modal view model", () => {
-    expect(toProjectCard(row)).toEqual({
+describe("toProjectSummary", () => {
+  it("maps a published row to what a card shows, trimming the lists", () => {
+    expect(toProjectSummary(row)).toEqual({
       id: row.id,
+      slug: "lime-portfolio",
       title: "Lime Portfolio",
       tagline: "A calm one-page portfolio.",
       year: "2026",
       tech: ["Next.js", "Supabase"],
       coverUrl: row.cover_url,
+      category: "web",
+      status: "live",
+    });
+  });
+
+  it("keeps a blank cover absent", () => {
+    expect(toProjectSummary({ ...row, cover_url: "  " }).coverUrl).toBeNull();
+  });
+});
+
+describe("toProjectPage", () => {
+  it("carries the summary and the case study, with empty fields as nulls or empty lists", () => {
+    expect(toProjectPage(row)).toEqual({
+      ...toProjectSummary(row),
       details: {
-        category: "web",
-        status: "live",
         description: row.description,
         gallery: [row.gallery[0]],
         liveUrl: "https://example.com",
@@ -42,41 +67,77 @@ describe("toProjectCard", () => {
         problem: "Too many templates.",
         solution: "One calm page.",
         features: ["Water transitions", "Dashboard"],
+        result: "One page that feels like the owner.",
         learnings: "Ship small.",
       },
     });
-  });
 
-  it("turns empty optional fields into nulls and keeps blank covers absent", () => {
-    const card = toProjectCard({ ...row, cover_url: "  ", live_url: null, repo_url: "", role: "", gallery: [] });
-    expect(card.coverUrl).toBeNull();
-    expect(card.details?.liveUrl).toBeNull();
-    expect(card.details?.repoUrl).toBeNull();
-    expect(card.details?.role).toBe("");
-    expect(card.details?.gallery).toEqual([]);
-    expect(card.details).toBeDefined();
+    const bare = toProjectPage({ ...row, live_url: null, repo_url: "", gallery: [], features: [] });
+    expect(bare.details.liveUrl).toBeNull();
+    expect(bare.details.repoUrl).toBeNull();
+    expect(bare.details.gallery).toEqual([]);
+    expect(bare.details.features).toEqual([]);
   });
 });
 
 describe("staticProjectCards", () => {
-  it("maps the hand-written Arabic projects to plain cards with no modal details", () => {
+  it("maps the hand-written Arabic projects to cards with their own slugs", () => {
     const cards = staticProjectCards(AR_CONTENT.projects);
     expect(cards).toHaveLength(AR_CONTENT.projects.length);
     expect(cards[0]).toMatchObject({
+      slug: AR_CONTENT.projects[0].slug,
       title: AR_CONTENT.projects[0].title,
       tagline: AR_CONTENT.projects[0].summary,
       year: AR_CONTENT.projects[0].year,
       tech: AR_CONTENT.projects[0].tags,
       coverUrl: null,
+      category: null,
+      status: null,
     });
-    for (const card of cards) expect(card.details).toBeUndefined();
-    expect(new Set(cards.map((card) => card.id)).size).toBe(cards.length);
+    expect(new Set(cards.map((card) => card.slug)).size).toBe(cards.length);
   });
 
-  it("keeps an image as the cover when the content project has one", () => {
-    const [card] = staticProjectCards([
-      { title: "T", summary: "S", year: "2025", tags: [], image: "https://example.com/x.webp", sample: true },
-    ]);
-    expect(card.coverUrl).toBe("https://example.com/x.webp");
+  it("falls back to the project's place in the list when no slug is written", () => {
+    const project: ContentProject = { title: "T", summary: "S", year: "2025", tags: [], sample: true };
+    expect(contentProjectSlug(project, 2)).toBe("project-3");
+    const [card] = staticProjectCards([project]);
+    expect(card.slug).toBe("project-1");
+  });
+});
+
+describe("staticProjectPage", () => {
+  it("is the same card with the details the Arabic copy has, and nothing invented", () => {
+    const page = staticProjectPage(AR_CONTENT.projects[0], 0);
+    expect(page).toMatchObject(staticProjectCards([AR_CONTENT.projects[0]])[0]);
+    expect(page.details).toEqual({
+      description: "",
+      gallery: [],
+      liveUrl: null,
+      repoUrl: null,
+      role: "",
+      problem: "",
+      solution: "",
+      features: [],
+      result: "",
+      learnings: "",
+    });
+  });
+
+  it("fills in details when the hand-written copy grows them", () => {
+    const page = staticProjectPage(
+      {
+        title: "T",
+        summary: "S",
+        year: "2026",
+        tags: ["TS"],
+        sample: true,
+        slug: "t",
+        details: { description: "About it", features: ["One", " "], liveUrl: "https://example.com" },
+      },
+      0,
+    );
+    expect(page.details.description).toBe("About it");
+    expect(page.details.features).toEqual(["One"]);
+    expect(page.details.liveUrl).toBe("https://example.com");
   });
 });

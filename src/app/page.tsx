@@ -6,7 +6,7 @@ import { Deck } from "@/components/Deck";
 import { ErrorScreen } from "@/components/errors/ErrorScreen";
 import { ContentError, getContent, type Content } from "@/lib/content";
 import { ERRORS } from "@/lib/errors";
-import { toProjectCard, type ProjectRecord } from "@/lib/projects/portfolio";
+import { toProjectSummary, type ProjectSummaryRecord } from "@/lib/projects/portfolio";
 import { getPublishedProjects } from "@/lib/projects/public";
 
 export default function Home() {
@@ -27,7 +27,7 @@ async function Portfolio() {
   // About and stack still come from `entries`; projects come from the dashboard's
   // published `projects` table (the same tables' unpublished drafts never reach the public key).
   let content: Content;
-  let published: ProjectRecord[];
+  let published: ProjectSummaryRecord[];
   try {
     [content, published] = await Promise.all([getContent(), getPublishedProjects()]);
   } catch (e) {
@@ -41,5 +41,5 @@ async function Portfolio() {
   // A real portrait at public/portrait.webp replaces the visible placeholder automatically.
   const portraitSrc = existsSync(path.join(process.cwd(), "public", "portrait.webp")) ? "/portrait.webp" : null;
 
-  return <Deck content={content} projects={published.map(toProjectCard)} portraitSrc={portraitSrc} />;
+  return <Deck content={content} projects={published.map(toProjectSummary)} portraitSrc={portraitSrc} />;
 }

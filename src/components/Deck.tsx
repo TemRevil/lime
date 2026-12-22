@@ -12,7 +12,7 @@ import { withLiveLayers } from "@/water/liveLayers";
 import { createSnapshotCache, viewportSize, type SnapshotCache } from "@/water/snapshot";
 import type { Content } from "@/lib/content";
 import { UI, type Locale } from "@/lib/i18n";
-import type { ProjectCard } from "@/lib/projects/portfolio";
+import type { ProjectSummary } from "@/lib/projects/portfolio";
 import { useSectionNavigator } from "@/hooks/useSectionNavigator";
 import { Dock } from "./Dock";
 import { Loader } from "./loader/Loader";
@@ -53,7 +53,7 @@ export function Deck({
 }: {
   content: Content;
   /** The Projects slide's cards: published dashboard projects on `/`, static Arabic copy on `/ar`. */
-  projects: ProjectCard[];
+  projects: ProjectSummary[];
   portraitSrc: string | null;
   /** Which language's chrome (nav, titles, loader) to speak; the content itself arrives already localized. */
   locale?: Locale;

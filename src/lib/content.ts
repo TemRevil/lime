@@ -12,7 +12,35 @@ export type Row = {
 type Flagged = { sample: boolean };
 export type About = Flagged & { name: string; role: string; intro: string; bio: string };
 export type StackGroup = Flagged & { group: string; items: string[] };
-export type Project = Flagged & { title: string; summary: string; year: string; tags: string[]; image?: string };
+
+/**
+ * The case-study half of a hand-written project, every part optional: the Arabic
+ * copy fills them in when it has them, and the project page leaves out what is
+ * missing. The English page reads the database instead.
+ */
+export type ProjectDetailsCopy = {
+  description?: string;
+  gallery?: string[];
+  liveUrl?: string;
+  repoUrl?: string;
+  role?: string;
+  problem?: string;
+  solution?: string;
+  features?: string[];
+  result?: string;
+  learnings?: string;
+};
+
+export type Project = Flagged & {
+  title: string;
+  summary: string;
+  year: string;
+  tags: string[];
+  image?: string;
+  /** Hand-kept: Arabic titles cannot be slugified into Latin. */
+  slug?: string;
+  details?: ProjectDetailsCopy;
+};
 
 export type Content = {
   about: About;

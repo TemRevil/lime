@@ -1,132 +1,172 @@
 "use client";
 
-import { useState } from "react";
-import ScrollStack from "@/components/scroll-stack";
+import Link from "next/link";
+import { useState, ViewTransition, type KeyboardEvent as ReactKeyboardEvent, type WheelEvent as ReactWheelEvent } from "react";
 import { UI, type Locale } from "@/lib/i18n";
-import type { ProjectCard } from "@/lib/projects/portfolio";
-import { ProjectModal } from "./ProjectModal";
+import type { ProjectSummary } from "@/lib/projects/portfolio";
+import styles from "./projects.module.css";
+
+/** "Auto" scrolls instantly for reduced motion; everything else glides. */
+function scrollBehavior(): ScrollBehavior {
+  return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ? "auto"
+    : "smooth";
+}
+
+/** The span of years the projects cover, e.g. "2024–2026", or one year, or nothing. */
+function yearRange(projects: ProjectSummary[]): string {
+  const years = projects.map((project) => Number(project.year)).filter((year) => Number.isInteger(year) && year > 0);
+  if (years.length === 0) return "";
+  const first = Math.min(...years);
+  const last = Math.max(...years);
+  return first === last ? String(first) : `${first}–${last}`;
+}
 
 /**
- * The Projects slide: published dashboard projects (or the static Arabic copy) as a scroll-linked
- * stack of cards. Cards carrying `details` open the full project in a modal; static ones stay plain.
+ * The Projects slide: published projects as an index on the left and one large
+ * cover preview on the right. Every row is a real link to that project's page;
+ * the preview is decorative and follows the hovered or focused row.
+ *
+ * On the stepped desktop layout the list scrolls inside the section when it has
+ * more rows than fit, carrying `[data-scroll-stack]` so the section navigator
+ * spends the wheel there before it changes section.
  */
 export function Projects({
   projects,
   contained = false,
   locale = "en",
 }: {
-  projects: ProjectCard[];
+  projects: ProjectSummary[];
   contained?: boolean;
   locale?: Locale;
 }) {
   const t = UI[locale];
-  const arabic = locale === "ar";
-  const [openId, setOpenId] = useState<string | null>(null);
-  const open = openId ? (projects.find((project) => project.id === openId && project.details) ?? null) : null;
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const active = projects.find((project) => project.id === activeId) ?? projects[0] ?? null;
+  const activeIndex = active ? projects.indexOf(active) : -1;
+  const basePath = locale === "ar" ? "/ar/projects" : "/projects";
+  const range = yearRange(projects);
 
-  const items = projects.map((project) => {
-    const interactive = Boolean(project.details);
-    return (
-      <article
-        key={project.id}
-        dir={arabic ? "rtl" : "ltr"}
-        className={`group relative grid h-full text-start text-[#0c0a09] ${interactive ? "cursor-pointer" : ""}`}
-      >
-        <div className="grid min-h-0 grid-cols-[minmax(0,1fr)_42%] items-center gap-8 max-md:grid-cols-1 max-md:grid-rows-[auto_minmax(0,1fr)] max-md:gap-3">
-          <div className="flex min-h-0 flex-col justify-between text-start max-md:justify-start max-md:pt-8">
-            <div>
-              {/* Arabic letters join: no negative tracking, and a line-height the tall glyphs fit in. */}
-              <h2
-                className={`me-auto m-0 max-w-[11ch] text-[clamp(2.5rem,4.2vw,4.6rem)] font-bold ${
-                  arabic ? "leading-[1.15] tracking-normal" : "leading-[0.92] tracking-[-0.045em]"
-                }`}
-              >
-                {project.title}
-              </h2>
-              <p className="me-auto mt-4 max-w-[34rem] text-[clamp(0.95rem,1.15vw,1.12rem)] leading-[1.55] text-[#0c0a09]/65 max-md:mt-2 max-md:text-sm max-md:leading-[1.5]">
-                {project.tagline}
-              </p>
-            </div>
+  // In a stepped deck the page cannot scroll: the list takes the wheel while it
+  // can move, and passes it on at either end so the section can change.
+  const onWheel = (event: ReactWheelEvent<HTMLOListElement>) => {
+    if (!contained) return;
+    const el = event.currentTarget;
+    const roomDown = el.scrollTop + el.clientHeight < el.scrollHeight - 1;
+    const roomUp = el.scrollTop > 0;
+    if ((event.deltaY > 0 && roomDown) || (event.deltaY < 0 && roomUp)) event.stopPropagation();
+  };
 
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-4 max-md:gap-2 max-md:pt-2">
-              <ul className="m-0 flex flex-wrap justify-start gap-2" aria-label={t.projects.technologies}>
-                {project.tech.map((tag) => (
-                  <li
-                    key={tag}
-                    className="list-none rounded-full border border-[#0c0a09]/20 px-3 py-1.5 text-xs font-semibold text-[#0c0a09]/75 max-md:px-2.5 max-md:py-1 max-md:text-[11px]"
-                  >
-                    {tag}
-                  </li>
-                ))}
-              </ul>
-              {interactive ? (
-                <span
-                  aria-hidden="true"
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#0c0a09] px-3 py-1.5 text-xs font-semibold text-[#f5f6eb] transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0 max-md:px-2.5 max-md:py-1 max-md:text-[11px]"
-                >
-                  {t.projects.view}
-                  <span aria-hidden="true" className="rtl:-scale-x-100">
-                    →
-                  </span>
-                </span>
-              ) : null}
-            </div>
-          </div>
-
-          <div className="relative flex min-h-0 aspect-[4/3] w-full max-h-[300px] self-center flex-col overflow-hidden rounded-[14px] border border-[#0c0a09]/15 bg-[#e8ecd9] shadow-[0_18px_38px_-24px_rgba(12,10,9,0.2)] transition-colors duration-200 group-hover:border-[#0c0a09]/35 max-md:aspect-auto max-md:h-full max-md:max-h-none max-md:min-h-0 max-md:self-stretch">
-            {project.coverUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={project.coverUrl}
-                alt={t.projects.previewAlt(project.title)}
-                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transform-none"
-              />
-            ) : (
-              <div className="grid h-full place-items-center px-6 text-center text-sm font-semibold text-[#0c0a09]/45">
-                {t.projects.preview}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {interactive ? (
-          <button
-            type="button"
-            className="absolute inset-0 z-10 cursor-pointer appearance-none rounded-[18px] border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0c0a09]"
-            aria-label={t.projects.viewLabel(project.title)}
-            onClick={() => setOpenId(project.id)}
-          />
-        ) : null}
-      </article>
-    );
-  });
+  const onKeyDown = (event: ReactKeyboardEvent<HTMLOListElement>) => {
+    if (!contained) return;
+    const down = event.key === "ArrowDown" || event.key === "PageDown" || event.key === " ";
+    const up = event.key === "ArrowUp" || event.key === "PageUp";
+    if (!down && !up) return;
+    const el = event.currentTarget;
+    const roomDown = el.scrollTop + el.clientHeight < el.scrollHeight - 1;
+    const roomUp = el.scrollTop > 0;
+    if ((down && roomDown) || (up && roomUp)) {
+      event.preventDefault();
+      event.stopPropagation();
+      const page = event.key === "PageDown" || event.key === "PageUp";
+      el.scrollBy({ top: (down ? 1 : -1) * (page ? el.clientHeight * 0.9 : 120), behavior: scrollBehavior() });
+    }
+  };
 
   if (projects.length === 0) {
     return (
-      <div
-        dir={arabic ? "rtl" : "ltr"}
-        className="grid min-h-[220px] w-full place-items-center rounded-[18px] border border-dashed border-[#0c0a09]/25 bg-[#f5f6eb]/60 px-6 py-12 text-center text-base font-medium text-[#0c0a09]/55"
-      >
+      <div dir={locale === "ar" ? "rtl" : "ltr"} className={styles.empty}>
         {t.projects.empty}
       </div>
     );
   }
 
   return (
-    <>
-      <ScrollStack
-        items={items}
-        contained={contained}
-        theme="accent"
-        showIndex
-        indexSide={arabic ? "right" : "left"}
-        topOffset={20}
-        stackOffset={14}
-        scaleStep={0.018}
-        dimStep={0.08}
-        className="font-[var(--font)]"
-      />
-      {open ? <ProjectModal project={open} locale={locale} onClose={() => setOpenId(null)} /> : null}
-    </>
+    <div className={styles.projects} data-locale={locale}>
+      <div className={styles.head}>
+        <span>
+          {t.projects.selectedWork}
+          {range ? (
+            <span className={styles.range} dir="ltr">
+              {" "}
+              · {range}
+            </span>
+          ) : null}
+        </span>
+        <span>{t.projects.projectCount(projects.length)}</span>
+      </div>
+
+      <div className={styles.grid}>
+        <ol
+          className={styles.list}
+          data-scroll-stack={contained ? "" : undefined}
+          tabIndex={contained ? 0 : undefined}
+          aria-label={contained ? t.projects.listLabel : undefined}
+          onWheel={onWheel}
+          onKeyDown={onKeyDown}
+        >
+          {projects.map((project, i) => {
+            const meta = [
+              project.category ? t.projects.category[project.category] : "",
+              project.status ? t.projects.status[project.status] : "",
+            ].filter(Boolean);
+            return (
+              <li key={project.id}>
+                <Link
+                  href={`${basePath}/${project.slug}`}
+                  className={styles.row}
+                  data-active={active?.id === project.id || undefined}
+                  aria-label={[project.title, ...meta, t.projects.view].join(". ")}
+                  onMouseEnter={() => setActiveId(project.id)}
+                  onFocus={() => setActiveId(project.id)}
+                >
+                  <span className={styles.num}>{String(i + 1).padStart(2, "0")}</span>
+                  <span className={styles.rowMain}>
+                    <span className={styles.rowTitle}>{project.title}</span>
+                    {project.tagline ? <span className={styles.rowTagline}>{project.tagline}</span> : null}
+                    {project.tech.length > 0 ? <span className={styles.rowTech}>{project.tech.join(" · ")}</span> : null}
+                  </span>
+                  <span className={styles.rowMeta}>
+                    {meta.length > 0 ? <span>{meta.join(" · ")}</span> : null}
+                    {project.year ? <span className={styles.year}>{project.year}</span> : null}
+                    <span className={styles.arrow} aria-hidden="true">
+                      →
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ol>
+
+        {active ? (
+          <div className={styles.preview} data-preview="" aria-hidden="true">
+            {/* The one cover on screen shares its name with the project page's, so the click morphs it there. */}
+            <ViewTransition name="project-cover" share="morph" default="none">
+              <div className={styles.cover}>
+                {active.coverUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- remote dashboard uploads
+                  <img src={active.coverUrl} alt="" />
+                ) : (
+                  <div className={styles.coverEmpty}>{active.title}</div>
+                )}
+              </div>
+            </ViewTransition>
+            <div className={styles.caption}>
+              <span className={styles.kicker}>
+                {t.projects.caseLabel(String(activeIndex + 1).padStart(2, "0"))}
+                {active.category ? ` · ${t.projects.category[active.category]}` : ""}
+              </span>
+              <strong className={styles.captionTitle}>{active.title}</strong>
+              {active.tech.length > 0 ? <span className={styles.captionTech}>{active.tech.join(" · ")}</span> : null}
+              <span className={styles.captionCta}>
+                {t.projects.view}
+                <span aria-hidden="true"> →</span>
+              </span>
+            </div>
+          </div>
+        ) : null}
+      </div>
+    </div>
   );
 }

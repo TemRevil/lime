@@ -1,25 +1,34 @@
 import { describe, expect, it } from "vitest";
 import { ContentError } from "@/lib/content";
 import type { ProjectRecord } from "./portfolio";
-import { getPublishedProjects, PUBLIC_PROJECT_COLUMNS } from "./public";
+import {
+  getPublishedProject,
+  getPublishedProjects,
+  PROJECT_SUMMARY_COLUMNS,
+  PUBLIC_PROJECT_COLUMNS,
+} from "./public";
 
 const row: ProjectRecord = {
   id: "p1",
+  slug: "lime",
   title: "Lime",
   tagline: "Calm portfolio",
-  description: "",
   cover_url: null,
-  gallery: [],
   category: "web",
   tech: ["Next.js"],
   status: "live",
+  year: "2026",
+  sort_order: 0,
+  created_at: "2026-01-01T00:00:00Z",
+  description: "",
+  gallery: [],
   live_url: null,
   repo_url: null,
   role: "",
-  year: "2026",
   problem: "",
   solution: "",
   features: [],
+  result: "",
   learnings: "",
 };
 
@@ -55,20 +64,22 @@ function fakeClient(result: { data: ProjectRecord[] | null; error: { message: st
 }
 
 describe("getPublishedProjects", () => {
-  it("asks for published projects only, in dashboard order", async () => {
+  it("asks for published projects only, in dashboard order, with the summary columns", async () => {
     const { client, calls } = fakeClient({ data: [row], error: null });
     const projects = await getPublishedProjects(client);
     expect(projects).toEqual([row]);
     expect(calls).toEqual([
       "from:projects",
-      `select:${PUBLIC_PROJECT_COLUMNS}`,
+      `select:${PROJECT_SUMMARY_COLUMNS}`,
       "eq:published:true",
       "order:sort_order:true",
       "order:created_at:true",
     ]);
-    // The owner-only columns and the owner secret are not part of the public read.
+    // The section needs the slug to link, but not the owner-only flags or the long text.
+    expect(PROJECT_SUMMARY_COLUMNS).toContain("slug");
+    expect(PROJECT_SUMMARY_COLUMNS).not.toContain("published");
+    expect(PROJECT_SUMMARY_COLUMNS).not.toContain("description");
     expect(PUBLIC_PROJECT_COLUMNS).not.toContain("published");
-    expect(PUBLIC_PROJECT_COLUMNS).not.toContain("slug");
   });
 
   it("returns an empty list when nothing is published yet", async () => {
@@ -80,5 +91,36 @@ describe("getPublishedProjects", () => {
     const { client } = fakeClient({ data: null, error: { message: "connection refused" } });
     await expect(getPublishedProjects(client)).rejects.toThrow(/connection refused/);
     await expect(getPublishedProjects(client)).rejects.toBeInstanceOf(ContentError);
+  });
+});
+
+describe("getPublishedProject", () => {
+  const second = { ...row, id: "p2", slug: "talab", title: "Talab", sort_order: 1 };
+  const third = { ...row, id: "p3", slug: "mint", title: "Mint", sort_order: 2 };
+
+  it("finds one project by slug and hands back its neighbours in display order", async () => {
+    const { client, calls } = fakeClient({ data: [row, second, third], error: null });
+    const found = await getPublishedProject("talab", client);
+    expect(found?.project.title).toBe("Talab");
+    expect(found?.previous).toEqual({ slug: "lime", title: "Lime" });
+    expect(found?.next).toEqual({ slug: "mint", title: "Mint" });
+    expect(calls).toContain(`select:${PUBLIC_PROJECT_COLUMNS}`);
+    expect(calls).toContain("eq:published:true");
+  });
+
+  it("has no neighbour at either end", async () => {
+    const { client } = fakeClient({ data: [row, second], error: null });
+    expect((await getPublishedProject("lime", client))?.previous).toBeNull();
+    expect((await getPublishedProject("talab", client))?.next).toBeNull();
+  });
+
+  it("returns null for a slug no published project has, so the page can 404", async () => {
+    const { client } = fakeClient({ data: [row], error: null });
+    await expect(getPublishedProject("gone", client)).resolves.toBeNull();
+  });
+
+  it("throws ContentError when the query fails", async () => {
+    const { client } = fakeClient({ data: null, error: { message: "boom" } });
+    await expect(getPublishedProject("lime", client)).rejects.toBeInstanceOf(ContentError);
   });
 });
