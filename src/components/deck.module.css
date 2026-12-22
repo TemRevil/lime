@@ -7,7 +7,9 @@
    layout and nothing jumps when the page hydrates. */
 
 .deck {
-  --title: clamp(56px, 19vw, 120px);
+  /* Width sets the title on a phone held upright; on a short (landscape) screen the height does,
+     so the name never runs into the dock. */
+  --title: clamp(56px, min(19vw, 22svh), 120px);
   /* Room kept clear along the bottom for the icon dock. */
   --dock: 56px;
   position: relative;
@@ -115,7 +117,7 @@
 
 .sampleTag {
   display: inline-block;
-  margin-left: 10px;
+  margin-inline-start: 10px;
   padding: 2px 8px;
   border: 1px solid var(--ink);
   border-radius: 99px;

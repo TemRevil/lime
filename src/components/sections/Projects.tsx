@@ -32,8 +32,8 @@ export function Projects({
         dir={arabic ? "rtl" : "ltr"}
         className={`group relative grid h-full text-start text-[#0c0a09] ${interactive ? "cursor-pointer" : ""}`}
       >
-        <div className="grid min-h-0 grid-cols-[minmax(0,1fr)_42%] items-center gap-8 max-md:grid-cols-1 max-md:grid-rows-[auto_minmax(0,1fr)] max-md:gap-4">
-          <div className="flex min-h-0 flex-col justify-between text-start max-md:justify-start max-md:pt-14">
+        <div className="grid min-h-0 grid-cols-[minmax(0,1fr)_42%] items-center gap-8 max-md:grid-cols-1 max-md:grid-rows-[auto_minmax(0,1fr)] max-md:gap-3">
+          <div className="flex min-h-0 flex-col justify-between text-start max-md:justify-start max-md:pt-8">
             <div>
               {/* Arabic letters join: no negative tracking, and a line-height the tall glyphs fit in. */}
               <h2
@@ -43,17 +43,17 @@ export function Projects({
               >
                 {project.title}
               </h2>
-              <p className="me-auto mt-4 max-w-[34rem] text-[clamp(0.95rem,1.15vw,1.12rem)] leading-[1.55] text-[#0c0a09]/65">
+              <p className="me-auto mt-4 max-w-[34rem] text-[clamp(0.95rem,1.15vw,1.12rem)] leading-[1.55] text-[#0c0a09]/65 max-md:mt-2 max-md:text-sm max-md:leading-[1.5]">
                 {project.tagline}
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-4 max-md:gap-2 max-md:pt-2">
               <ul className="m-0 flex flex-wrap justify-start gap-2" aria-label={t.projects.technologies}>
                 {project.tech.map((tag) => (
                   <li
                     key={tag}
-                    className="list-none rounded-full border border-[#0c0a09]/20 px-3 py-1.5 text-xs font-semibold text-[#0c0a09]/75"
+                    className="list-none rounded-full border border-[#0c0a09]/20 px-3 py-1.5 text-xs font-semibold text-[#0c0a09]/75 max-md:px-2.5 max-md:py-1 max-md:text-[11px]"
                   >
                     {tag}
                   </li>
@@ -62,7 +62,7 @@ export function Projects({
               {interactive ? (
                 <span
                   aria-hidden="true"
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#0c0a09] px-3 py-1.5 text-xs font-semibold text-[#f5f6eb] transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#0c0a09] px-3 py-1.5 text-xs font-semibold text-[#f5f6eb] transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0 max-md:px-2.5 max-md:py-1 max-md:text-[11px]"
                 >
                   {t.projects.view}
                   <span aria-hidden="true" className="rtl:-scale-x-100">
@@ -73,7 +73,7 @@ export function Projects({
             </div>
           </div>
 
-          <div className="relative flex min-h-0 aspect-[4/3] w-full max-h-[300px] self-center flex-col overflow-hidden rounded-[14px] border border-[#0c0a09]/15 bg-[#e8ecd9] shadow-[0_18px_38px_-24px_rgba(12,10,9,0.2)] transition-colors duration-200 group-hover:border-[#0c0a09]/35 max-md:aspect-auto max-md:h-full max-md:max-h-none max-md:min-h-[150px] max-md:self-stretch">
+          <div className="relative flex min-h-0 aspect-[4/3] w-full max-h-[300px] self-center flex-col overflow-hidden rounded-[14px] border border-[#0c0a09]/15 bg-[#e8ecd9] shadow-[0_18px_38px_-24px_rgba(12,10,9,0.2)] transition-colors duration-200 group-hover:border-[#0c0a09]/35 max-md:aspect-auto max-md:h-full max-md:max-h-none max-md:min-h-0 max-md:self-stretch">
             {project.coverUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img

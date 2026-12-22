@@ -90,6 +90,23 @@ test.describe("phone", () => {
   });
 });
 
+test.describe("on the smallest phone", () => {
+  test.use({ viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true });
+
+  // `/ar` renders the same deck and card stack without a database.
+  test("a project card never clips its content", async ({ page }) => {
+    await page.goto("/ar", { waitUntil: "networkidle" });
+    await loaded(page);
+    await page.evaluate(() => document.getElementById("projects")!.scrollIntoView());
+    const cards = page.locator("#projects [data-scroll-stack] > div.sticky");
+    await expect(cards.first()).toBeVisible();
+    const clipped = await cards.evaluateAll((els) =>
+      els.filter((el) => el.scrollHeight > el.clientHeight + 1).map((el) => `${el.clientHeight}/${el.scrollHeight}`),
+    );
+    expect(clipped, "card content taller than the card").toEqual([]);
+  });
+});
+
 test("the loader covers the site, locks it, then gives way to it", async ({ page }) => {
   await page.goto("/", { waitUntil: "domcontentloaded" });
   const loader = page.locator("[data-loader]");
