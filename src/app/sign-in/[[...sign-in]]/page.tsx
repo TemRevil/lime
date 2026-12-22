@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-/** Owner sign-in for /dashboard: one allowlisted email + password, handled by Better Auth. */
+/** Owner sign-in for /dashboard: Google is the only provider, and only the allowlisted email is accepted. */
 async function SignInContent({ searchParams }: PageProps<"/sign-in/[[...sign-in]]">) {
   const { error, next } = await searchParams;
   const missing = missingDashboardEnv();
@@ -37,40 +37,17 @@ async function SignInContent({ searchParams }: PageProps<"/sign-in/[[...sign-in]
         ) : (
           <>
             <p className={styles.sub} style={{ marginBottom: 20 }}>
-              Owner only: one email has access. Sessions last 30 days.
+              Owner only: one Google account has access. Sessions last 30 days.
             </p>
             <form action={loginAction} style={{ display: "grid", gap: 14 }}>
               {typeof next === "string" && <input type="hidden" name="next" value={next} />}
-              <div className={styles.field}>
-                <label htmlFor="email">Email</label>
-                <input
-                  id="email"
-                  name="email"
-                  type="email"
-                  required
-                  autoComplete="email"
-                  autoFocus
-                  className={styles.input}
-                />
-              </div>
-              <div className={styles.field}>
-                <label htmlFor="password">Password</label>
-                <input
-                  id="password"
-                  name="password"
-                  type="password"
-                  required
-                  autoComplete="current-password"
-                  className={styles.input}
-                />
-              </div>
               {error && (
                 <p role="alert" className={styles.error}>
-                  Wrong email or password. Try again.
+                  Google sign-in failed. Try again.
                 </p>
               )}
               <button type="submit" className={styles.primary}>
-                Sign in
+                Continue with Google
               </button>
             </form>
           </>

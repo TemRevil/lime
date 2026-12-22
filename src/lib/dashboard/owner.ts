@@ -1,7 +1,7 @@
 /**
  * The dashboard has exactly one owner. `DASHBOARD_EMAIL` names it; any other
  * email is refused even with a valid session (see `lib/dashboard/admin.ts`),
- * and sign-up only ever accepts it (see `lib/auth.ts`).
+ * and the account-creation hook only ever accepts it (see `lib/auth.ts`).
  */
 export function normalizeEmail(email: string | null | undefined): string {
   return (email ?? "").trim().toLowerCase();

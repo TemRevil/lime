@@ -9,28 +9,29 @@ function safeNext(value: FormDataEntryValue | null): string {
   return next.startsWith("/dashboard") ? next : "/dashboard/projects";
 }
 
+/** Sends the visitor to Google; Better Auth finishes the sign-in on /api/auth/callback/google. */
 export async function loginAction(formData: FormData) {
-  const email = String(formData.get("email") ?? "").trim();
-  const password = String(formData.get("password") ?? "");
   const next = safeNext(formData.get("next"));
 
-  let signedIn = false;
-  if (email && password) {
-    try {
-      // nextCookies (lib/auth.ts) writes Better Auth's httpOnly session cookie through next/headers.
-      await getAuth().api.signInEmail({ body: { email, password }, headers: await headers() });
-      signedIn = true;
-    } catch {
-      signedIn = false;
-    }
+  let url: string | undefined;
+  try {
+    // nextCookies (lib/auth.ts) writes the OAuth state cookie through next/headers.
+    const result = await getAuth().api.signInSocial({
+      body: {
+        provider: "google",
+        callbackURL: next,
+        errorCallbackURL: "/sign-in?error=1",
+        disableRedirect: true,
+      },
+      headers: await headers(),
+    });
+    url = result.url;
+  } catch {
+    url = undefined;
   }
 
-  if (!signedIn) {
-    // Small fixed delay: slows online guessing; the real defense is a long password.
-    await new Promise((resolve) => setTimeout(resolve, 400));
-    redirect(`/sign-in?error=1&next=${encodeURIComponent(next)}`);
-  }
-  redirect(next);
+  if (!url) redirect(`/sign-in?error=1&next=${encodeURIComponent(next)}`);
+  redirect(url);
 }
 
 export async function logoutAction() {

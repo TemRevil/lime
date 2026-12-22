@@ -15,7 +15,8 @@ Copy `.env.example` values into `.env.local` locally and into Vercel
 | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase → Project Settings → API |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | same page |
-| `DASHBOARD_EMAIL` | the one owner email allowed to sign in |
+| `DASHBOARD_EMAIL` | the one owner email allowed to sign in (with Google) |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google Cloud console → APIs & Services → Credentials → OAuth client |
 | `BETTER_AUTH_SECRET` | 32+ random characters (`npx auth secret` or `openssl rand -base64 32`); signs the session cookies |
 | `BETTER_AUTH_URL` | the site's URL (`http://localhost:3000` locally, the deployed URL in production) |
 | `DATABASE_URL` | Supabase → Project Settings → Database → connection string (server only; prefer the Supavisor pooler URI in production) |
@@ -29,26 +30,32 @@ dashboard server actions.
 Keep every value except the two `NEXT_PUBLIC_` ones server-only: `.env.local` is gitignored,
 and none of them should be committed or exposed to the browser.
 
-## 2. Owner sign-in (one email, one password, Better Auth)
+## 2. Owner sign-in (Google only, Better Auth)
 
 Sign-in is handled by [Better Auth](https://www.better-auth.com) (`src/lib/auth.ts`) with
-email + password, and exactly one account is allowed:
+Google as the only provider, and exactly one account is allowed:
 
-- Only `DASHBOARD_EMAIL` can ever sign in: sign-up is disabled in the app, and the
-  `user.create` hook refuses any other email.
-- The password is hashed with scrypt and stored in the `account` table (never in env or
-  source). The session lives in an httpOnly cookie for 30 days.
-- Create the account once after the migration is applied:
-  `npm run auth:setup` reads `.env.local`, asks for the password (hidden) and stores the hash.
-  Without a terminal, set `DASHBOARD_SETUP_PASSWORD` for that one run.
-  Forgot it? Delete the owner's rows (`delete from "user" where email = '<DASHBOARD_EMAIL>';`
-  cascades to `account` and `session` in the Supabase SQL editor) and run the script again.
+- **Google console setup** (one OAuth client): Google Cloud console → APIs & Services →
+  OAuth consent screen (External, add `DASHBOARD_EMAIL` as a test user while the app is in
+  testing), then Credentials → Create credentials → OAuth client ID → Web application.
+  Add `{BETTER_AUTH_URL}/api/auth/callback/google` as an authorized redirect URI
+  (`http://localhost:3000/api/auth/callback/google` locally, the deployed URL in
+  production). Copy the client ID and secret into `GOOGLE_CLIENT_ID` /
+  `GOOGLE_CLIENT_SECRET`.
+- Only `DASHBOARD_EMAIL` can ever sign in: the first Google sign-in creates the owner
+  account implicitly, and the `user.create` hook refuses any other email. Even a stolen
+  session for another email is refused on every page (`lib/dashboard/admin.ts` → `isAdmin`)
+  and in every server action (`requireAdmin`).
+- No password is stored anywhere: Google is the identity provider. The session lives in an
+  httpOnly cookie for 30 days.
+- Locked out or want to reset? Delete the owner's rows
+  (`delete from "user" where email = '<DASHBOARD_EMAIL>';` cascades to `account` and
+  `session` in the Supabase SQL editor) and sign in with Google again.
 - `src/proxy.ts` sends visitors without a session cookie to `/sign-in` (an optimistic
   check only). Every page then validates the session and the owner email against the
-  database (`lib/dashboard/admin.ts` → `isAdmin`), and every server action re-validates
-  it (`requireAdmin`).
+  database, and every server action re-validates it.
 - Log out from the dashboard aside.
-- Rotating `BETTER_AUTH_SECRET` invalidates all sessions. The sign-in password and the
+- Rotating `BETTER_AUTH_SECRET` invalidates all sessions. The Google client secret and the
   RLS owner secret (`DASHBOARD_OWNER_SECRET`) are independent, so changing one never
   touches the other.
 
@@ -69,7 +76,7 @@ SQL file into the SQL editor). Together they create:
 - Better Auth's `user`, `session`, `account` and `verification` tables
   (`20261221000000_better_auth.sql`) with RLS enabled and no policies, and
   `anon`/`authenticated` revoked: only the server's direct Postgres connection
-  (`DATABASE_URL`) can read them, so password hashes and sessions never reach
+  (`DATABASE_URL`) can read them, so OAuth tokens and sessions never reach
   the Data API.
 - The public Storage bucket `project-images` (public read; uploads from the
   server only).
@@ -80,8 +87,8 @@ SQL file into the SQL editor). Together they create:
 ## 4. Use it
 
 1. `npm run dev`, open `/dashboard` → redirected to `/sign-in`.
-2. First time only: `npm run auth:setup`, then sign in with `DASHBOARD_EMAIL` and the
-   password you chose. You land on `/dashboard/projects` immediately.
+2. Click **Continue with Google** and use the `DASHBOARD_EMAIL` account. The first
+   sign-in creates the owner account; you land on `/dashboard/projects` immediately.
 3. **New project**: title/tagline/category + one tech tag saves a draft in under
    a minute; Publish additionally requires a cover image.
 4. Drag “⠿” in the list to reorder; the homepage shows published projects in that
@@ -110,8 +117,11 @@ If the Media section reports `new row violates row-level security policy`:
 
 ### Sign-in
 
-- "Wrong email or password": the owner account may not exist yet (`npm run auth:setup`),
-  or the email is not exactly `DASHBOARD_EMAIL`.
+- "Google sign-in failed": `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` may be missing or wrong.
+- Google shows `redirect_uri_mismatch`: add `{BETTER_AUTH_URL}/api/auth/callback/google`
+  to the OAuth client's authorized redirect URIs in the Google Cloud console.
+- Signed in with the wrong Google account? Only `DASHBOARD_EMAIL` is accepted; the
+  account is never created and you are sent back with an error. Use the owner account.
 - The sign-in page lists missing env vars: add them to `.env.local` and restart `npm run dev`.
 - `DATABASE_URL` must point at the same Supabase project the migrations were applied to;
   if Better Auth reports missing tables, apply `20261221000000_better_auth.sql`.

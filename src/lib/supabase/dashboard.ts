@@ -4,7 +4,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 /**
  * Dashboard DB client: the existing publishable key plus the `x-owner-secret`
  * header (DASHBOARD_OWNER_SECRET, a separate server-only value from the
- * sign-in password), which the RLS policies check
+ * Google sign-in credentials), which the RLS policies check
  * (see supabase/migrations/20261220000000_projects_owner_header_rls.sql).
  * Server-only by construction; callers must pass requireAdmin() first.
  */

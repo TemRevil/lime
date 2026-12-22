@@ -29,7 +29,6 @@
     "lint": "eslint",
     "test": "vitest run",
     "e2e": "playwright test",
-    "auth:setup": "tsx scripts/setup-owner.mts",
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
