@@ -1,10 +1,10 @@
 -- Replace service-role access with the publishable key + owner-secret header.
 --
 -- Dashboard writes go through server actions using the publishable (anon) key,
--- but every such request carries `x-owner-secret: <DASHBOARD_PASSWORD>` (set
--- server-side only, after the password login). RLS checks the header against
+-- but every such request carries `x-owner-secret: <DASHBOARD_OWNER_SECRET>` (set
+-- server-side only, after the owner signed in). RLS checks the header against
 -- the SHA-256 hash below, so the public anon key alone cannot write anything.
--- Rotating DASHBOARD_PASSWORD requires updating this hash in a new migration.
+-- Rotating DASHBOARD_OWNER_SECRET requires updating this hash in a new migration.
 
 create or replace function public.is_dashboard_owner()
 returns boolean

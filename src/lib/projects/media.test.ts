@@ -41,7 +41,7 @@ describe("uploadFailureMessage", () => {
   it("turns an RLS rejection into an actionable setup hint", () => {
     const message = uploadFailureMessage("new row violates row-level security policy");
     expect(message).toMatch(/latest dashboard migration/i);
-    expect(message).toMatch(/DASHBOARD_PASSWORD/);
+    expect(message).toMatch(/DASHBOARD_OWNER_SECRET/);
   });
 
   it("explains oversized images and passes other errors through", () => {

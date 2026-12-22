@@ -15,34 +15,47 @@ Copy `.env.example` values into `.env.local` locally and into Vercel
 | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase → Project Settings → API |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | same page |
-| `DASHBOARD_PASSWORD` | one long random owner password (20+ chars) for `/sign-in`; also signs the session cookie and is sent server-side as the `x-owner-secret` header RLS checks |
+| `DASHBOARD_EMAIL` | the one owner email allowed to sign in |
+| `BETTER_AUTH_SECRET` | 32+ random characters (`npx auth secret` or `openssl rand -base64 32`); signs the session cookies |
+| `BETTER_AUTH_URL` | the site's URL (`http://localhost:3000` locally, the deployed URL in production) |
+| `DATABASE_URL` | Supabase → Project Settings → Database → connection string (server only; prefer the Supavisor pooler URI in production) |
+| `DASHBOARD_OWNER_SECRET` | one long random secret, sent server-side as the `x-owner-secret` header RLS checks |
 
 No service-role/secret key is used anywhere — only the existing publishable key
 from the table above. The public homepage reads with the publishable key alone, so RLS
 (`published = true`) is what keeps drafts private there; the owner header is only sent by
 dashboard server actions.
 
-## 2. Owner sign-in (single password)
+Keep every value except the two `NEXT_PUBLIC_` ones server-only: `.env.local` is gitignored,
+and none of them should be committed or exposed to the browser.
 
-No auth vendor, no email round-trip: `/sign-in` is one native form checked
-against `DASHBOARD_PASSWORD` (server-only env). On success it sets an
-`httpOnly` signed session cookie (`src/lib/dashboard/session.ts`, HMAC-SHA256,
-30 days). Verification in the proxy and in every server action is local crypto
-only — sign-in is instant and costs nothing.
+## 2. Owner sign-in (one email, one password, Better Auth)
 
-- `src/proxy.ts` sends visitors without a valid cookie to `/sign-in`.
-- Every server action re-verifies the same cookie (`requireAdmin`).
-- Wrong passwords get a 400ms delay; the real defense is password length —
-  use 20+ random characters. Rotating `DASHBOARD_PASSWORD` invalidates all
-  sessions (the password is also the signing secret).
-- Log out from the dashboard aside; it clears the cookie.
+Sign-in is handled by [Better Auth](https://www.better-auth.com) (`src/lib/auth.ts`) with
+email + password, and exactly one account is allowed:
 
-No Supabase Auth setup is needed (no redirect-URL allowlist, no email
-templates). Supabase is still the database/storage, reached from server actions
-with the publishable key + `x-owner-secret` header; RLS
-(`20261220000000_projects_owner_header_rls.sql`) compares the header's SHA-256
-hash, so the public anon key alone cannot write. Rotating the password means
-updating that hash in a new migration (replace the hash in
+- Only `DASHBOARD_EMAIL` can ever sign in: sign-up is disabled in the app, and the
+  `user.create` hook refuses any other email.
+- The password is hashed with scrypt and stored in the `account` table (never in env or
+  source). The session lives in an httpOnly cookie for 30 days.
+- Create the account once after the migration is applied:
+  `npm run auth:setup` reads `.env.local`, asks for the password (hidden) and stores the hash.
+  Without a terminal, set `DASHBOARD_SETUP_PASSWORD` for that one run.
+  Forgot it? Delete the owner's rows (`delete from "user" where email = '<DASHBOARD_EMAIL>';`
+  cascades to `account` and `session` in the Supabase SQL editor) and run the script again.
+- `src/proxy.ts` sends visitors without a session cookie to `/sign-in` (an optimistic
+  check only). Every page then validates the session and the owner email against the
+  database (`lib/dashboard/admin.ts` → `isAdmin`), and every server action re-validates
+  it (`requireAdmin`).
+- Log out from the dashboard aside.
+- Rotating `BETTER_AUTH_SECRET` invalidates all sessions. The sign-in password and the
+  RLS owner secret (`DASHBOARD_OWNER_SECRET`) are independent, so changing one never
+  touches the other.
+
+Supabase is still the database/storage, reached from server actions with the publishable
+key + `x-owner-secret` header; RLS (`20261220000000_projects_owner_header_rls.sql`)
+compares the header's SHA-256 hash, so the public anon key alone cannot write. Rotating
+`DASHBOARD_OWNER_SECRET` means updating that hash in a new migration (replace the hash in
 `20261220000001_projects_owner_header_sync.sql` and apply it).
 
 ## 3. Database
@@ -51,8 +64,13 @@ Apply the migrations in order (Supabase CLI `supabase db push`, or paste each
 SQL file into the SQL editor). Together they create:
 
 - `public.projects` with RLS: public may `SELECT` only `published = true`;
-  inserts/updates/deletes require the `x-owner-secret` header (the dashboard
-  password) — the publishable key alone is read-only for drafts.
+  inserts/updates/deletes require the `x-owner-secret` header (the owner
+  secret) — the publishable key alone is read-only for drafts.
+- Better Auth's `user`, `session`, `account` and `verification` tables
+  (`20261221000000_better_auth.sql`) with RLS enabled and no policies, and
+  `anon`/`authenticated` revoked: only the server's direct Postgres connection
+  (`DATABASE_URL`) can read them, so password hashes and sessions never reach
+  the Data API.
 - The public Storage bucket `project-images` (public read; uploads from the
   server only).
 - Copies of the old sample `entries` projects as **unpublished drafts** (slugs
@@ -62,7 +80,8 @@ SQL file into the SQL editor). Together they create:
 ## 4. Use it
 
 1. `npm run dev`, open `/dashboard` → redirected to `/sign-in`.
-2. Type `DASHBOARD_PASSWORD`. You land on `/dashboard/projects` immediately.
+2. First time only: `npm run auth:setup`, then sign in with `DASHBOARD_EMAIL` and the
+   password you chose. You land on `/dashboard/projects` immediately.
 3. **New project**: title/tagline/category + one tech tag saves a draft in under
    a minute; Publish additionally requires a cover image.
 4. Drag “⠿” in the list to reorder; the homepage shows published projects in that
@@ -72,20 +91,30 @@ SQL file into the SQL editor). Together they create:
    the arrow buttons on each card (keyboard/touch). The gallery holds up to 12
    images; extra files are skipped before upload.
 
-## 5. Troubleshooting media uploads
+## 5. Troubleshooting
+
+### Media uploads
 
 If the Media section reports `new row violates row-level security policy`:
 
 - The hosted database has not applied the latest owner-header migration, or
-  `DASHBOARD_PASSWORD` was changed without updating the hash. Apply
+  `DASHBOARD_OWNER_SECRET` was changed without updating the hash. Apply
   `supabase/migrations/20261220000001_projects_owner_header_sync.sql` (SQL
   editor or `supabase db push`). It re-creates `public.is_dashboard_owner()` and
   every owner policy idempotently.
-- Check the hash in that migration matches `sha256(DASHBOARD_PASSWORD)`. The
+- Check the hash in that migration matches `sha256(DASHBOARD_OWNER_SECRET)`. The
   function reads the `x-owner-secret` request header that the dashboard's
   server actions send; the browser never sees that header.
 - Confirm the public `project-images` storage bucket exists
   (`20261219000000_projects.sql` creates it with public read access).
+
+### Sign-in
+
+- "Wrong email or password": the owner account may not exist yet (`npm run auth:setup`),
+  or the email is not exactly `DASHBOARD_EMAIL`.
+- The sign-in page lists missing env vars: add them to `.env.local` and restart `npm run dev`.
+- `DATABASE_URL` must point at the same Supabase project the migrations were applied to;
+  if Better Auth reports missing tables, apply `20261221000000_better_auth.sql`.
 
 ## 6. How the homepage reads projects
 

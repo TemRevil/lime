@@ -163,7 +163,7 @@ test.describe("the stack section", () => {
 test("the dashboard sits on the site background and says what to set up", async ({ page }) => {
   await page.goto("/dashboard");
   await expect(page).toHaveTitle("Dashboard");
-  // No DASHBOARD_PASSWORD in the e2e environment: the setup notice, not a blank page.
+  // No auth env vars in the e2e environment: the setup notice, not a blank page.
   await expect(page.getByRole("heading", { name: "Dashboard not set up yet" })).toBeVisible();
   expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(235, 238, 224)");
   await expect(page.locator('head meta[name="robots"]')).toHaveAttribute("content", /noindex/);

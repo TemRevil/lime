@@ -34,7 +34,7 @@ export function planGalleryUpload(
 export function uploadFailureMessage(reason: string): string {
   const message = reason.trim();
   if (/row[- ]level security|\brls\b/i.test(message)) {
-    return "Supabase rejected the upload. Apply the latest dashboard migration, or make sure DASHBOARD_PASSWORD matches the owner hash in the database.";
+    return "Supabase rejected the upload. Apply the latest dashboard migration, or make sure DASHBOARD_OWNER_SECRET matches the owner hash in the database.";
   }
   if (/too large/i.test(message)) {
     return "The image is still too large after compression. Try a smaller file.";

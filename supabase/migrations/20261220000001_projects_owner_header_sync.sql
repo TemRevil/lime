@@ -1,4 +1,4 @@
--- Re-assert the owner-header RLS setup. Apply this after rotating DASHBOARD_PASSWORD
+-- Re-assert the owner-header RLS setup. Apply this after rotating DASHBOARD_OWNER_SECRET
 -- (replace the hash below with the new SHA-256) or whenever dashboard uploads fail
 -- with "new row violates row-level security policy". The function and every policy
 -- it backs are idempotent so hosted projects that only partially applied the

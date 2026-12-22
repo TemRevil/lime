@@ -157,7 +157,7 @@ describe("ProjectForm media", () => {
     await waitFor(() => {
       expect(screen.getByRole("alert").textContent).toMatch(/latest dashboard migration/i);
     });
-    expect(screen.getByRole("alert").textContent).toMatch(/DASHBOARD_PASSWORD/);
+    expect(screen.getByRole("alert").textContent).toMatch(/DASHBOARD_OWNER_SECRET/);
     expect(screen.queryByAltText("Cover preview for Lime Portfolio")).toBeNull();
   });
 });
