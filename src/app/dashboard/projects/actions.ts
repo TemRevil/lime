@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin } from "@/lib/dashboard/admin";
 import {
   normalizeProjectInput,
   projectInputSchema,
@@ -41,7 +40,6 @@ async function uniqueSlug(base: string, exceptId?: string): Promise<string> {
 
 export async function createProject(input: ProjectInput): Promise<ActionResult> {
   try {
-    await requireAdmin();
     const { data, issues } = parse(input);
     if (!data) return { ok: false, error: "Check the highlighted fields", issues };
 
@@ -63,7 +61,6 @@ export async function createProject(input: ProjectInput): Promise<ActionResult> 
 
 export async function updateProject(id: string, input: ProjectInput): Promise<ActionResult> {
   try {
-    await requireAdmin();
     const { data, issues } = parse(input);
     if (!data) return { ok: false, error: "Check the highlighted fields", issues };
     const db = supabaseDashboard();
@@ -81,7 +78,6 @@ export async function updateProject(id: string, input: ProjectInput): Promise<Ac
 
 export async function deleteProject(id: string): Promise<ActionResult> {
   try {
-    await requireAdmin();
     const { error } = await supabaseDashboard().from("projects").delete().eq("id", id);
     if (error) throw new Error(error.message);
     invalidate();
@@ -94,7 +90,6 @@ export async function deleteProject(id: string): Promise<ActionResult> {
 /** Persist a new display order (ids in order → sort_order 0..n-1) after a drag. */
 export async function reorderProjects(ids: string[]): Promise<ActionResult> {
   try {
-    await requireAdmin();
     const db = supabaseDashboard();
     const updates = ids.map((id, i) => db.from("projects").update({ sort_order: i }).eq("id", id));
     for (const u of updates) {
@@ -110,7 +105,6 @@ export async function reorderProjects(ids: string[]): Promise<ActionResult> {
 
 export async function setProjectFlags(id: string, flags: { published?: boolean; featured?: boolean }): Promise<ActionResult> {
   try {
-    await requireAdmin();
     const { error } = await supabaseDashboard().from("projects").update(flags).eq("id", id);
     if (error) throw new Error(error.message);
     invalidate();
@@ -129,7 +123,6 @@ export type UploadResult = { ok: true; url: string } | { ok: false; error: strin
 
 export async function uploadProjectImage(formData: FormData): Promise<UploadResult> {
   try {
-    await requireAdmin();
     const file = formData.get("file");
     if (!(file instanceof File)) return { ok: false, error: "No file received" };
     if (!file.type.startsWith("image/")) return { ok: false, error: "That file is not an image" };

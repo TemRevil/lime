@@ -15,11 +15,6 @@ Copy `.env.example` values into `.env.local` locally and into Vercel
 | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase → Project Settings → API |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | same page |
-| `DASHBOARD_EMAIL` | the one owner email allowed to sign in (with Google) |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google Cloud console → APIs & Services → Credentials → OAuth client |
-| `BETTER_AUTH_SECRET` | 32+ random characters (`npx auth secret` or `openssl rand -base64 32`); signs the session cookies |
-| `BETTER_AUTH_URL` | the site's URL (`http://localhost:3000` locally, the deployed URL in production) |
-| `DATABASE_URL` | Supabase → Project Settings → Database → connection string (server only; prefer the Supavisor pooler URI in production) |
 | `DASHBOARD_OWNER_SECRET` | one long random secret, sent server-side as the `x-owner-secret` header RLS checks |
 
 No service-role/secret key is used anywhere — only the existing publishable key
@@ -30,40 +25,17 @@ dashboard server actions.
 Keep every value except the two `NEXT_PUBLIC_` ones server-only: `.env.local` is gitignored,
 and none of them should be committed or exposed to the browser.
 
-## 2. Owner sign-in (Google only, Better Auth)
+## 2. Access (no sign-in)
 
-Sign-in is handled by [Better Auth](https://www.better-auth.com) (`src/lib/auth.ts`) with
-Google as the only provider, and exactly one account is allowed:
+`/dashboard` has no sign-in: whoever can reach the URL can open it. Writes are still
+guarded: the dashboard's server actions send the `x-owner-secret` header (from
+`DASHBOARD_OWNER_SECRET`), and RLS (`20261220000000_projects_owner_header_rls.sql`)
+compares its SHA-256 hash, so the public anon key alone cannot write. Keep the dashboard
+URL private, or protect the deployment at the host level (for example Vercel deployment
+protection), if visitors should not reach it.
 
-- **Google console setup** (one OAuth client): Google Cloud console → APIs & Services →
-  OAuth consent screen (External, add `DASHBOARD_EMAIL` as a test user while the app is in
-  testing), then Credentials → Create credentials → OAuth client ID → Web application.
-  Add `{BETTER_AUTH_URL}/api/auth/callback/google` as an authorized redirect URI
-  (`http://localhost:3000/api/auth/callback/google` locally, the deployed URL in
-  production). Copy the client ID and secret into `GOOGLE_CLIENT_ID` /
-  `GOOGLE_CLIENT_SECRET`.
-- Only `DASHBOARD_EMAIL` can ever sign in: the first Google sign-in creates the owner
-  account implicitly, and the `user.create` hook refuses any other email. Even a stolen
-  session for another email is refused on every page (`lib/dashboard/admin.ts` → `isAdmin`)
-  and in every server action (`requireAdmin`).
-- No password is stored anywhere: Google is the identity provider. The session lives in an
-  httpOnly cookie for 30 days.
-- Locked out or want to reset? Delete the owner's rows
-  (`delete from "user" where email = '<DASHBOARD_EMAIL>';` cascades to `account` and
-  `session` in the Supabase SQL editor) and sign in with Google again.
-- `src/proxy.ts` sends visitors without a session cookie to `/sign-in` (an optimistic
-  check only). Every page then validates the session and the owner email against the
-  database, and every server action re-validates it.
-- Log out from the dashboard aside.
-- Rotating `BETTER_AUTH_SECRET` invalidates all sessions. The Google client secret and the
-  RLS owner secret (`DASHBOARD_OWNER_SECRET`) are independent, so changing one never
-  touches the other.
-
-Supabase is still the database/storage, reached from server actions with the publishable
-key + `x-owner-secret` header; RLS (`20261220000000_projects_owner_header_rls.sql`)
-compares the header's SHA-256 hash, so the public anon key alone cannot write. Rotating
-`DASHBOARD_OWNER_SECRET` means updating that hash in a new migration (replace the hash in
-`20261220000001_projects_owner_header_sync.sql` and apply it).
+Rotating `DASHBOARD_OWNER_SECRET` means updating that hash in a new migration (replace
+the hash in `20261220000001_projects_owner_header_sync.sql` and apply it).
 
 ## 3. Database
 
@@ -73,11 +45,6 @@ SQL file into the SQL editor). Together they create:
 - `public.projects` with RLS: public may `SELECT` only `published = true`;
   inserts/updates/deletes require the `x-owner-secret` header (the owner
   secret) — the publishable key alone is read-only for drafts.
-- Better Auth's `user`, `session`, `account` and `verification` tables
-  (`20261221000000_better_auth.sql`) with RLS enabled and no policies, and
-  `anon`/`authenticated` revoked: only the server's direct Postgres connection
-  (`DATABASE_URL`) can read them, so OAuth tokens and sessions never reach
-  the Data API.
 - The public Storage bucket `project-images` (public read; uploads from the
   server only).
 - Copies of the old sample `entries` projects as **unpublished drafts** (slugs
@@ -86,10 +53,8 @@ SQL file into the SQL editor). Together they create:
 
 ## 4. Use it
 
-1. `npm run dev`, open `/dashboard` → redirected to `/sign-in`.
-2. Click **Continue with Google** and use the `DASHBOARD_EMAIL` account. The first
-   sign-in creates the owner account; you land on `/dashboard/projects` immediately.
-3. **New project**: title/tagline/category + one tech tag saves a draft in under
+1. `npm run dev`, open `/dashboard`.
+2. **New project**: title/tagline/category + one tech tag saves a draft in under
    a minute; Publish additionally requires a cover image.
 4. Drag “⠿” in the list to reorder; the homepage shows published projects in that
    order. Uncheck **Published** to hide a project from `/` again.
@@ -114,17 +79,6 @@ If the Media section reports `new row violates row-level security policy`:
   server actions send; the browser never sees that header.
 - Confirm the public `project-images` storage bucket exists
   (`20261219000000_projects.sql` creates it with public read access).
-
-### Sign-in
-
-- "Google sign-in failed": `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` may be missing or wrong.
-- Google shows `redirect_uri_mismatch`: add `{BETTER_AUTH_URL}/api/auth/callback/google`
-  to the OAuth client's authorized redirect URIs in the Google Cloud console.
-- Signed in with the wrong Google account? Only `DASHBOARD_EMAIL` is accepted; the
-  account is never created and you are sent back with an error. Use the owner account.
-- The sign-in page lists missing env vars: add them to `.env.local` and restart `npm run dev`.
-- `DATABASE_URL` must point at the same Supabase project the migrations were applied to;
-  if Better Auth reports missing tables, apply `20261221000000_better_auth.sql`.
 
 ## 6. How the homepage reads projects
 

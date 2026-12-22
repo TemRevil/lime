@@ -47,10 +47,4 @@ export const icons = {
       <path d="M8 3v4M16 3v4M3.5 10h17" />
     </Svg>
   ),
-  logout: (
-    <Svg>
-      <path d="M10 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2H10" />
-      <path d="M15 8l4 4-4 4M19 12H9.5" />
-    </Svg>
-  ),
 };

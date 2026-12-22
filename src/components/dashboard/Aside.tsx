@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { logoutAction } from "@/app/sign-in/actions";
 import { DROP, dropTarget, type Box } from "@/lib/drop";
 import { glassOutline } from "@/lib/glass";
 import { INTENT, intent } from "@/lib/intent";
@@ -250,12 +249,6 @@ export function Aside() {
             ),
           )}
         </nav>
-        <form action={logoutAction}>
-          <button type="submit" className={`${styles.item} ${styles.logout}`} aria-label="Log out">
-            <span className={styles.icon}>{icons.logout}</span>
-            <span className={styles.label}>Log out</span>
-          </button>
-        </form>
       </div>
       <button
         ref={handle}

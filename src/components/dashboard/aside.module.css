@@ -143,10 +143,6 @@
   color: var(--ink);
 }
 
-.logout {
-  flex: none;
-}
-
 .icon {
   display: grid;
   flex: none;
