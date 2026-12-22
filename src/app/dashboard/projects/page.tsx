@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import Link from "next/link";
 import { DashboardGate } from "@/components/dashboard/SetupNotice";
 import { ProjectList } from "@/components/dashboard/ProjectList";
-import { getAllProjects } from "@/lib/projects/queries";
+import { getAllProjects, getUsedTechTags } from "@/lib/projects/queries";
 import styles from "@/components/dashboard/projects.module.css";
 
 export const metadata: Metadata = {
@@ -12,21 +11,10 @@ export const metadata: Metadata = {
 };
 
 async function ProjectsPage() {
-  const projects = await getAllProjects();
+  const [projects, usedTags] = await Promise.all([getAllProjects(), getUsedTechTags()]);
   return (
     <div className={styles.shell}>
-      <div className={styles.head}>
-        <div>
-          <h1 className={styles.title}>Projects</h1>
-          <p className={styles.sub}>
-            Drag “⠿” to reorder. Published projects appear on the English homepage; Arabic stays hand-written.
-          </p>
-        </div>
-        <Link href="/dashboard/projects/new" className={styles.primary}>
-          + New project
-        </Link>
-      </div>
-      <ProjectList initial={projects} />
+      <ProjectList initial={projects} usedTags={usedTags} />
     </div>
   );
 }

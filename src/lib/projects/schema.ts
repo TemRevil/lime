@@ -34,6 +34,9 @@ export type Project = {
   updated_at: string;
 };
 
+/** Slugs are lowercase words joined by single hyphens; shared with the progress checklist. */
+export const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
 const optionalUrl = z
   .string()
   .trim()
@@ -49,7 +52,7 @@ export const projectInputSchema = z
       .trim()
       .min(2, "Slug is too short")
       .max(100)
-      .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Lowercase letters, numbers and single hyphens only"),
+      .regex(SLUG_PATTERN, "Lowercase letters, numbers and single hyphens only"),
     tagline: z.string().trim().min(1, "Add a one-line tagline").max(180),
     description: z.string().max(20000),
     cover_url: z.string().trim().max(2048),

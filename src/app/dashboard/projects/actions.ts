@@ -4,11 +4,17 @@ import { revalidatePath } from "next/cache";
 import {
   normalizeProjectInput,
   projectInputSchema,
+  type Project,
   type ProjectInput,
 } from "@/lib/projects/schema";
 import { PROJECT_IMAGE_BUCKET, supabaseDashboard } from "@/lib/supabase/dashboard";
 
 export type ActionResult = { ok: true; id?: string } | { ok: false; error: string; issues?: Record<string, string> };
+
+/** Create/update hand the saved row back, so the list can show it without a reload. */
+export type SaveResult =
+  | { ok: true; project: Project }
+  | { ok: false; error: string; issues?: Record<string, string> };
 
 function invalidate() {
   revalidatePath("/dashboard/projects");
@@ -38,7 +44,7 @@ async function uniqueSlug(base: string, exceptId?: string): Promise<string> {
   return `${base}-${Date.now()}`;
 }
 
-export async function createProject(input: ProjectInput): Promise<ActionResult> {
+export async function createProject(input: ProjectInput): Promise<SaveResult> {
   try {
     const { data, issues } = parse(input);
     if (!data) return { ok: false, error: "Check the highlighted fields", issues };
@@ -49,17 +55,17 @@ export async function createProject(input: ProjectInput): Promise<ActionResult> 
     const { data: row, error } = await db
       .from("projects")
       .insert({ ...data, slug, sort_order: data.sort_order || (count ?? 0) })
-      .select("id")
+      .select("*")
       .single();
     if (error) throw new Error(error.message);
     invalidate();
-    return { ok: true, id: row.id as string };
+    return { ok: true, project: row as Project };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "Could not save the project" };
   }
 }
 
-export async function updateProject(id: string, input: ProjectInput): Promise<ActionResult> {
+export async function updateProject(id: string, input: ProjectInput): Promise<SaveResult> {
   try {
     const { data, issues } = parse(input);
     if (!data) return { ok: false, error: "Check the highlighted fields", issues };
@@ -67,10 +73,10 @@ export async function updateProject(id: string, input: ProjectInput): Promise<Ac
     const { data: existing } = await db.from("projects").select("slug").eq("id", id).maybeSingle();
     if (existing && existing.slug !== data.slug) data.slug = await uniqueSlug(data.slug, id);
 
-    const { error } = await db.from("projects").update(data).eq("id", id);
+    const { data: row, error } = await db.from("projects").update(data).eq("id", id).select("*").single();
     if (error) throw new Error(error.message);
     invalidate();
-    return { ok: true, id };
+    return { ok: true, project: row as Project };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "Could not save the project" };
   }

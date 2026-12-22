@@ -16,12 +16,6 @@ export async function getAllProjects(): Promise<Project[]> {
   return (data ?? []) as Project[];
 }
 
-export async function getProjectById(id: string): Promise<Project | null> {
-  const { data, error } = await supabaseDashboard().from("projects").select(COLUMNS).eq("id", id).maybeSingle();
-  if (error) throw new Error(error.message);
-  return (data as Project | null) ?? null;
-}
-
 /** Every tech tag already in use, for autocomplete in the form. */
 export async function getUsedTechTags(): Promise<string[]> {
   const { data, error } = await supabaseDashboard().from("projects").select("tech");

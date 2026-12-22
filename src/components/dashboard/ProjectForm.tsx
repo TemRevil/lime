@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState, type DragEvent as ReactDragEvent } from "react";
 import { useForm, useWatch, type FieldErrors } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRouter } from "next/navigation";
 import {
   createProject,
   updateProject,
@@ -11,12 +10,14 @@ import {
 } from "@/app/dashboard/projects/actions";
 import { compressImage } from "@/lib/projects/compressImage";
 import { isImageFile, planGalleryUpload, uploadFailureMessage } from "@/lib/projects/media";
+import { projectProgress } from "@/lib/projects/progress";
 import {
   MAX_GALLERY_IMAGES,
   PROJECT_CATEGORIES,
   PROJECT_STATUSES,
   projectInputSchema,
   slugify,
+  type Project,
   type ProjectInput,
 } from "@/lib/projects/schema";
 import styles from "./projects.module.css";
@@ -25,6 +26,10 @@ type Props = {
   initial: ProjectInput;
   projectId?: string;
   usedTags: string[];
+  /** Called with the saved row; the dashboard closes the dialog and updates its list. */
+  onSaved?: (project: Project) => void;
+  /** Called from the form's Cancel button; omitted outside a dialog. */
+  onCancel?: () => void;
 };
 
 type Notice = { kind: "ok" | "error"; text: string } | null;
@@ -75,8 +80,7 @@ function describeSkipped(rejected: File[], overflow: number) {
   return notes.join(" ");
 }
 
-export function ProjectForm({ initial, projectId, usedTags }: Props) {
-  const router = useRouter();
+export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }: Props) {
   // Editing an existing project keeps its slug unless the owner edits it directly.
   const [slugTouched, setSlugTouched] = useState(Boolean(projectId));
   const [notice, setNotice] = useState<Notice>(null);
@@ -119,6 +123,13 @@ export function ProjectForm({ initial, projectId, usedTags }: Props) {
   const tech = watched.tech ?? [];
   const gallery = watched.gallery ?? [];
   const featureValues = watched.features ?? [];
+  const progress = projectProgress({
+    title,
+    slug: watched.slug ?? "",
+    tagline: watched.tagline ?? "",
+    tech,
+    cover_url: watched.cover_url ?? "",
+  });
   const galleryFull = gallery.length >= MAX_GALLERY_IMAGES;
   const busy = coverBusy || galleryBusy !== null || isSubmitting || submittingAction !== null;
   const coverMessage = coverError ?? errors.cover_url?.message ?? null;
@@ -301,8 +312,7 @@ export function ProjectForm({ initial, projectId, usedTags }: Props) {
             return;
           }
           setNotice({ kind: "ok", text: published ? "Project published." : "Draft saved." });
-          router.push("/dashboard/projects");
-          router.refresh();
+          onSaved?.(result.project);
         },
         (formErrors: FieldErrors<ProjectInput>) => {
           const first = (Object.keys(formErrors) as Array<keyof ProjectInput>).find((key) => formErrors[key]);
@@ -332,6 +342,51 @@ export function ProjectForm({ initial, projectId, usedTags }: Props) {
           e.preventDefault();
         }}
       >
+        <section className={styles.progress} aria-label="Required fields">
+          <div className={styles.progressHead}>
+            <p className={styles.progressValue}>
+              {progress.percent}
+              <span aria-hidden="true">%</span>
+              <span className={styles.srOnly}> percent complete</span>
+            </p>
+            <p
+              className={styles.progressStatus}
+              data-ready={progress.publishReady ? "publish" : progress.draftReady ? "draft" : undefined}
+            >
+              {progress.publishReady
+                ? "Ready to publish"
+                : progress.draftReady
+                  ? "Ready to save as draft"
+                  : `${progress.done} of ${progress.total} required fields`}
+            </p>
+          </div>
+          <div
+            className={styles.progressTrack}
+            role="progressbar"
+            aria-label="Project completeness"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={progress.percent}
+            aria-valuetext={`${progress.done} of ${progress.total} required fields`}
+          >
+            {progress.requirements.map((requirement) => (
+              <span key={requirement.key} className={styles.progressSegment} data-done={requirement.done} />
+            ))}
+          </div>
+          <ul className={styles.progressList}>
+            {progress.requirements.map((requirement) => (
+              <li key={requirement.key} data-done={requirement.done} title={requirement.hint}>
+                <span className={styles.progressDot} aria-hidden="true">
+                  {requirement.done ? "✓" : ""}
+                </span>
+                {requirement.label}
+                <span className={styles.srOnly}> {requirement.done ? "done" : "missing"}</span>
+                {requirement.publishOnly ? <span className={styles.publishTag}>to publish</span> : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+
         {notice && (
           <p
             role={notice.kind === "error" ? "alert" : "status"}
@@ -342,11 +397,11 @@ export function ProjectForm({ initial, projectId, usedTags }: Props) {
         )}
 
         <section className={styles.section} aria-labelledby="sec-basics">
-          <h2 id="sec-basics">Basics</h2>
+          <h3 id="sec-basics">Basics</h3>
           <div className={styles.fields}>
             <div className={styles.field}>
               <label htmlFor="title">Title *</label>
-              <input id="title" className={styles.input} {...register("title")} />
+              <input id="title" data-autofocus className={styles.input} {...register("title")} />
               {err("title")}
             </div>
             <div className={styles.field}>
@@ -393,7 +448,7 @@ export function ProjectForm({ initial, projectId, usedTags }: Props) {
         </section>
 
         <section className={styles.section} aria-labelledby="sec-media" aria-describedby="media-hint">
-          <h2 id="sec-media">Media</h2>
+          <h3 id="sec-media">Media</h3>
           <p className={styles.sectionSub} id="media-hint">
             A cover is required to publish. Gallery images appear in the details modal in this order.
           </p>
@@ -718,7 +773,7 @@ export function ProjectForm({ initial, projectId, usedTags }: Props) {
         </section>
 
         <section className={styles.section} aria-labelledby="sec-tech">
-          <h2 id="sec-tech">Tech</h2>
+          <h3 id="sec-tech">Tech</h3>
           <div className={styles.field}>
             <label htmlFor="tech-input">Technologies *</label>
             <input
@@ -762,7 +817,7 @@ export function ProjectForm({ initial, projectId, usedTags }: Props) {
         </section>
 
         <section className={styles.section} aria-labelledby="sec-links">
-          <h2 id="sec-links">Links</h2>
+          <h3 id="sec-links">Links</h3>
           <div className={`${styles.fields} ${styles.two}`}>
             <div className={styles.field}>
               <label htmlFor="live_url">Live URL</label>
@@ -778,7 +833,7 @@ export function ProjectForm({ initial, projectId, usedTags }: Props) {
         </section>
 
         <section className={styles.section} aria-labelledby="sec-details">
-          <h2 id="sec-details">Details</h2>
+          <h3 id="sec-details">Details</h3>
           <div className={styles.fields}>
             <div className={styles.field}>
               <label htmlFor="description">Description (markdown)</label>
@@ -801,7 +856,7 @@ export function ProjectForm({ initial, projectId, usedTags }: Props) {
         </section>
 
         <section className={styles.section} aria-labelledby="sec-case">
-          <h2 id="sec-case">Case study</h2>
+          <h3 id="sec-case">Case study</h3>
           <div className={styles.fields}>
             <div className={styles.field}>
               <label htmlFor="problem">Problem</label>
@@ -815,7 +870,7 @@ export function ProjectForm({ initial, projectId, usedTags }: Props) {
               <span>Key features</span>
               <div className={styles.fields}>
                 {featureValues.map((value, i) => (
-                  <div key={i} style={{ display: "flex", gap: 8 }}>
+                  <div key={i} className={styles.featureRow}>
                     <input
                       className={styles.input}
                       aria-label={`Feature ${i + 1}`}
@@ -853,7 +908,7 @@ export function ProjectForm({ initial, projectId, usedTags }: Props) {
         </section>
 
         <section className={styles.section} aria-labelledby="sec-settings">
-          <h2 id="sec-settings">Settings</h2>
+          <h3 id="sec-settings">Settings</h3>
           <div className={styles.checks}>
             <label className={styles.switch}>
               <input type="checkbox" {...register("featured")} /> Featured
@@ -871,28 +926,40 @@ export function ProjectForm({ initial, projectId, usedTags }: Props) {
         </section>
 
         <div className={styles.formActions}>
-          <button type="button" className={styles.ghost} disabled={busy} onClick={() => void submit(false)}>
-            {submittingAction === "draft" ? "Saving…" : "Save as draft"}
-          </button>
-          <button type="button" className={styles.primary} disabled={busy} onClick={() => void submit(true)}>
-            {submittingAction === "publish" ? "Publishing…" : "Publish"}
-          </button>
+          <p className={styles.formActionsNote}>
+            {progress.publishReady
+              ? "Everything a project needs is here."
+              : progress.draftReady
+                ? "A cover image is needed to publish."
+                : "Title, tagline and one tech tag save a draft."}
+          </p>
+          <div className={styles.formActionsButtons}>
+            {onCancel ? (
+              <button type="button" className={styles.ghost} disabled={busy} onClick={onCancel}>
+                Cancel
+              </button>
+            ) : null}
+            <button type="button" className={styles.ghost} disabled={busy} onClick={() => void submit(false)}>
+              {submittingAction === "draft" ? "Saving…" : "Save as draft"}
+            </button>
+            <button type="button" className={styles.primary} disabled={busy} onClick={() => void submit(true)}>
+              {submittingAction === "publish" ? "Publishing…" : "Publish"}
+            </button>
+          </div>
         </div>
       </form>
 
       <aside className={styles.previewCol} aria-label="Live preview">
-        <h2>Live preview</h2>
+        <h3>Live preview</h3>
         <article className={styles.previewCard}>
           {watched.cover_url ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={watched.cover_url} alt="" width={340} height={212} />
           ) : (
-            <div className={styles.thumbEmpty} style={{ width: "100%", height: 150, border: 0 }}>
-              No cover yet
-            </div>
+            <div className={styles.previewEmpty}>No cover yet</div>
           )}
           <div className={styles.previewBody}>
-            <h3>{watched.title || "Untitled project"}</h3>
+            <h4>{watched.title || "Untitled project"}</h4>
             <p>{watched.tagline || "Your tagline will appear here."}</p>
             <p>
               <span className={`${styles.badge} ${watched.status === "live" ? styles.badgeLive : ""}`}>

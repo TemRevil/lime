@@ -1,12 +1,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { uploadProjectImage } from "@/app/dashboard/projects/actions";
-import { emptyProjectInput, type ProjectInput } from "@/lib/projects/schema";
+import { createProject, uploadProjectImage } from "@/app/dashboard/projects/actions";
+import { emptyProjectInput, type Project, type ProjectInput } from "@/lib/projects/schema";
 import { ProjectForm } from "./ProjectForm";
-
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
-}));
 
 vi.mock("@/app/dashboard/projects/actions", () => ({
   createProject: vi.fn(),
@@ -15,6 +11,7 @@ vi.mock("@/app/dashboard/projects/actions", () => ({
 }));
 
 const uploadMock = vi.mocked(uploadProjectImage);
+const createMock = vi.mocked(createProject);
 
 const base: ProjectInput = {
   ...emptyProjectInput,
@@ -159,5 +156,51 @@ describe("ProjectForm media", () => {
     });
     expect(screen.getByRole("alert").textContent).toMatch(/DASHBOARD_OWNER_SECRET/);
     expect(screen.queryByAltText("Cover preview for Lime Portfolio")).toBeNull();
+  });
+});
+
+describe("ProjectForm progress and saving", () => {
+  it("shows required-field progress and completes it when a cover is added", async () => {
+    renderForm();
+    const meter = () => screen.getByRole("progressbar", { name: "Project completeness" });
+
+    // Title, slug, tagline and tech are filled by `base`; the cover is the publish-only one.
+    expect(meter().getAttribute("aria-valuenow")).toBe("80");
+    expect(meter().getAttribute("aria-valuetext")).toBe("4 of 5 required fields");
+    expect(screen.getByText("Ready to save as draft")).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("Choose cover image"), {
+      target: { files: [image("cover.png")] },
+    });
+
+    await waitFor(() => expect(meter().getAttribute("aria-valuenow")).toBe("100"));
+    expect(screen.getByText("Ready to publish")).toBeTruthy();
+  });
+
+  it("hands the saved row to the dashboard instead of navigating away", async () => {
+    const onSaved = vi.fn();
+    const saved: Project = {
+      id: "p9",
+      ...base,
+      cover_url: null,
+      live_url: null,
+      repo_url: null,
+      created_at: "2026-01-01T00:00:00Z",
+      updated_at: "2026-01-01T00:00:00Z",
+    };
+    createMock.mockResolvedValueOnce({ ok: true, project: saved });
+    render(<ProjectForm initial={base} usedTags={[]} onSaved={onSaved} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Save as draft" }));
+
+    await waitFor(() => expect(createMock).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(saved));
+  });
+
+  it("calls onCancel from the Cancel button", () => {
+    const onCancel = vi.fn();
+    render(<ProjectForm initial={base} usedTags={[]} onCancel={onCancel} />);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
   });
 });

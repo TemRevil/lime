@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
-import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import {
   deleteProject,
@@ -9,20 +9,169 @@ import {
   setProjectFlags,
 } from "@/app/dashboard/projects/actions";
 import type { Project } from "@/lib/projects/schema";
+import { shareView } from "@/lib/viewTransition";
+import { DeleteProjectDialog } from "./DeleteProjectDialog";
+import { ProjectFormDialog, type FormTarget } from "./ProjectFormDialog";
 import styles from "./projects.module.css";
 
-export function ProjectList({ initial }: { initial: Project[] }) {
+type Props = {
+  initial: Project[];
+  usedTags: string[];
+};
+
+/**
+ * The projects dashboard: a card list plus every project action in a dialog.
+ *
+ * Add, edit and delete open as native modal <dialog>s over the list instead of
+ * navigating to their own pages. Each dialog morphs out of (and back into) the
+ * card that opened it through `shareView`; the row's element is the shared anchor.
+ */
+export function ProjectList({ initial, usedTags }: Props) {
   const router = useRouter();
   const [rows, setRows] = useState(initial);
   const [notice, setNotice] = useState<string | null>(null);
-  const [pendingDelete, setPendingDelete] = useState<Project | null>(null);
+  const [formTarget, setFormTarget] = useState<FormTarget | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Project | null>(null);
+  const [deletePending, setDeletePending] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
+
+  const formDialog = useRef<HTMLDialogElement>(null);
+  const formPanel = useRef<HTMLDivElement>(null);
+  const deleteDialog = useRef<HTMLDialogElement>(null);
+  const deletePanel = useRef<HTMLDivElement>(null);
+  const newButton = useRef<HTMLButtonElement>(null);
+  const rowRefs = useRef(new Map<string, HTMLLIElement>());
+
+  // A modal owns the page: no scrolling behind it.
+  useEffect(() => {
+    if (!formTarget && !deleteTarget) return;
+    const root = document.documentElement;
+    const previous = root.style.overflow;
+    root.style.overflow = "hidden";
+    return () => {
+      root.style.overflow = previous;
+    };
+  }, [formTarget, deleteTarget]);
+
+  // Status messages are transient: clear them so they don't go stale.
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 4000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  function setRowRef(id: string, element: HTMLLIElement | null) {
+    if (element) rowRefs.current.set(id, element);
+    else rowRefs.current.delete(id);
+  }
+
+  function openForm(target: FormTarget) {
+    const name = target.project ? `project-${target.project.id}` : "project-new";
+    const from = target.project ? rowRefs.current.get(target.project.id) ?? null : newButton.current;
+    void shareView({
+      name,
+      from,
+      update: () => {
+        flushSync(() => setFormTarget(target));
+        formDialog.current?.showModal();
+        formPanel.current?.querySelector<HTMLElement>("[data-autofocus]")?.focus({ preventScroll: true });
+      },
+      to: () => formPanel.current,
+    });
+  }
+
+  function closeForm() {
+    const target = formTarget;
+    if (!target) return;
+    const name = target.project ? `project-${target.project.id}` : "project-new";
+    const anchor = target.project ? rowRefs.current.get(target.project.id) ?? null : newButton.current;
+    void shareView({
+      name,
+      from: formPanel.current,
+      update: () => {
+        flushSync(() => setFormTarget(null));
+        formDialog.current?.close();
+      },
+      to: () => anchor,
+    });
+  }
+
+  function handleSaved(project: Project) {
+    const target = formTarget;
+    if (!target) return;
+    const name = target.project ? `project-${target.project.id}` : "project-new";
+    void shareView({
+      name,
+      from: formPanel.current,
+      update: () => {
+        flushSync(() => {
+          setRows((current) => {
+            const exists = current.some((row) => row.id === project.id);
+            return exists
+              ? current.map((row) => (row.id === project.id ? project : row))
+              : [...current, project];
+          });
+          setFormTarget(null);
+        });
+        formDialog.current?.close();
+      },
+      to: () => rowRefs.current.get(project.id) ?? newButton.current,
+    });
+    setNotice(target.project ? `Saved “${project.title}”.` : `Added “${project.title}”.`);
+    router.refresh();
+  }
+
+  function openDelete(project: Project) {
+    setDeleteError(null);
+    void shareView({
+      name: `project-${project.id}`,
+      from: rowRefs.current.get(project.id) ?? null,
+      update: () => {
+        flushSync(() => setDeleteTarget(project));
+        deleteDialog.current?.showModal();
+      },
+      to: () => deletePanel.current,
+    });
+  }
+
+  function closeDelete(): Promise<void> {
+    if (!deleteTarget) return Promise.resolve();
+    const anchor = rowRefs.current.get(deleteTarget.id) ?? null;
+    return shareView({
+      name: `project-${deleteTarget.id}`,
+      from: deletePanel.current,
+      update: () => {
+        flushSync(() => setDeleteTarget(null));
+        deleteDialog.current?.close();
+      },
+      to: () => anchor,
+    });
+  }
+
+  async function confirmDelete() {
+    if (!deleteTarget || deletePending) return;
+    const target = deleteTarget;
+    setDeletePending(true);
+    setDeleteError(null);
+    const result = await deleteProject(target.id);
+    if (!result.ok) {
+      setDeleteError(result.error);
+      setDeletePending(false);
+      return;
+    }
+    // Let the dialog morph back into its card before the card disappears.
+    await closeDelete();
+    setDeletePending(false);
+    setRows((current) => current.filter((row) => row.id !== target.id));
+    setNotice(`Deleted “${target.title}”.`);
+    router.refresh();
+  }
 
   async function toggle(project: Project, flags: { published?: boolean; featured?: boolean }) {
     const previous = rows;
-    setRows((rs) => rs.map((r) => (r.id === project.id ? { ...r, ...flags } : r)));
+    setRows((current) => current.map((row) => (row.id === project.id ? { ...row, ...flags } : row)));
     const result = await setProjectFlags(project.id, flags);
     if (!result.ok) {
       setRows(previous);
@@ -33,166 +182,205 @@ export function ProjectList({ initial }: { initial: Project[] }) {
     }
   }
 
+  async function persistOrder(next: Project[], rollback: Project[]) {
+    const result = await reorderProjects(next.map((row) => row.id));
+    setNotice(result.ok ? "Order saved." : result.error);
+    if (!result.ok) setRows(rollback);
+  }
+
   async function dropOn(targetId: string) {
     if (!dragId || dragId === targetId) return;
-    const from = rows.findIndex((r) => r.id === dragId);
-    const to = rows.findIndex((r) => r.id === targetId);
+    const from = rows.findIndex((row) => row.id === dragId);
+    const to = rows.findIndex((row) => row.id === targetId);
     if (from < 0 || to < 0) return;
+    const previous = rows;
     const next = [...rows];
     const [moved] = next.splice(from, 1);
     next.splice(to, 0, moved);
     setRows(next);
-    const result = await reorderProjects(next.map((r) => r.id));
-    setNotice(result.ok ? "Order saved." : result.error);
-    if (!result.ok) setRows(rows);
     setDragId(null);
     setOverId(null);
+    await persistOrder(next, previous);
   }
 
-  async function confirmDelete() {
-    if (!pendingDelete) return;
-    const result = await deleteProject(pendingDelete.id);
-    dialog.current?.close();
-    if (result.ok) {
-      setRows((rs) => rs.filter((r) => r.id !== pendingDelete.id));
-      setNotice(`Deleted “${pendingDelete.title}”.`);
-    } else {
-      setNotice(result.error);
-    }
-    setPendingDelete(null);
-    router.refresh();
+  async function moveBy(id: string, delta: number) {
+    const from = rows.findIndex((row) => row.id === id);
+    const to = from + delta;
+    if (from < 0 || to < 0 || to >= rows.length) return;
+    const previous = rows;
+    const next = [...rows];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    setRows(next);
+    await persistOrder(next, previous);
+    requestAnimationFrame(() =>
+      rowRefs.current.get(id)?.querySelector<HTMLElement>("[data-drag-handle]")?.focus(),
+    );
   }
 
   return (
     <>
+      <div className={styles.head}>
+        <div>
+          <h1 className={styles.title}>Projects</h1>
+          <p className={styles.sub}>
+            {rows.length > 0
+              ? `${rows.length} ${rows.length === 1 ? "project" : "projects"} · drag cards to reorder. `
+              : ""}
+            Published projects appear on the English homepage; Arabic stays hand-written.
+          </p>
+        </div>
+        <button ref={newButton} type="button" className={styles.primary} onClick={() => openForm({ project: null })}>
+          + New project
+        </button>
+      </div>
+
       {notice && (
         <p role="status" className={styles.toast}>
           {notice}
         </p>
       )}
 
-      <div className={styles.tableWrap}>
-        <table className={styles.table}>
-          <thead>
-            <tr>
-              <th scope="col"> </th>
-              <th scope="col">Project</th>
-              <th scope="col">Category</th>
-              <th scope="col">Status</th>
-              <th scope="col">Featured</th>
-              <th scope="col">Published</th>
-              <th scope="col">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((p) => (
-              <tr
-                key={p.id}
-                className={styles.row}
-                data-dragging={dragId === p.id}
-                data-over={overId === p.id && dragId !== p.id}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setOverId(p.id);
-                }}
-                onDrop={() => void dropOn(p.id)}
-              >
-                <td>
-                  <span
-                    className={styles.dragHandle}
-                    draggable
-                    title="Drag to reorder"
-                    aria-label={`Reorder ${p.title}`}
-                    onDragStart={() => setDragId(p.id)}
-                    onDragEnd={() => {
-                      setDragId(null);
-                      setOverId(null);
-                    }}
-                  >
-                    ⠿
-                  </span>
-                </td>
-                <td>
-                  <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-                    {p.cover_url ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img className={styles.thumb} src={p.cover_url} alt="" />
-                    ) : (
-                      <span className={styles.thumbEmpty}>No cover</span>
-                    )}
-                    <span>
-                      <span className={styles.rowTitle}>{p.title}</span>
-                      <br />
-                      <span className={styles.rowSlug}>{p.slug}</span>
-                    </span>
-                  </div>
-                </td>
-                <td>{p.category}</td>
-                <td>
-                  <span className={`${styles.badge} ${p.status === "live" ? styles.badgeLive : ""}`}>{p.status}</span>
-                </td>
-                <td>
-                  <label className={styles.switch}>
-                    <input
-                      type="checkbox"
-                      checked={p.featured}
-                      aria-label={`Featured: ${p.title}`}
-                      onChange={(e) => void toggle(p, { featured: e.target.checked })}
-                    />
-                  </label>
-                </td>
-                <td>
-                  <label className={styles.switch}>
-                    <input
-                      type="checkbox"
-                      checked={p.published}
-                      aria-label={`Published: ${p.title}`}
-                      onChange={(e) => void toggle(p, { published: e.target.checked })}
-                    />
-                  </label>
-                </td>
-                <td>
-                  <div className={styles.rowActions}>
-                    <Link href={`/dashboard/projects/${p.id}/edit`} className={`${styles.ghost} ${styles.small}`}>
-                      Edit
-                    </Link>
-                    <button
-                      type="button"
-                      className={`${styles.ghost} ${styles.small}`}
-                      onClick={() => {
-                        setPendingDelete(p);
-                        dialog.current?.showModal();
-                      }}
-                    >
-                      Delete
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-            {rows.length === 0 && (
-              <tr className={styles.row}>
-                <td colSpan={7}>No projects yet. Add your first one.</td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      <dialog ref={dialog} className={styles.confirm} aria-labelledby="delete-title">
-        <h2 id="delete-title">Delete project?</h2>
-        <p>
-          “{pendingDelete?.title}” will be permanently removed. This cannot be undone.
-        </p>
-        <div className={styles.formActions}>
-          <button type="button" className={styles.ghost} onClick={() => dialog.current?.close()}>
-            Cancel
-          </button>
-          <button type="button" className={styles.danger} onClick={() => void confirmDelete()}>
-            Delete
+      {rows.length === 0 ? (
+        <div className={styles.empty}>
+          <p className={styles.emptyTitle}>No projects yet</p>
+          <p className={styles.sub}>Start with a title, a tagline and one tech tag — the rest can wait.</p>
+          <button type="button" className={styles.primary} onClick={() => openForm({ project: null })}>
+            + New project
           </button>
         </div>
-      </dialog>
+      ) : (
+        <ul className={styles.grid} aria-label="Projects">
+          {rows.map((project) => (
+            <li
+              key={project.id}
+              ref={(element) => setRowRef(project.id, element)}
+              className={styles.card}
+              data-dragging={dragId === project.id}
+              data-over={overId === project.id && dragId !== project.id}
+              onDragOver={(event) => {
+                event.preventDefault();
+                if (dragId && dragId !== project.id) setOverId(project.id);
+              }}
+              onDrop={(event) => {
+                event.preventDefault();
+                void dropOn(project.id);
+              }}
+            >
+              <div className={styles.cardCover}>
+                {project.cover_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={project.cover_url} alt="" loading="lazy" />
+                ) : (
+                  <span className={styles.cardCoverEmpty}>No cover yet</span>
+                )}
+                <span
+                  className={styles.cardHandle}
+                  data-drag-handle
+                  role="button"
+                  tabIndex={0}
+                  draggable
+                  title="Drag to reorder, or use the arrow keys"
+                  aria-label={`Reorder ${project.title}. Use the arrow keys.`}
+                  onDragStart={(event) => {
+                    event.dataTransfer.effectAllowed = "move";
+                    event.dataTransfer.setData("text/plain", project.id);
+                    setDragId(project.id);
+                  }}
+                  onDragEnd={() => {
+                    setDragId(null);
+                    setOverId(null);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "ArrowUp") {
+                      event.preventDefault();
+                      void moveBy(project.id, -1);
+                    }
+                    if (event.key === "ArrowDown") {
+                      event.preventDefault();
+                      void moveBy(project.id, 1);
+                    }
+                  }}
+                >
+                  ⠿
+                </span>
+              </div>
+
+              <div className={styles.cardBody}>
+                <div className={styles.cardBadges}>
+                  <span className={`${styles.badge} ${project.status === "live" ? styles.badgeLive : ""}`}>
+                    {project.status}
+                  </span>
+                  <span className={styles.badge}>{project.category}</span>
+                  {project.featured ? <span className={styles.badge}>Featured</span> : null}
+                  {project.published ? null : <span className={styles.badge}>Draft</span>}
+                </div>
+
+                <h2 className={styles.cardTitle}>
+                  <button type="button" onClick={() => openForm({ project })}>
+                    {project.title}
+                  </button>
+                </h2>
+                <p className={styles.cardSlug}>{project.slug}</p>
+
+                <div className={styles.cardToggles}>
+                  <label className={styles.switch}>
+                    <input
+                      type="checkbox"
+                      checked={project.published}
+                      onChange={(event) => void toggle(project, { published: event.target.checked })}
+                    />
+                    Published
+                  </label>
+                  <label className={styles.switch}>
+                    <input
+                      type="checkbox"
+                      checked={project.featured}
+                      onChange={(event) => void toggle(project, { featured: event.target.checked })}
+                    />
+                    Featured
+                  </label>
+                </div>
+
+                <div className={styles.cardActions}>
+                  <button
+                    type="button"
+                    className={`${styles.ghost} ${styles.small}`}
+                    onClick={() => openForm({ project })}
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    className={`${styles.ghost} ${styles.small}`}
+                    onClick={() => openDelete(project)}
+                  >
+                    Delete
+                  </button>
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <ProjectFormDialog
+        dialogRef={formDialog}
+        panelRef={formPanel}
+        target={formTarget}
+        usedTags={usedTags}
+        onRequestClose={closeForm}
+        onSaved={handleSaved}
+      />
+      <DeleteProjectDialog
+        dialogRef={deleteDialog}
+        panelRef={deletePanel}
+        project={deleteTarget}
+        pending={deletePending}
+        error={deleteError}
+        onRequestClose={() => void closeDelete()}
+        onConfirm={() => void confirmDelete()}
+      />
     </>
   );
 }

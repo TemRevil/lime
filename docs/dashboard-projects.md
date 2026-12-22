@@ -53,15 +53,23 @@ SQL file into the SQL editor). Together they create:
 
 ## 4. Use it
 
-1. `npm run dev`, open `/dashboard`.
-2. **New project**: title/tagline/category + one tech tag saves a draft in under
-   a minute; Publish additionally requires a cover image.
-4. Drag “⠿” in the list to reorder; the homepage shows published projects in that
-   order. Uncheck **Published** to hide a project from `/` again.
+1. `npm run dev`, open `/dashboard/projects`.
+2. **New project** (or a card's **Edit**) opens the form in a dialog over the list:
+   title/tagline/category + one tech tag saves a draft in under a minute; Publish
+   additionally requires a cover image. The meter at the top of the form tracks the
+   required fields (title, slug, tagline, tech; the cover only for publishing), and the
+   dialog morphs out of the card it came from and back into it when it closes.
+3. **Delete** asks for confirmation in its own dialog before removing a project.
+4. Drag “⠿” on a card to reorder (it also moves with the arrow keys when focused); the
+   homepage shows published projects in that order. Uncheck **Published** to hide a
+   project from `/` again.
 5. Images are resized to ≤1600px and compressed (WebP) in the browser before
    upload. Gallery images can be drag-reordered with a mouse or reordered with
    the arrow buttons on each card (keyboard/touch). The gallery holds up to 12
    images; extra files are skipped before upload.
+
+The old `/dashboard/projects/new` and `/dashboard/projects/<id>/edit` URLs now redirect
+to the list; adding and editing happen only in the dialog.
 
 ## 5. Troubleshooting
 

@@ -70,96 +70,186 @@
 }
 
 .danger {
-  background: var(--ink);
+  background: #ffd9d4;
+  border-color: #7a1a14;
+  color: #7a1a14;
+}
+
+.danger:hover:not(:disabled) {
+  background: #b3261e;
   color: var(--bg);
 }
 
 .primary:disabled,
-.ghost:disabled {
+.ghost:disabled,
+.danger:disabled {
   opacity: 0.55;
   cursor: wait;
 }
 
-/* Table-like list */
-.toolbar {
-  margin-top: 20px;
-  display: flex;
-  gap: 12px;
-  align-items: center;
+/* Project cards */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 18px;
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
 }
 
-.tableWrap {
-  margin-top: 16px;
-  overflow-x: auto;
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
   border: 1.5px solid var(--line);
   border-radius: 20px;
   background: color-mix(in srgb, #fff 34%, transparent);
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    opacity 160ms ease;
 }
 
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  min-width: 720px;
+.card:hover {
+  border-color: color-mix(in srgb, var(--ink) 42%, transparent);
 }
 
-.table th {
-  text-align: start;
-  font-family: var(--font-space-grotesk), var(--font);
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--ink-soft);
-  padding: 14px 16px;
-  border-bottom: 1.5px solid var(--line);
-}
-
-.row td {
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--line);
-  vertical-align: middle;
-}
-
-.row:last-child td {
-  border-bottom: 0;
-}
-
-.row[data-dragging="true"] {
+.card[data-dragging="true"] {
   opacity: 0.45;
 }
 
-.row[data-over="true"] td {
-  background: color-mix(in srgb, var(--accent) 26%, transparent);
+.card[data-over="true"] {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 2px var(--accent);
 }
 
-.thumb {
-  width: 88px;
-  height: 54px;
-  object-fit: cover;
-  border-radius: 10px;
-  border: 1px solid var(--line);
-  background: var(--bg);
+.cardCover {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  border-bottom: 1.5px solid var(--line);
+  background: #e8ecd9;
+}
+
+.cardCover img {
   display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
-.thumbEmpty {
+.cardCoverEmpty {
   display: grid;
   place-items: center;
-  width: 88px;
-  height: 54px;
-  border-radius: 10px;
-  border: 1px dashed color-mix(in srgb, var(--ink) 30%, transparent);
+  height: 100%;
   color: var(--ink-soft);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
-.rowTitle {
-  font-weight: 700;
+.cardHandle {
+  position: absolute;
+  top: 10px;
+  inset-inline-end: 10px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--ink);
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--bg) 84%, transparent);
+  backdrop-filter: blur(6px);
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1;
+  cursor: grab;
+  user-select: none;
 }
 
-.rowSlug {
+.cardHandle:active {
+  cursor: grabbing;
+}
+
+.cardBody {
+  display: grid;
+  gap: 10px;
+  padding: 15px 16px 16px;
+}
+
+.cardBadges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cardTitle {
+  margin: 0;
+  font-family: var(--font-space-grotesk), var(--font);
+  font-size: 21px;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.cardTitle button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.cardTitle button:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+.cardSlug {
+  margin: -6px 0 0;
   color: var(--ink-soft);
-  font-size: 13px;
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.cardToggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.cardActions {
+  display: flex;
+  gap: 8px;
+  margin-top: 2px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  margin-top: 22px;
+  padding: clamp(32px, 6vw, 64px) 24px;
+  border: 1.5px dashed color-mix(in srgb, var(--ink) 32%, transparent);
+  border-radius: 22px;
+  text-align: center;
+}
+
+.emptyTitle {
+  margin: 0;
+  font-family: var(--font-space-grotesk), var(--font);
+  font-size: clamp(1.3rem, 2vw, 1.7rem);
+  letter-spacing: -0.02em;
+}
+
+.empty .sub {
+  margin: 0 0 8px;
 }
 
 .badge {
@@ -191,29 +281,16 @@
   accent-color: var(--ink);
 }
 
-.rowActions {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
 .small {
   min-height: 34px;
   padding: 0 12px;
   font-size: 13px;
 }
 
-.dragHandle {
-  cursor: grab;
-  color: var(--ink-soft);
-  user-select: none;
-}
-
 /* Form */
 .formGrid {
-  margin-top: 24px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
+  grid-template-columns: minmax(0, 1fr) 320px;
   gap: 24px;
   align-items: start;
 }
@@ -236,7 +313,7 @@
   background: color-mix(in srgb, #fff 34%, transparent);
 }
 
-.section h2 {
+.section h3 {
   margin: 0 0 14px;
   font-family: var(--font-space-grotesk), var(--font);
   font-size: 15px;
@@ -775,6 +852,146 @@
   }
 }
 
+/* Required-field progress: sticky so it stays visible while the long form scrolls. */
+.progress {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: grid;
+  gap: 9px;
+  padding: 13px 15px;
+  border: 1.5px solid var(--line);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 10px 24px -22px rgb(12 10 9 / 45%);
+}
+
+.progressHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.progressValue {
+  margin: 0;
+  font-family: var(--font-space-grotesk), var(--font);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.progressValue > span[aria-hidden] {
+  margin-inline-start: 1px;
+  font-size: 13px;
+  letter-spacing: 0;
+}
+
+.progressStatus {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.progressStatus[data-ready="draft"] {
+  color: var(--ink);
+}
+
+.progressStatus[data-ready="publish"] {
+  padding: 2px 9px;
+  border: 1px solid var(--ink);
+  border-radius: 99px;
+  background: var(--accent);
+  color: var(--ink);
+}
+
+.progressTrack {
+  display: flex;
+  gap: 5px;
+  height: 9px;
+}
+
+.progressSegment {
+  flex: 1;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--ink) 13%, transparent);
+  transition: background-color 200ms ease;
+}
+
+.progressSegment[data-done="true"] {
+  background: var(--ink);
+}
+
+.progressSegment:last-child[data-done="true"] {
+  background: var(--accent);
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+
+.progressList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.progressList li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.progressList li[data-done="true"] {
+  color: var(--ink);
+}
+
+.progressDot {
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font-size: 9px;
+  line-height: 1;
+}
+
+.progressList li[data-done="true"] .progressDot {
+  border-color: var(--ink);
+  background: var(--accent);
+  color: var(--ink);
+}
+
+.publishTag {
+  padding: 1px 6px;
+  border: 1px solid currentColor;
+  border-radius: 99px;
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
 .chips {
   display: flex;
   flex-wrap: wrap;
@@ -804,10 +1021,10 @@
 
 .previewCol {
   position: sticky;
-  top: 20px;
+  top: 12px;
 }
 
-.previewCol h2 {
+.previewCol h3 {
   font-family: var(--font-space-grotesk), var(--font);
   font-size: 13px;
   text-transform: uppercase;
@@ -832,11 +1049,23 @@
   background: var(--bg);
 }
 
+.previewEmpty {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 10;
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
 .previewBody {
   padding: 16px;
 }
 
-.previewBody h3 {
+.previewBody h4 {
   margin: 0;
   font-family: var(--font-space-grotesk), var(--font);
   font-size: 22px;
@@ -874,10 +1103,43 @@
   line-height: 1.45;
 }
 
+.featureRow {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
 .formActions {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 -14px 30px -26px rgb(12 10 9 / 55%);
+}
+
+.formActionsNote {
+  margin: 0;
+  max-width: 34ch;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.formActionsButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-inline-start: auto;
 }
 
 .toast {
@@ -913,19 +1175,267 @@
   margin: 6px 0;
 }
 
-dialog.confirm {
-  border: 1.5px solid var(--ink);
-  border-radius: 20px;
-  background: var(--bg);
+/* ---------- dialogs ---------- */
+
+.modal {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: clamp(8px, 2vw, 24px);
+  border: 0;
+  background: transparent;
   color: var(--ink);
-  padding: 24px;
-  max-width: 420px;
+  overflow: hidden;
 }
 
-dialog.confirm::backdrop {
-  background: rgb(12 10 9 / 45%);
+.modal[open] {
+  display: grid;
+  place-items: center;
 }
 
-dialog.confirm p {
+.modal::backdrop {
+  background: rgb(12 10 9 / 52%);
+  backdrop-filter: blur(7px);
+}
+
+.modalPanel {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 1240px);
+  height: min(100%, 940px);
+  max-height: 100%;
+  overflow: hidden;
+  border: 1.5px solid var(--ink);
+  border-radius: 24px;
+  background: var(--bg);
+  box-shadow:
+    0 40px 100px -30px rgb(12 10 9 / 55%),
+    0 0 90px rgb(205 255 65 / 12%);
+}
+
+.confirmPanel {
+  width: min(100%, 480px);
+  height: auto;
+}
+
+.modalHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px clamp(18px, 2.6vw, 28px);
+  border-bottom: 1.5px solid var(--line);
+  background: var(--bg);
+}
+
+.modalHeading {
+  min-width: 0;
+}
+
+.kicker {
+  margin: 0;
   color: var(--ink-soft);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.kicker span {
+  margin: 0 4px;
+}
+
+.modalTitle {
+  margin: 3px 0 0;
+  font-family: var(--font-space-grotesk), var(--font);
+  font-size: clamp(1.35rem, 2vw, 1.85rem);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+
+.modalSub {
+  margin: 5px 0 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.modalClose {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.modalClose:hover {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.modalBody {
+  flex: 1;
+  min-height: 0;
+  padding: clamp(16px, 2.4vw, 28px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  /* Keep focused fields clear of the sticky meter (top) and action bar (bottom). */
+  scroll-padding-top: 132px;
+  scroll-padding-bottom: 92px;
+}
+
+/* ---------- delete confirmation ---------- */
+
+.confirmBody {
+  display: grid;
+  gap: 16px;
+  min-height: 0;
+  padding: clamp(18px, 2.6vw, 26px);
+  overflow-y: auto;
+}
+
+.confirmProject {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 10px;
+  border: 1.5px solid var(--line);
+  border-radius: 16px;
+  background: color-mix(in srgb, #fff 36%, transparent);
+}
+
+.confirmThumb {
+  display: block;
+  flex: none;
+  width: 96px;
+  height: 60px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  object-fit: cover;
+}
+
+.confirmThumbEmpty {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 96px;
+  height: 60px;
+  border: 1px dashed color-mix(in srgb, var(--ink) 30%, transparent);
+  border-radius: 10px;
+  color: var(--ink-soft);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.confirmMeta {
+  min-width: 0;
+}
+
+.confirmName {
+  margin: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.confirmSlug {
+  margin: 3px 0 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.confirmText {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.confirmActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px clamp(18px, 2.6vw, 26px) clamp(18px, 2.6vw, 26px);
+}
+
+/* ---------- motion ---------- */
+
+/* Where the View Transitions API exists the card morphs into the dialog, so no CSS entrance there. */
+@supports not (view-transition-name: none) {
+  @media (prefers-reduced-motion: no-preference) {
+    .modal[open] .modalPanel {
+      animation: dialog-in 200ms cubic-bezier(0.2, 0.7, 0.2, 1);
+    }
+
+    .modal[open]::backdrop {
+      animation: backdrop-in 200ms ease-out;
+    }
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+}
+
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The shared-element name is per project, so tune every morph group at once. */
+::view-transition-group(*) {
+  animation-duration: 340ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+::view-transition-group(root) {
+  animation-duration: 220ms;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 220ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .progressSegment {
+    transition: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .modalHead {
+    padding: 14px 16px;
+  }
+
+  .modalBody {
+    padding: 14px;
+  }
+
+  .modalPanel {
+    border-radius: 20px;
+  }
 }
