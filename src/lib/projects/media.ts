@@ -30,11 +30,11 @@ export function planGalleryUpload(
   };
 }
 
-/** Turn server/transport failures into a next step; RLS failures usually mean the latest migration was not applied. */
+/** Turn server/transport failures into a next step; an RLS rejection usually means the secret key is misconfigured. */
 export function uploadFailureMessage(reason: string): string {
   const message = reason.trim();
   if (/row[- ]level security|\brls\b/i.test(message)) {
-    return "Supabase rejected the upload. Apply the latest dashboard migration, or make sure DASHBOARD_OWNER_SECRET matches the owner hash in the database.";
+    return "Supabase rejected the upload. Make sure SUPABASE_SECRET_KEY is the secret (service role) key, not the publishable one, and that the project-images bucket exists.";
   }
   if (/too large/i.test(message)) {
     return "The image is still too large after compression. Try a smaller file.";

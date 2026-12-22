@@ -15,36 +15,31 @@ Copy `.env.example` values into `.env.local` locally and into Vercel
 | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase → Project Settings → API |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | same page |
-| `DASHBOARD_OWNER_SECRET` | one long random secret, sent server-side as the `x-owner-secret` header RLS checks |
+| `SUPABASE_SECRET_KEY` | Supabase → Project Settings → API keys → secret key (legacy: `service_role`) |
 
-No service-role/secret key is used anywhere — only the existing publishable key
-from the table above. The public homepage reads with the publishable key alone, so RLS
-(`published = true`) is what keeps drafts private there; the owner header is only sent by
-dashboard server actions.
+The dashboard's server actions use the secret key for writes and image uploads; it
+bypasses RLS and must stay server-side. The public homepage reads with the publishable
+key alone, so RLS (`published = true`) is what keeps drafts private there.
 
-Keep every value except the two `NEXT_PUBLIC_` ones server-only: `.env.local` is gitignored,
-and none of them should be committed or exposed to the browser.
+Only the two `NEXT_PUBLIC_` values may reach the browser: never prefix
+`SUPABASE_SECRET_KEY` with `NEXT_PUBLIC_`, and never import
+`src/lib/supabase/dashboard.ts` from client code. `.env.local` is gitignored.
 
 ## 2. Access (no sign-in)
 
-`/dashboard` has no sign-in: whoever can reach the URL can open it. Writes are still
-guarded: the dashboard's server actions send the `x-owner-secret` header (from
-`DASHBOARD_OWNER_SECRET`), and RLS (`20261220000000_projects_owner_header_rls.sql`)
-compares its SHA-256 hash, so the public anon key alone cannot write. Keep the dashboard
-URL private, or protect the deployment at the host level (for example Vercel deployment
-protection), if visitors should not reach it.
-
-Rotating `DASHBOARD_OWNER_SECRET` means updating that hash in a new migration (replace
-the hash in `20261220000001_projects_owner_header_sync.sql` and apply it).
+`/dashboard` has no sign-in: whoever can reach the URL can open it. Writes still only
+happen server-side with the secret key. Keep the dashboard URL private, or protect the
+deployment at the host level (for example Vercel deployment protection), if visitors
+should not reach it.
 
 ## 3. Database
 
 Apply the migrations in order (Supabase CLI `supabase db push`, or paste each
 SQL file into the SQL editor). Together they create:
 
-- `public.projects` with RLS: public may `SELECT` only `published = true`;
-  inserts/updates/deletes require the `x-owner-secret` header (the owner
-  secret) — the publishable key alone is read-only for drafts.
+- `public.projects` with RLS: public may `SELECT` only `published = true`, and
+  the browser keys cannot insert, update or delete. The dashboard writes with
+  the server-only secret key, which bypasses RLS.
 - The public Storage bucket `project-images` (public read; uploads from the
   server only).
 - Copies of the old sample `entries` projects as **unpublished drafts** (slugs
@@ -77,16 +72,15 @@ to the list; adding and editing happen only in the dialog.
 
 If the Media section reports `new row violates row-level security policy`:
 
-- The hosted database has not applied the latest owner-header migration, or
-  `DASHBOARD_OWNER_SECRET` was changed without updating the hash. Apply
-  `supabase/migrations/20261220000001_projects_owner_header_sync.sql` (SQL
-  editor or `supabase db push`). It re-creates `public.is_dashboard_owner()` and
-  every owner policy idempotently.
-- Check the hash in that migration matches `sha256(DASHBOARD_OWNER_SECRET)`. The
-  function reads the `x-owner-secret` request header that the dashboard's
-  server actions send; the browser never sees that header.
+- `SUPABASE_SECRET_KEY` is probably the publishable key: use the secret
+  (service role) key from Supabase → Project Settings → API keys.
 - Confirm the public `project-images` storage bucket exists
   (`20261219000000_projects.sql` creates it with public read access).
+- If the database still carries the old owner-header policies, apply
+  `supabase/migrations/20261222000000_projects_drop_owner_header.sql` (SQL
+  editor or `supabase db push`). It drops the `x-owner-secret` function and
+  policies; the secret key works with or without them.
+- Restart `npm run dev` after changing `.env.local`.
 
 ## 6. How the homepage reads projects
 

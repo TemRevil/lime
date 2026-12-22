@@ -152,9 +152,9 @@ describe("ProjectForm media", () => {
       target: { files: [image("cover.png")] },
     });
     await waitFor(() => {
-      expect(screen.getByRole("alert").textContent).toMatch(/latest dashboard migration/i);
+      expect(screen.getByRole("alert").textContent).toMatch(/Supabase rejected the upload/i);
     });
-    expect(screen.getByRole("alert").textContent).toMatch(/DASHBOARD_OWNER_SECRET/);
+    expect(screen.getByRole("alert").textContent).toMatch(/SUPABASE_SECRET_KEY/);
     expect(screen.queryByAltText("Cover preview for Lime Portfolio")).toBeNull();
   });
 });
