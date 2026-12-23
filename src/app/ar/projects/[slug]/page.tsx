@@ -50,5 +50,7 @@ export default function ProjectRoute({ params }: Props) {
 function Project({ slug }: { slug: string }) {
   const index = indexOfSlug(slug);
   if (index < 0) notFound();
-  return <ProjectPage project={staticProjectPage(projects[index], index)} locale="ar" />;
+  const project = staticProjectPage(projects[index], index);
+  // The slugs agree across languages, so the English page is at the same slug.
+  return <ProjectPage project={project} locale="ar" languageHref={`/projects/${project.slug}`} />;
 }

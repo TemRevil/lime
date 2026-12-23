@@ -167,9 +167,14 @@ export const UI: Record<Locale, UiStrings> = {
 };
 
 /**
- * The Arabic counterpart of `supabase/seed.sql`, kept in step with it by hand. Tech names stay Latin:
- * they are proper nouns, and Lemonada carries Latin too. `sample` stays true, as in English, until real
- * Arabic content replaces these placeholders.
+ * The Arabic counterpart of the English content, kept in step with it by hand.
+ *
+ * A project entry's `slug` must be the same slug its dashboard row has: that is
+ * what pairs `/projects/<slug>` with `/ar/projects/<slug>` and lets the language
+ * switch stay on the same project. The cover URL is copied by hand too, since
+ * `/ar` never reads the database. Tech names stay Latin: they are proper nouns,
+ * and Lemonada carries Latin too. `sample` stays true until the owner replaces
+ * the copy with their own words.
  */
 export const AR_CONTENT: Content = {
   about: {
@@ -186,35 +191,14 @@ export const AR_CONTENT: Content = {
   ],
   projects: [
     {
-      slug: "project-one",
-      title: "المشروع الأول",
-      summary: "جملة واحدة عمّا يفعله المشروع، ولمن هو موجّه.",
-      year: "2026",
-      tags: ["Next.js", "TypeScript"],
-      sample: true,
-    },
-    {
-      slug: "project-two",
-      title: "المشروع الثاني",
-      summary: "جملة ثانية عن كيف كان العمل مع العميل، وعن النتيجة بعد الإطلاق.",
-      year: "2026",
-      tags: ["React", "Supabase"],
-      sample: true,
-    },
-    {
-      slug: "project-three",
-      title: "المشروع الثالث",
-      summary: "جملة ثالثة قليلة الكلام، كثيرة الدلالة.",
-      year: "2025",
-      tags: ["Node.js", "PostgreSQL"],
-      sample: true,
-    },
-    {
-      slug: "project-four",
-      title: "المشروع الرابع",
-      summary: "جملة واحدة عن التصميم والحركة في هذا المشروع.",
-      year: "2025",
-      tags: ["تصميم", "حركة"],
+      // The counterpart of the published `talab` row. Keep the slug identical.
+      slug: "talab",
+      title: "طلب",
+      summary: "نظام لإدارة الطلبات الواردة من واتساب، من استلام الرسالة حتى تسليم الطلب.",
+      year: "",
+      tags: ["Next.js"],
+      image:
+        "https://vumawznrvzuhwzixinhh.supabase.co/storage/v1/object/public/project-images/3bfee4d4-180b-408d-87bc-546786b07e47.webp",
       sample: true,
     },
   ],

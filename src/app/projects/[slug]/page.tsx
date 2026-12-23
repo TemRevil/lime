@@ -6,7 +6,8 @@ import { ErrorScreen } from "@/components/errors/ErrorScreen";
 import { ProjectPage, ProjectPageSkeleton } from "@/components/projects/ProjectPage";
 import { ContentError } from "@/lib/content";
 import { ERRORS } from "@/lib/errors";
-import { toProjectPage } from "@/lib/projects/portfolio";
+import { AR_CONTENT } from "@/lib/i18n";
+import { contentProjectSlug, toProjectPage } from "@/lib/projects/portfolio";
 import { getPublishedProject } from "@/lib/projects/public";
 
 type Props = PageProps<"/projects/[slug]">;
@@ -72,6 +73,22 @@ async function Project({ slug }: { slug: string }) {
 
   if (!found) notFound();
   return (
-    <ProjectPage project={toProjectPage(found.project)} locale="en" previous={found.previous} next={found.next} />
+    <ProjectPage
+      project={toProjectPage(found.project)}
+      locale="en"
+      previous={found.previous}
+      next={found.next}
+      languageHref={arabicCounterpart(found.project.slug)}
+    />
   );
+}
+
+/**
+ * The Arabic page for this project when the hand-written copy has an entry with
+ * the same slug, else the Arabic home. `/ar` never reads the database; the slug
+ * is the agreement between the two copies.
+ */
+function arabicCounterpart(slug: string): string {
+  const paired = AR_CONTENT.projects.some((project, index) => contentProjectSlug(project, index) === slug);
+  return paired ? `/ar/projects/${slug}` : "/ar";
 }

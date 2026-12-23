@@ -90,7 +90,6 @@ describe("staticProjectCards", () => {
       tagline: AR_CONTENT.projects[0].summary,
       year: AR_CONTENT.projects[0].year,
       tech: AR_CONTENT.projects[0].tags,
-      coverUrl: null,
       category: null,
       status: null,
     });

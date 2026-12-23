@@ -12,7 +12,7 @@ const pad = (index: number) => String(index + 1).padStart(2, "0");
  * language. Static (it only needs the locale), so the loading skeleton can show
  * the same bar and nothing jumps when the project arrives.
  */
-export function ProjectMasthead({ locale }: { locale: Locale }) {
+export function ProjectMasthead({ locale, languageHref }: { locale: Locale; languageHref?: string }) {
   const t = UI[locale];
   const home = locale === "ar" ? "/ar" : "/";
   const otherHome = locale === "ar" ? "/" : "/ar";
@@ -23,7 +23,7 @@ export function ProjectMasthead({ locale }: { locale: Locale }) {
       </Link>
       <Link
         className={styles.lang}
-        href={otherHome}
+        href={languageHref ?? otherHome}
         lang={locale === "ar" ? "en" : "ar"}
         aria-label={locale === "ar" ? "English" : "العربية"}
         title={locale === "ar" ? "English" : "العربية"}
@@ -68,11 +68,14 @@ export function ProjectPage({
   locale,
   previous = null,
   next = null,
+  languageHref,
 }: {
   project: ProjectPageModel;
   locale: Locale;
   previous?: ProjectNeighbor | null;
   next?: ProjectNeighbor | null;
+  /** The same project in the other language, when a counterpart exists; else the other home. */
+  languageHref?: string;
 }) {
   const t = UI[locale];
   const d = t.projects.details;
@@ -121,7 +124,7 @@ export function ProjectPage({
 
   return (
     <div className={styles.page} data-locale={locale}>
-      <ProjectMasthead locale={locale} />
+      <ProjectMasthead locale={locale} languageHref={languageHref} />
 
       <main id="main" className={styles.main}>
         <div className={styles.hero}>

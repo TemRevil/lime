@@ -101,6 +101,11 @@ describe("ProjectPage", () => {
     expect(screen.queryByRole("link", { name: /Live site/ })).toBeNull();
   });
 
+  it("keeps the language switch on the same project when a counterpart exists", () => {
+    render(<ProjectPage project={project} locale="en" languageHref="/ar/projects/talab" />);
+    expect(screen.getByRole("link", { name: "العربية" }).getAttribute("href")).toBe("/ar/projects/talab");
+  });
+
   it("keeps the Arabic chrome and links on /ar", () => {
     render(<ProjectPage project={{ ...project, details: { ...project.details, description: "", gallery: [] } }} locale="ar" />);
     expect(screen.getAllByRole("link", { name: /كل المشاريع/ })[0].getAttribute("href")).toBe("/ar#projects");
