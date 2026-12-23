@@ -3,7 +3,7 @@ import { supabaseDashboard } from "@/lib/supabase/dashboard";
 import type { Project } from "./schema";
 
 const COLUMNS =
-  "id, slug, title, tagline, description, cover_url, gallery, category, tech, status, live_url, repo_url, role, year, problem, solution, features, result, learnings, featured, published, sort_order, created_at, updated_at";
+  "id, slug, title, tagline, description, cover_url, gallery, mobile_screens, category, tech, status, live_url, repo_url, role, year, problem, solution, features, result, learnings, featured, published, sort_order, created_at, updated_at";
 
 /** All projects (including drafts) for the dashboard, in display order. */
 export async function getAllProjects(): Promise<Project[]> {

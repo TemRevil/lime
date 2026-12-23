@@ -24,6 +24,12 @@ const row: ProjectRecord = {
   created_at: "2026-01-01T00:00:00Z",
   description: "## What it is\n\nA **calm** portfolio.",
   gallery: ["https://example.supabase.co/storage/v1/object/public/project-images/a.webp", " "],
+  mobile_screens: [
+    {
+      url: "https://example.supabase.co/storage/v1/object/public/project-images/phone.webp",
+      caption: "The school summary",
+    },
+  ],
   live_url: "https://example.com",
   repo_url: "https://github.com/example/lime",
   role: "Designer & developer",
@@ -61,6 +67,7 @@ describe("toProjectPage", () => {
       details: {
         description: row.description,
         gallery: [row.gallery[0]],
+        mobileScreens: row.mobile_screens,
         liveUrl: "https://example.com",
         repoUrl: "https://github.com/example/lime",
         role: "Designer & developer",
@@ -111,6 +118,7 @@ describe("staticProjectPage", () => {
     expect(page.details).toEqual({
       description: "",
       gallery: [],
+      mobileScreens: [],
       liveUrl: null,
       repoUrl: null,
       role: "",
@@ -131,12 +139,18 @@ describe("staticProjectPage", () => {
         tags: ["TS"],
         sample: true,
         slug: "t",
-        details: { description: "About it", features: ["One", " "], liveUrl: "https://example.com" },
+        details: {
+          description: "About it",
+          features: ["One", " "],
+          liveUrl: "https://example.com",
+          mobileScreens: [{ url: "https://example.com/p.webp", caption: "One" }],
+        },
       },
       0,
     );
     expect(page.details.description).toBe("About it");
     expect(page.details.features).toEqual(["One"]);
     expect(page.details.liveUrl).toBe("https://example.com");
+    expect(page.details.mobileScreens).toEqual([{ url: "https://example.com/p.webp", caption: "One" }]);
   });
 });

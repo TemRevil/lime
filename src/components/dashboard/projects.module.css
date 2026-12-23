@@ -732,6 +732,16 @@
   object-fit: cover;
 }
 
+.screenCaption {
+  padding: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.screenCaption .input {
+  padding: 8px 10px;
+  font-size: 13px;
+}
+
 .galleryIndex,
 .galleryGrip {
   position: absolute;

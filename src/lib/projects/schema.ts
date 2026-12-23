@@ -3,9 +3,13 @@ import { z } from "zod";
 export const PROJECT_CATEGORIES = ["web", "mobile", "open-source", "tool"] as const;
 export const PROJECT_STATUSES = ["live", "wip", "mvp"] as const;
 export const MAX_GALLERY_IMAGES = 12;
+export const MAX_MOBILE_SCREENS = 6;
 
 export type ProjectCategory = (typeof PROJECT_CATEGORIES)[number];
 export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
+
+/** One phone screenshot and the line that explains it, for the project page's phone strip. */
+export type MobileScreen = { url: string; caption: string };
 
 /** A row of the `projects` table (see supabase/migrations/20261219000000_projects.sql). */
 export type Project = {
@@ -16,6 +20,7 @@ export type Project = {
   description: string;
   cover_url: string | null;
   gallery: string[];
+  mobile_screens: MobileScreen[];
   category: ProjectCategory;
   tech: string[];
   status: ProjectStatus;
@@ -45,6 +50,11 @@ const optionalUrl = z
 
 const stringList = z.array(z.string().trim().max(80)).max(40);
 
+const mobileScreen = z.object({
+  url: z.string().trim().url("Upload an image first"),
+  caption: z.string().trim().max(160),
+});
+
 export const projectInputSchema = z
   .object({
     title: z.string().trim().min(2, "Give the project a title").max(120),
@@ -58,6 +68,7 @@ export const projectInputSchema = z
     description: z.string().max(20000),
     cover_url: z.string().trim().max(2048),
     gallery: z.array(z.string().trim().url()).max(MAX_GALLERY_IMAGES),
+    mobile_screens: z.array(mobileScreen).max(MAX_MOBILE_SCREENS),
     category: z.enum(PROJECT_CATEGORIES),
     tech: stringList.min(1, "Add at least one technology"),
     status: z.enum(PROJECT_STATUSES),
@@ -97,6 +108,7 @@ export const emptyProjectInput: ProjectInput = {
   description: "",
   cover_url: "",
   gallery: [],
+  mobile_screens: [],
   category: "web",
   tech: [],
   status: "mvp",
@@ -134,6 +146,9 @@ export function normalizeProjectInput(input: ProjectInput) {
     title: input.title.trim(),
     tagline: input.tagline.trim(),
     gallery: dedupe(input.gallery),
+    mobile_screens: input.mobile_screens
+      .filter((screen) => screen.url.trim())
+      .map((screen) => ({ url: screen.url.trim(), caption: screen.caption.trim() })),
     tech: dedupe(input.tech),
     features: dedupe(input.features),
     live_url: blankToNull(input.live_url),
@@ -150,6 +165,7 @@ export function projectToInput(project: Project): ProjectInput {
     description: project.description,
     cover_url: project.cover_url ?? "",
     gallery: project.gallery,
+    mobile_screens: project.mobile_screens ?? [],
     category: project.category,
     tech: project.tech,
     status: project.status,

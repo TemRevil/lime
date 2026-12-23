@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isImageFile, planGalleryUpload, uploadFailureMessage } from "./media";
+import { isImageFile, planImageUpload, uploadFailureMessage } from "./media";
 
 const file = (name: string, type: string) => new File(["x"], name, { type });
 
@@ -19,10 +19,10 @@ describe("isImageFile", () => {
   });
 });
 
-describe("planGalleryUpload", () => {
+describe("planImageUpload", () => {
   it("keeps only the images that fit in the gallery", () => {
     const files = [file("a.png", "image/png"), file("b.png", "image/png"), file("c.png", "image/png")];
-    const plan = planGalleryUpload(files, 10, 12);
+    const plan = planImageUpload(files, 10, 12);
     expect(plan.accepted.map((f) => f.name)).toEqual(["a.png", "b.png"]);
     expect(plan.overflow).toBe(1);
     expect(plan.rejected).toEqual([]);
@@ -30,7 +30,7 @@ describe("planGalleryUpload", () => {
 
   it("sets aside non-images and reports the overflow", () => {
     const files = [file("a.png", "image/png"), file("notes.txt", "text/plain"), file("b.jpg", "image/jpeg")];
-    const plan = planGalleryUpload(files, 12, 12);
+    const plan = planImageUpload(files, 12, 12);
     expect(plan.accepted).toEqual([]);
     expect(plan.overflow).toBe(2);
     expect(plan.rejected.map((f) => f.name)).toEqual(["notes.txt"]);

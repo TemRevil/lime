@@ -21,6 +21,7 @@ export type StackGroup = Flagged & { group: string; items: string[] };
 export type ProjectDetailsCopy = {
   description?: string;
   gallery?: string[];
+  mobileScreens?: { url: string; caption: string }[];
   liveUrl?: string;
   repoUrl?: string;
   role?: string;

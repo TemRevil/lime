@@ -7,7 +7,7 @@ export const PROJECT_SUMMARY_COLUMNS =
   "id, slug, title, tagline, cover_url, category, tech, status, year, sort_order, created_at";
 
 /** The summary plus the case study, for one project's page. */
-export const PUBLIC_PROJECT_COLUMNS = `${PROJECT_SUMMARY_COLUMNS}, description, gallery, live_url, repo_url, role, problem, solution, features, result, learnings`;
+export const PUBLIC_PROJECT_COLUMNS = `${PROJECT_SUMMARY_COLUMNS}, description, gallery, mobile_screens, live_url, repo_url, role, problem, solution, features, result, learnings`;
 
 type QueryResult = { data: unknown[] | null; error: { message: string } | null };
 
@@ -28,6 +28,9 @@ export type PublishedProject = {
   project: ProjectRecord;
   previous: ProjectNeighbor | null;
   next: ProjectNeighbor | null;
+  /** 1-based place in the published list, and how many there are: the page's "03 / 15". */
+  position: number;
+  total: number;
 };
 
 function ordered(client: PublishedProjectsClient, columns: string) {
@@ -72,8 +75,14 @@ export async function getPublishedProject(
   const index = rows.findIndex((row) => row.slug === slug);
   if (index < 0) return null;
   const neighbor = (row: ProjectRecord | undefined): ProjectNeighbor | null =>
-    row ? { slug: row.slug, title: row.title } : null;
-  return { project: rows[index], previous: neighbor(rows[index - 1]), next: neighbor(rows[index + 1]) };
+    row ? { slug: row.slug, title: row.title, coverUrl: row.cover_url || null } : null;
+  return {
+    project: rows[index],
+    previous: neighbor(rows[index - 1]),
+    next: neighbor(rows[index + 1]),
+    position: index + 1,
+    total: rows.length,
+  };
 }
 
 function publicClient(): PublishedProjectsClient {

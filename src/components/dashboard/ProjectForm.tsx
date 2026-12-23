@@ -9,10 +9,11 @@ import {
   uploadProjectImage,
 } from "@/app/dashboard/projects/actions";
 import { compressImage } from "@/lib/projects/compressImage";
-import { isImageFile, planGalleryUpload, uploadFailureMessage } from "@/lib/projects/media";
+import { isImageFile, planImageUpload, uploadFailureMessage } from "@/lib/projects/media";
 import { projectProgress } from "@/lib/projects/progress";
 import {
   MAX_GALLERY_IMAGES,
+  MAX_MOBILE_SCREENS,
   PROJECT_CATEGORIES,
   PROJECT_STATUSES,
   projectInputSchema,
@@ -87,8 +88,10 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
   const [tagDraft, setTagDraft] = useState("");
   const [coverBusy, setCoverBusy] = useState(false);
   const [galleryBusy, setGalleryBusy] = useState<{ index: number; total: number; name: string } | null>(null);
+  const [mobileBusy, setMobileBusy] = useState<{ index: number; total: number; name: string } | null>(null);
   const [coverError, setCoverError] = useState<string | null>(null);
   const [galleryError, setGalleryError] = useState<string | null>(null);
+  const [mobileError, setMobileError] = useState<string | null>(null);
   const [coverOver, setCoverOver] = useState(false);
   const [galleryOver, setGalleryOver] = useState(false);
   const [galleryDrag, setGalleryDrag] = useState<number | null>(null);
@@ -97,11 +100,14 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
 
   const coverInput = useRef<HTMLInputElement>(null);
   const galleryInput = useRef<HTMLInputElement>(null);
+  const mobileInput = useRef<HTMLInputElement>(null);
   const coverPicker = useRef<HTMLButtonElement>(null);
   const galleryPicker = useRef<HTMLButtonElement>(null);
+  const mobilePicker = useRef<HTMLButtonElement>(null);
   const galleryGrid = useRef<HTMLUListElement>(null);
-  const coverUploading = useRef(false);
-  const galleryUploading = useRef(false);
+  const mobileGrid = useRef<HTMLUListElement>(null);
+  /** One upload at a time, whichever field it is for. */
+  const uploading = useRef(false);
   const submitLock = useRef(false);
 
   const form = useForm<ProjectInput>({
@@ -122,6 +128,7 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
   const title = watched.title ?? "";
   const tech = watched.tech ?? [];
   const gallery = watched.gallery ?? [];
+  const mobileScreens = watched.mobile_screens ?? [];
   const featureValues = watched.features ?? [];
   const progress = projectProgress({
     title,
@@ -131,12 +138,16 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
     cover_url: watched.cover_url ?? "",
   });
   const galleryFull = gallery.length >= MAX_GALLERY_IMAGES;
-  const busy = coverBusy || galleryBusy !== null || isSubmitting || submittingAction !== null;
+  const mobileFull = mobileScreens.length >= MAX_MOBILE_SCREENS;
+  const busy =
+    coverBusy || galleryBusy !== null || mobileBusy !== null || isSubmitting || submittingAction !== null;
   const coverMessage = coverError ?? errors.cover_url?.message ?? null;
   const galleryMessage = galleryError ?? errors.gallery?.message ?? null;
+  const mobileMessage = mobileError ?? errors.mobile_screens?.message ?? null;
 
   const coverDescribedBy = ids("cover-hint", coverMessage && "cover-url-error");
   const galleryDescribedBy = ids("gallery-hint", galleryMessage && "gallery-error");
+  const mobileDescribedBy = ids("mobile-hint", mobileMessage && "mobile-error");
 
   useEffect(() => {
     if (!slugTouched) {
@@ -164,13 +175,13 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
 
   async function onCover(files: File[] | FileList | null | undefined) {
     const file = files ? Array.from(files)[0] : undefined;
-    if (!file || coverUploading.current || galleryUploading.current) return;
+    if (!file || uploading.current) return;
     setCoverError(null);
     if (!isImageFile(file)) {
       setCoverError(`“${file.name}” is not an image. Choose a JPEG, PNG, WebP, GIF or AVIF file.`);
       return;
     }
-    coverUploading.current = true;
+    uploading.current = true;
     setCoverBusy(true);
     try {
       const result = await uploadImage(file);
@@ -180,7 +191,7 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
       }
       setValue("cover_url", result.url, { shouldValidate: true, shouldDirty: true });
     } finally {
-      coverUploading.current = false;
+      uploading.current = false;
       setCoverBusy(false);
     }
   }
@@ -196,40 +207,54 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
     afterPaint(() => coverPicker.current?.focus());
   }
 
-  async function onGallery(files: File[] | FileList | null | undefined) {
-    if (!files || galleryUploading.current || coverUploading.current) return;
+  /**
+   * Upload a selection into one image list, capped, one file at a time. The
+   * caller says where the URL goes; the cover is single and keeps its own path.
+   */
+  async function uploadImages({
+    files,
+    limit,
+    count,
+    onUploaded,
+    setBusy,
+    setError,
+  }: {
+    files: File[] | FileList | null | undefined;
+    limit: number;
+    count: () => number;
+    onUploaded: (url: string) => void;
+    setBusy: (busy: { index: number; total: number; name: string } | null) => void;
+    setError: (message: string | null) => void;
+  }) {
+    if (!files || uploading.current) return;
     const incoming = Array.from(files);
     if (incoming.length === 0) return;
 
-    setGalleryError(null);
-    const current = form.getValues("gallery") ?? [];
-    const plan = planGalleryUpload(incoming, current.length);
+    setError(null);
+    const plan = planImageUpload(incoming, count(), limit);
     const skipped = describeSkipped(plan.rejected, plan.overflow);
 
     if (plan.accepted.length === 0) {
-      setGalleryError(skipped || "No images to upload.");
+      setError(skipped || "No images to upload.");
       return;
     }
 
-    galleryUploading.current = true;
+    uploading.current = true;
     const failed: Array<{ name: string; error: string }> = [];
     try {
       for (let i = 0; i < plan.accepted.length; i++) {
         const file = plan.accepted[i];
-        setGalleryBusy({ index: i + 1, total: plan.accepted.length, name: file.name });
+        setBusy({ index: i + 1, total: plan.accepted.length, name: file.name });
         const result = await uploadImage(file);
         if (!result.ok) {
           failed.push({ name: file.name, error: result.error });
           continue;
         }
-        const latest = form.getValues("gallery") ?? [];
-        if (latest.length < MAX_GALLERY_IMAGES) {
-          setValue("gallery", [...latest, result.url], { shouldValidate: true, shouldDirty: true });
-        }
+        if (count() < limit) onUploaded(result.url);
       }
     } finally {
-      galleryUploading.current = false;
-      setGalleryBusy(null);
+      uploading.current = false;
+      setBusy(null);
     }
 
     const notes = [skipped];
@@ -239,34 +264,73 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
       notes.push(`Couldn’t upload ${failed.length} images. “${failed[0].name}”: ${failed[0].error}`);
     }
     const message = notes.filter(Boolean).join(" ");
-    if (message) setGalleryError(message);
+    if (message) setError(message);
+  }
+
+  function onGallery(files: File[] | FileList | null | undefined) {
+    return uploadImages({
+      files,
+      limit: MAX_GALLERY_IMAGES,
+      count: () => (form.getValues("gallery") ?? []).length,
+      onUploaded: (url) =>
+        setValue("gallery", [...(form.getValues("gallery") ?? []), url], {
+          shouldValidate: true,
+          shouldDirty: true,
+        }),
+      setBusy: setGalleryBusy,
+      setError: setGalleryError,
+    });
+  }
+
+  function onMobileScreens(files: File[] | FileList | null | undefined) {
+    return uploadImages({
+      files,
+      limit: MAX_MOBILE_SCREENS,
+      count: () => (form.getValues("mobile_screens") ?? []).length,
+      onUploaded: (url) =>
+        setValue("mobile_screens", [...(form.getValues("mobile_screens") ?? []), { url, caption: "" }], {
+          shouldValidate: true,
+          shouldDirty: true,
+        }),
+      setBusy: setMobileBusy,
+      setError: setMobileError,
+    });
+  }
+
+  /** Move one item; the same array comes back when the move is a no-op. */
+  function moved<T>(items: T[], from: number, to: number): T[] {
+    if (from === to || from < 0 || to < 0 || from >= items.length || to >= items.length) return items;
+    const next = [...items];
+    const [item] = next.splice(from, 1);
+    next.splice(to, 0, item);
+    return next;
+  }
+
+  /** After a reorder, put focus on the moved item's button in the same image list. */
+  function refocusImage(grid: HTMLUListElement | null, kind: "gallery" | "mobile", index: number, earlier: boolean) {
+    const direction = earlier ? "earlier" : "later";
+    const opposite = earlier ? "later" : "earlier";
+    afterPaint(() => {
+      const enabled = (action: string) =>
+        grid?.querySelector<HTMLButtonElement>(
+          `[data-${kind}-action="${action}"][data-${kind}-index="${index}"]:not(:disabled)`,
+        );
+      (
+        enabled(direction) ??
+        enabled(opposite) ??
+        grid?.querySelector<HTMLButtonElement>(`[data-${kind}-remove="${index}"]`)
+      )?.focus();
+    });
   }
 
   function moveGallery(from: number, to: number, refocus = false) {
     if (busy) return;
     const current = form.getValues("gallery") ?? [];
-    if (from === to || from < 0 || to < 0 || from >= current.length || to >= current.length) return;
-    const next = [...current];
-    const [item] = next.splice(from, 1);
-    next.splice(to, 0, item);
+    const next = moved(current, from, to);
+    if (next === current) return;
     setGalleryError(null);
     setValue("gallery", next, { shouldValidate: true, shouldDirty: true });
-    if (!refocus) return;
-
-    const direction = to < from ? "earlier" : "later";
-    const opposite = direction === "earlier" ? "later" : "earlier";
-    afterPaint(() => {
-      const grid = galleryGrid.current;
-      const enabled = (action: string) =>
-        grid?.querySelector<HTMLButtonElement>(
-          `[data-gallery-action="${action}"][data-gallery-index="${to}"]:not(:disabled)`,
-        );
-      const target =
-        enabled(direction) ??
-        enabled(opposite) ??
-        grid?.querySelector<HTMLButtonElement>(`[data-gallery-remove="${to}"]`);
-      target?.focus();
-    });
+    if (refocus) refocusImage(galleryGrid.current, "gallery", to, to < from);
   }
 
   function removeGallery(index: number) {
@@ -277,11 +341,43 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
     setValue("gallery", next, { shouldValidate: true, shouldDirty: true });
     afterPaint(() => {
       const target =
-        galleryGrid.current?.querySelector<HTMLButtonElement>(
-          `[data-gallery-remove="${Math.min(index, next.length - 1)}"]`,
-        ) ?? galleryPicker.current;
+        galleryGrid.current?.querySelector<HTMLButtonElement>(`[data-gallery-remove="${Math.min(index, next.length - 1)}"]`) ??
+        galleryPicker.current;
       target?.focus();
     });
+  }
+
+  function moveMobile(from: number, to: number, refocus = false) {
+    if (busy) return;
+    const current = form.getValues("mobile_screens") ?? [];
+    const next = moved(current, from, to);
+    if (next === current) return;
+    setMobileError(null);
+    setValue("mobile_screens", next, { shouldValidate: true, shouldDirty: true });
+    if (refocus) refocusImage(mobileGrid.current, "mobile", to, to < from);
+  }
+
+  function removeMobile(index: number) {
+    if (busy) return;
+    const current = form.getValues("mobile_screens") ?? [];
+    const next = current.filter((_, j) => j !== index);
+    setMobileError(null);
+    setValue("mobile_screens", next, { shouldValidate: true, shouldDirty: true });
+    afterPaint(() => {
+      const target =
+        mobileGrid.current?.querySelector<HTMLButtonElement>(`[data-mobile-remove="${Math.min(index, next.length - 1)}"]`) ??
+        mobilePicker.current;
+      target?.focus();
+    });
+  }
+
+  function setMobileCaption(index: number, caption: string) {
+    const current = form.getValues("mobile_screens") ?? [];
+    setValue(
+      "mobile_screens",
+      current.map((screen, j) => (j === index ? { ...screen, caption } : screen)),
+      { shouldValidate: true, shouldDirty: true },
+    );
   }
 
   function addTag(raw: string) {
@@ -450,7 +546,8 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
         <section className={styles.section} aria-labelledby="sec-media" aria-describedby="media-hint">
           <h3 id="sec-media">Media</h3>
           <p className={styles.sectionSub} id="media-hint">
-            A cover is required to publish. Gallery images appear in the details modal in this order.
+            A cover is required to publish. Gallery images fill the page&apos;s screens grid; phone screenshots fill
+            its phone strip.
           </p>
           <div className={styles.mediaStack}>
             <div className={styles.mediaBlock} role="group" aria-labelledby="cover-label">
@@ -760,6 +857,137 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
                           aria-label={`Remove image ${i + 1}`}
                           title="Remove image"
                           onClick={() => removeGallery(i)}
+                        >
+                          <span aria-hidden="true">×</span>
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+
+            <div className={styles.mediaBlock} role="group" aria-labelledby="mobile-label">
+              <div className={styles.mediaHead}>
+                <span className={styles.mediaLabel} id="mobile-label">
+                  Phone screens
+                </span>
+                <span
+                  className={`${styles.mediaCount} ${mobileFull ? styles.mediaCountFull : ""}`}
+                  aria-label={`${mobileScreens.length} of ${MAX_MOBILE_SCREENS} phone screens`}
+                >
+                  {mobileScreens.length} / {MAX_MOBILE_SCREENS}
+                </span>
+              </div>
+              <p className={styles.galleryHint} id="mobile-hint">
+                Up to {MAX_MOBILE_SCREENS} screenshots for the project page&apos;s phone strip. Each one can take a
+                caption; the arrows set their order.
+              </p>
+              {mobileFull ? (
+                <p className={styles.galleryFull}>
+                  <strong>Phone screens are full.</strong> Remove one below to add another.
+                </p>
+              ) : (
+                <button
+                  ref={mobilePicker}
+                  type="button"
+                  className={styles.galleryDrop}
+                  disabled={busy}
+                  aria-describedby={mobileDescribedBy}
+                  onClick={() => mobileInput.current?.click()}
+                >
+                  <span className={styles.galleryDropPlus} aria-hidden="true">
+                    +
+                  </span>
+                  <span>
+                    <strong>Add phone screenshots</strong> — browse for images
+                  </span>
+                </button>
+              )}
+              <input
+                ref={mobileInput}
+                id="mobile_screens"
+                type="file"
+                accept="image/*"
+                multiple
+                className={styles.fileInput}
+                tabIndex={-1}
+                aria-label="Choose phone screenshots"
+                aria-describedby={mobileDescribedBy}
+                aria-invalid={Boolean(mobileMessage)}
+                disabled={busy || mobileFull}
+                onChange={(e) => {
+                  const files = e.target.files ? Array.from(e.target.files) : null;
+                  e.target.value = "";
+                  void onMobileScreens(files);
+                }}
+              />
+              {mobileBusy ? (
+                <p className={styles.uploadStatus} role="status">
+                  Uploading {mobileBusy.index} of {mobileBusy.total}: {mobileBusy.name}…
+                </p>
+              ) : null}
+              {mobileMessage ? (
+                <p id="mobile-error" role="alert" className={styles.error}>
+                  {mobileMessage}
+                </p>
+              ) : null}
+
+              {mobileScreens.length > 0 ? (
+                <ul ref={mobileGrid} className={styles.galleryGrid} aria-label="Phone screenshots">
+                  {mobileScreens.map((screen, i) => (
+                    <li key={`${screen.url}-${i}`} className={styles.galleryCard}>
+                      <div className={styles.galleryMedia}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={screen.url} alt={`Phone screen ${i + 1}`} width={128} height={96} />
+                        <span className={styles.galleryIndex} aria-hidden="true">
+                          {i + 1}
+                        </span>
+                      </div>
+                      <div className={styles.screenCaption}>
+                        <input
+                          className={styles.input}
+                          aria-label={`Caption for phone screen ${i + 1}`}
+                          placeholder="Caption"
+                          maxLength={160}
+                          value={screen.caption}
+                          onChange={(e) => setMobileCaption(i, e.target.value)}
+                        />
+                      </div>
+                      <div className={styles.galleryActions}>
+                        <button
+                          type="button"
+                          className={styles.galleryAction}
+                          data-mobile-action="earlier"
+                          data-mobile-index={i}
+                          disabled={busy || i === 0}
+                          aria-label={`Move phone screen ${i + 1} earlier`}
+                          title="Move earlier"
+                          onClick={() => moveMobile(i, i - 1, true)}
+                        >
+                          <span aria-hidden="true">←</span>
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.galleryAction}
+                          data-mobile-action="later"
+                          data-mobile-index={i}
+                          disabled={busy || i === mobileScreens.length - 1}
+                          aria-label={`Move phone screen ${i + 1} later`}
+                          title="Move later"
+                          onClick={() => moveMobile(i, i + 1, true)}
+                        >
+                          <span aria-hidden="true">→</span>
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.galleryAction}
+                          data-variant="remove"
+                          data-mobile-remove={i}
+                          disabled={busy}
+                          aria-label={`Remove phone screen ${i + 1}`}
+                          title="Remove screen"
+                          onClick={() => removeMobile(i)}
                         >
                           <span aria-hidden="true">×</span>
                         </button>

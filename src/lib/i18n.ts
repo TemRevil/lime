@@ -39,6 +39,18 @@ export type UiStrings = {
       repo: string;
       gallery: string;
       galleryAlt: (title: string, index: number) => string;
+      onThisPage: string;
+      counter: (position: number, total: number) => string;
+      problemHeading: string;
+      solutionHeading: string;
+      learningsHeading: string;
+      stackHeading: string;
+      stackCount: (count: number) => string;
+      mobile: string;
+      mobileHeading: string;
+      mobileAlt: (title: string, index: number) => string;
+      screensHeading: string;
+      screensCount: (count: number) => string;
       role: string;
       year: string;
       type: string;
@@ -89,8 +101,20 @@ export const UI: Record<Locale, UiStrings> = {
         learnings: "What I learned",
         live: "Live site",
         repo: "Source code",
-        gallery: "Gallery",
+        gallery: "Screens",
         galleryAlt: (title, index) => `${title}, image ${index}`,
+        onThisPage: "On this page",
+        counter: (position, total) => `Project ${position} of ${total}`,
+        problemHeading: "What wasn't working",
+        solutionHeading: "What I built",
+        learningsHeading: "What I took away",
+        stackHeading: "Under the hood",
+        stackCount: (count) => `${count} ${count === 1 ? "tool" : "tools"}`,
+        mobile: "Mobile app",
+        mobileHeading: "In your pocket",
+        mobileAlt: (title, index) => `${title}, phone screen ${index}`,
+        screensHeading: "From inside the product",
+        screensCount: (count) => `${count} ${count === 1 ? "screen" : "screens"}`,
         role: "Role",
         year: "Year",
         type: "Type",
@@ -139,8 +163,20 @@ export const UI: Record<Locale, UiStrings> = {
         learnings: "ما تعلّمته",
         live: "الموقع المباشر",
         repo: "الشيفرة المصدرية",
-        gallery: "معرض الصور",
+        gallery: "الشاشات",
         galleryAlt: (title, index) => `${title}، صورة ${index}`,
+        onThisPage: "في هذه الصفحة",
+        counter: (position, total) => `المشروع ${position} من ${total}`,
+        problemHeading: "ما الذي لم يكن يعمل",
+        solutionHeading: "ما الذي بنيته",
+        learningsHeading: "ما الذي أخذته معي",
+        stackHeading: "تحت الغطاء",
+        stackCount: (count) => (count === 1 ? "أداة واحدة" : `${count} أدوات`),
+        mobile: "تطبيق الهاتف",
+        mobileHeading: "في جيبك",
+        mobileAlt: (title, index) => `${title}، شاشة الهاتف ${index}`,
+        screensHeading: "من داخل المنتج",
+        screensCount: (count) => (count === 1 ? "شاشة واحدة" : `${count} شاشات`),
         role: "الدور",
         year: "السنة",
         type: "النوع",

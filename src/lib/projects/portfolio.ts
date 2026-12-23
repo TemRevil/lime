@@ -1,5 +1,5 @@
 import type { Project as ContentProject } from "@/lib/content";
-import type { Project as ProjectRow, ProjectCategory, ProjectStatus } from "./schema";
+import type { MobileScreen, Project as ProjectRow, ProjectCategory, ProjectStatus } from "./schema";
 
 /** The summary columns the Projects section renders (see lib/projects/public.ts). */
 export type ProjectSummaryRecord = Pick<
@@ -13,6 +13,7 @@ export type ProjectRecord = ProjectSummaryRecord &
     ProjectRow,
     | "description"
     | "gallery"
+    | "mobile_screens"
     | "live_url"
     | "repo_url"
     | "role"
@@ -41,6 +42,7 @@ export type ProjectSummary = {
 export type ProjectDetails = {
   description: string;
   gallery: string[];
+  mobileScreens: MobileScreen[];
   liveUrl: string | null;
   repoUrl: string | null;
   role: string;
@@ -55,7 +57,7 @@ export type ProjectDetails = {
 export type ProjectPageModel = ProjectSummary & { details: ProjectDetails };
 
 /** The projects either side of one, in the dashboard's order (or the Arabic list's order). */
-export type ProjectNeighbor = { slug: string; title: string };
+export type ProjectNeighbor = { slug: string; title: string; coverUrl: string | null };
 
 const text = (value: string | null | undefined) => (value ?? "").trim();
 const list = (value: string[] | null | undefined) => (value ?? []).map((item) => item.trim()).filter(Boolean);
@@ -82,6 +84,7 @@ export function toProjectPage(row: ProjectRecord): ProjectPageModel {
     details: {
       description: row.description ?? "",
       gallery: list(row.gallery),
+      mobileScreens: row.mobile_screens ?? [],
       liveUrl: text(row.live_url) || null,
       repoUrl: text(row.repo_url) || null,
       role: text(row.role),
@@ -130,6 +133,7 @@ export function staticProjectPage(project: ContentProject, index: number): Proje
     details: {
       description: text(details.description),
       gallery: list(details.gallery),
+      mobileScreens: details.mobileScreens ?? [],
       liveUrl: text(details.liveUrl) || null,
       repoUrl: text(details.repoUrl) || null,
       role: text(details.role),

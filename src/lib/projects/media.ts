@@ -8,18 +8,18 @@ export function isImageFile(file: File): boolean {
   return IMAGE_EXTENSION.test(file.name);
 }
 
-export type GalleryUploadPlan = {
+export type ImageUploadPlan = {
   accepted: File[];
   rejected: File[];
   overflow: number;
 };
 
-/** Split a gallery selection into images to upload, non-images, and images beyond the gallery limit. */
-export function planGalleryUpload(
+/** Split an image selection into images to upload, non-images, and images beyond the limit. */
+export function planImageUpload(
   files: File[],
   existingCount: number,
   limit = MAX_GALLERY_IMAGES,
-): GalleryUploadPlan {
+): ImageUploadPlan {
   const room = Math.max(0, limit - Math.max(0, existingCount));
   const rejected = files.filter((file) => !isImageFile(file));
   const images = files.filter(isImageFile);

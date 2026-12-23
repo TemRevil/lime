@@ -92,6 +92,31 @@ describe("ProjectForm media", () => {
     expect(screen.getByText("2 gallery images in the modal")).toBeTruthy();
   });
 
+  it("uploads phone screenshots, keeps their captions through a reorder, and removes them", async () => {
+    renderForm();
+    const input = screen.getByLabelText("Choose phone screenshots") as HTMLInputElement;
+
+    fireEvent.change(input, { target: { files: [image("phone-1.png"), image("phone-2.png")] } });
+    await waitFor(() => {
+      expect(screen.getAllByRole("button", { name: /^Remove phone screen / })).toHaveLength(2);
+    });
+    expect(screen.getByLabelText("2 of 6 phone screens").textContent).toBe("2 / 6");
+
+    fireEvent.change(screen.getByLabelText("Caption for phone screen 1"), { target: { value: "The orders list" } });
+    expect((screen.getByLabelText("Caption for phone screen 1") as HTMLInputElement).value).toBe("The orders list");
+
+    fireEvent.click(screen.getByRole("button", { name: "Move phone screen 2 earlier" }));
+    await waitFor(() => {
+      expect((screen.getByLabelText("Caption for phone screen 2") as HTMLInputElement).value).toBe("The orders list");
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove phone screen 1" }));
+    await waitFor(() => {
+      expect(screen.getAllByRole("button", { name: /^Remove phone screen / })).toHaveLength(1);
+    });
+    expect((screen.getByLabelText("Caption for phone screen 1") as HTMLInputElement).value).toBe("The orders list");
+  });
+
   it("lets the same cover file be picked again after removing it", async () => {
     renderForm();
     const input = screen.getByLabelText("Choose cover image") as HTMLInputElement;

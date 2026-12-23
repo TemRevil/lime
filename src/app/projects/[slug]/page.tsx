@@ -78,6 +78,8 @@ async function Project({ slug }: { slug: string }) {
       locale="en"
       previous={found.previous}
       next={found.next}
+      position={found.position}
+      total={found.total}
       languageHref={arabicCounterpart(found.project.slug)}
     />
   );

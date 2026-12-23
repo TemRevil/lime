@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ProjectPageModel } from "@/lib/projects/portfolio";
 import { ProjectPage } from "./ProjectPage";
@@ -16,6 +16,7 @@ const project: ProjectPageModel = {
   details: {
     description: "## Overview\n\nA **calm** desk with [source](https://example.com).",
     gallery: ["https://example.com/g1.webp", "https://example.com/g2.webp"],
+    mobileScreens: [{ url: "https://example.com/phone.webp", caption: "The orders list" }],
     liveUrl: "https://example.com",
     repoUrl: "https://github.com/example/talab",
     role: "Designer & developer",
@@ -30,8 +31,17 @@ const project: ProjectPageModel = {
 afterEach(cleanup);
 
 describe("ProjectPage", () => {
-  it("renders the whole case study with its facts and links", () => {
-    render(<ProjectPage project={project} locale="en" previous={{ slug: "lime", title: "Lime" }} next={{ slug: "mint", title: "Mint" }} />);
+  it("renders the whole case study as chapters with its links and counters", () => {
+    render(
+      <ProjectPage
+        project={project}
+        locale="en"
+        previous={{ slug: "lime", title: "Lime", coverUrl: null }}
+        next={{ slug: "mint", title: "Mint", coverUrl: "https://example.com/mint.webp" }}
+        position={3}
+        total={15}
+      />,
+    );
 
     expect(screen.getByRole("heading", { level: 1, name: "Talab" })).toBeTruthy();
     for (const text of [
@@ -52,26 +62,53 @@ describe("ProjectPage", () => {
       expect(screen.getAllByText(text).length).toBeGreaterThan(0);
     }
 
+    // Each chapter's statement is a heading, in the reference page's voice.
+    for (const heading of [
+      "What wasn't working",
+      "What I built",
+      "What I took away",
+      "Under the hood",
+      "In your pocket",
+      "From inside the product",
+    ]) {
+      expect(screen.getByRole("heading", { level: 2, name: heading })).toBeTruthy();
+    }
+
     // Markdown in the description becomes elements, links included.
     expect(screen.getByText("calm").tagName).toBe("STRONG");
     expect(screen.getByRole("link", { name: "source" }).getAttribute("href")).toBe("https://example.com");
 
     expect(screen.getByRole("link", { name: /Live site/ }).getAttribute("href")).toBe("https://example.com");
-    expect(screen.getByRole("link", { name: /Source code/ }).getAttribute("href")).toBe("https://github.com/example/talab");
+    expect(screen.getByText("example.com")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Source code/ }).getAttribute("href")).toBe(
+      "https://github.com/example/talab",
+    );
 
-    // The rail repeats the facts and offers the way back.
-    expect(screen.getByText("Stack")).toBeTruthy();
-    expect(screen.getAllByRole("link", { name: /All projects/ })[0].getAttribute("href")).toBe("/#projects");
+    // The anchor list jumps into the same chapters.
+    const toc = screen.getByRole("navigation", { name: "On this page" });
+    expect(within(toc).getByRole("link", { name: /The problem/ }).getAttribute("href")).toBe("#problem");
+    expect(within(toc).getByRole("link", { name: /Stack/ }).getAttribute("href")).toBe("#stack");
 
-    // Gallery images are named for their project and place.
-    expect(screen.getByRole("img", { name: "Talab, image 1" }).getAttribute("src")).toBe("https://example.com/g1.webp");
-
+    // The project bar counts the place and links both neighbours.
+    expect(screen.getByText("03 / 15").getAttribute("aria-label")).toBe("Project 3 of 15");
     expect(screen.getByRole("link", { name: /Previous project/ }).getAttribute("href")).toBe("/projects/lime");
-    expect(screen.getByRole("link", { name: /Next project/ }).getAttribute("href")).toBe("/projects/mint");
+    const nextLinks = screen.getAllByRole("link", { name: /Next project/ });
+    expect(nextLinks.map((link) => link.getAttribute("href"))).toEqual(["/projects/mint", "/projects/mint"]);
+
+    // Stack, phone strip and screens come from their fields.
+    expect(screen.getByText("2 tools")).toBeTruthy();
+    expect(screen.getByRole("img", { name: "The orders list" }).getAttribute("src")).toBe(
+      "https://example.com/phone.webp",
+    );
+    expect(screen.getByText("2 screens")).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Talab, image 1" }).getAttribute("src")).toBe(
+      "https://example.com/g1.webp",
+    );
+
     expect(screen.getByRole("link", { name: "Back to the portfolio" }).getAttribute("href")).toBe("/");
   });
 
-  it("omits every section the copy does not have", () => {
+  it("omits every chapter the copy does not have", () => {
     render(
       <ProjectPage
         project={{
@@ -81,6 +118,7 @@ describe("ProjectPage", () => {
             ...project.details,
             description: "",
             gallery: [],
+            mobileScreens: [],
             liveUrl: null,
             repoUrl: null,
             role: "",
@@ -94,9 +132,11 @@ describe("ProjectPage", () => {
         locale="en"
       />,
     );
+    expect(screen.queryByRole("navigation", { name: "On this page" })).toBeNull();
     expect(screen.queryByText("The problem")).toBeNull();
     expect(screen.queryByText("Key features")).toBeNull();
-    expect(screen.queryByText("Gallery")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "From inside the product" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "In your pocket" })).toBeNull();
     expect(screen.queryByRole("img")).toBeNull();
     expect(screen.queryByRole("link", { name: /Live site/ })).toBeNull();
   });
@@ -107,10 +147,15 @@ describe("ProjectPage", () => {
   });
 
   it("keeps the Arabic chrome and links on /ar", () => {
-    render(<ProjectPage project={{ ...project, details: { ...project.details, description: "", gallery: [] } }} locale="ar" />);
+    render(
+      <ProjectPage
+        project={{ ...project, details: { ...project.details, description: "", gallery: [], mobileScreens: [] } }}
+        locale="ar"
+      />,
+    );
     expect(screen.getAllByRole("link", { name: /كل المشاريع/ })[0].getAttribute("href")).toBe("/ar#projects");
     expect(screen.getByRole("link", { name: "English" }).getAttribute("href")).toBe("/");
-    expect(screen.getByText("المشكلة")).toBeTruthy();
-    expect(screen.getByText("النتيجة")).toBeTruthy();
+    expect(screen.getAllByText("المشكلة").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("النتيجة").length).toBeGreaterThan(0);
   });
 });

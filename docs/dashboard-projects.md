@@ -2,7 +2,7 @@
 
 The `projects` tab of the dashboard drives the Projects section of the English homepage (`/`):
 published rows appear in the Projects index in the dashboard's sort order, and clicking a
-project opens its own page at `/projects/<slug>` (cover, gallery, links, markdown description,
+project opens its own page at `/projects/<slug>` (cover, gallery, phone screens, links, markdown description,
 case study and result). Drafts never reach the public page. `/ar` keeps its hand-written Arabic
 copy in `src/lib/i18n.ts` and never reads the `projects` table; its cards open
 `/ar/projects/<slug>`.
@@ -65,7 +65,9 @@ SQL file into the SQL editor). Together they create:
 5. Images are resized to ≤1600px and compressed (WebP) in the browser before
    upload. Gallery images can be drag-reordered with a mouse or reordered with
    the arrow buttons on each card (keyboard/touch). The gallery holds up to 12
-   images; extra files are skipped before upload.
+   images; extra files are skipped before upload. Phone screens are a separate
+   list (up to 6): each screenshot takes a caption, and the arrows on its card
+   set its order in the project page's phone strip.
 
 The old `/dashboard/projects/new` and `/dashboard/projects/<id>/edit` URLs now redirect
 to the list; adding and editing happen only in the dialog.

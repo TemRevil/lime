@@ -27,6 +27,7 @@ const project: Project = {
   description: "",
   cover_url: null,
   gallery: [],
+  mobile_screens: [],
   category: "web",
   tech: ["Next.js"],
   status: "mvp",

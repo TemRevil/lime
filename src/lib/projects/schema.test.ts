@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   MAX_GALLERY_IMAGES,
+  MAX_MOBILE_SCREENS,
   emptyProjectInput,
   normalizeProjectInput,
   projectInputSchema,
@@ -49,6 +50,23 @@ describe("projectInputSchema", () => {
     const gallery = Array.from({ length: MAX_GALLERY_IMAGES + 1 }, (_, i) => `https://example.com/${i}.webp`);
     expect(projectInputSchema.safeParse({ ...valid, gallery: gallery.slice(0, -1) }).success).toBe(true);
     expect(projectInputSchema.safeParse({ ...valid, gallery }).success).toBe(false);
+  });
+  it("caps phone screens and keeps each one with its caption", () => {
+    const screens = Array.from({ length: MAX_MOBILE_SCREENS + 1 }, (_, i) => ({
+      url: `https://example.com/${i}.webp`,
+      caption: `Screen ${i}`,
+    }));
+    expect(projectInputSchema.safeParse({ ...valid, mobile_screens: screens.slice(0, -1) }).success).toBe(true);
+    expect(projectInputSchema.safeParse({ ...valid, mobile_screens: screens }).success).toBe(false);
+
+    const out = normalizeProjectInput({
+      ...valid,
+      mobile_screens: [
+        { url: "https://example.com/1.webp", caption: " Keep " },
+        { url: "  ", caption: "gone" },
+      ],
+    });
+    expect(out.mobile_screens).toEqual([{ url: "https://example.com/1.webp", caption: "Keep" }]);
   });
 });
 

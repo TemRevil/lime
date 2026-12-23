@@ -51,6 +51,21 @@ function Project({ slug }: { slug: string }) {
   const index = indexOfSlug(slug);
   if (index < 0) notFound();
   const project = staticProjectPage(projects[index], index);
+  const neighbor = (at: number) => {
+    const other = projects[at];
+    if (!other) return null;
+    return { slug: contentProjectSlug(other, at), title: other.title, coverUrl: other.image ?? null };
+  };
   // The slugs agree across languages, so the English page is at the same slug.
-  return <ProjectPage project={project} locale="ar" languageHref={`/projects/${project.slug}`} />;
+  return (
+    <ProjectPage
+      project={project}
+      locale="ar"
+      previous={neighbor(index - 1)}
+      next={neighbor(index + 1)}
+      position={index + 1}
+      total={projects.length}
+      languageHref={`/projects/${project.slug}`}
+    />
+  );
 }
