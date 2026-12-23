@@ -74,10 +74,12 @@ SQL file into the SQL editor). Together they create:
    set its order in the project page's phone strip.
 6. The list opens as a **table** (search field; one row per project with its
    category icon, name and tagline, tech marks, total **views** and a ⋮ action
-   bar holding Edit, Delete, Published and Featured) or as **cards** (the visual
-   grid with covers); the switch sits above the list and both views reorder by
-   dragging ⠿ (the table also has ↑/↓ buttons). Views count opens of a project's
-   page, once per tab session, and are never shown on the public site.
+   menu holding View, Edit, View Code, Visit Live and Remove - the code and live
+   entries only when the project has those links; Published/Featured stay in the
+   form) or as **cards** (the visual grid with covers); the switch sits above the
+   list and both views reorder by dragging ⠿ (the table also has ↑/↓ buttons).
+   Views count opens of a project's page, once per tab session, and are never
+   shown on the public site.
 
 The old `/dashboard/projects/new` and `/dashboard/projects/<id>/edit` URLs now redirect
 to the list; adding and editing happen only in the dialog.

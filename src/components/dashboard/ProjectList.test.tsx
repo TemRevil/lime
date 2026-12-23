@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { deleteProject, setProjectFlags } from "@/app/dashboard/projects/actions";
+import { deleteProject } from "@/app/dashboard/projects/actions";
 import type { Project } from "@/lib/projects/schema";
 import { ProjectList } from "./ProjectList";
 
@@ -18,7 +18,6 @@ vi.mock("@/app/dashboard/projects/actions", () => ({
 }));
 
 const deleteMock = vi.mocked(deleteProject);
-const flagsMock = vi.mocked(setProjectFlags);
 
 const project: Project = {
   id: "p1",
@@ -78,7 +77,6 @@ beforeAll(() => {
 
 beforeEach(() => {
   deleteMock.mockResolvedValue({ ok: true });
-  flagsMock.mockResolvedValue({ ok: true });
 });
 
 afterEach(() => {
@@ -116,7 +114,7 @@ describe("ProjectList dialogs", () => {
     render(<ProjectList initial={[project]} usedTags={[]} views={{}} />);
 
     openActions();
-    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
     expect(screen.getByRole("dialog", { name: "Delete project?" }).hasAttribute("open")).toBe(true);
 
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
@@ -124,7 +122,7 @@ describe("ProjectList dialogs", () => {
     expect(screen.getByRole("button", { name: "Sunfall Dash" })).toBeTruthy();
 
     openActions();
-    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
     fireEvent.click(screen.getByRole("button", { name: "Delete project" }));
 
     await waitFor(() => expect(deleteMock).toHaveBeenCalledWith("p1"));
@@ -132,13 +130,30 @@ describe("ProjectList dialogs", () => {
     expect(screen.getByText("Deleted “Sunfall Dash”.")).toBeTruthy();
   });
 
-  it("toggles a flag from the row actions", async () => {
+  it("offers view, edit and the project's own links in the row actions", () => {
+    const linked: Project = {
+      ...project,
+      repo_url: "https://github.com/example/sunfall",
+      live_url: "https://sunfall.example",
+    };
+    render(<ProjectList initial={[linked]} usedTags={[]} views={{}} />);
+
+    openActions();
+    expect(screen.getByRole("link", { name: "View" }).getAttribute("href")).toBe("/projects/sunfall-dash");
+    expect(screen.getByRole("button", { name: "Edit" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "View Code" }).getAttribute("href")).toBe(
+      "https://github.com/example/sunfall",
+    );
+    expect(screen.getByRole("link", { name: "Visit Live" }).getAttribute("href")).toBe("https://sunfall.example");
+    expect(screen.getByRole("button", { name: "Remove" })).toBeTruthy();
+  });
+
+  it("disables the code and live actions when the project has no links", () => {
     render(<ProjectList initial={[project]} usedTags={[]} views={{}} />);
 
     openActions();
-    fireEvent.click(screen.getByRole("button", { name: "Published" }));
-
-    await waitFor(() => expect(flagsMock).toHaveBeenCalledWith("p1", { published: true }));
+    expect(screen.getByRole("button", { name: "View Code" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "Visit Live" }).hasAttribute("disabled")).toBe(true);
   });
 });
 

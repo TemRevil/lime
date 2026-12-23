@@ -13,7 +13,7 @@ import { formatViews } from "@/lib/projects/views";
 import { stackMark } from "@/lib/stackField";
 import { shareView } from "@/lib/viewTransition";
 import { DeleteProjectDialog } from "./DeleteProjectDialog";
-import { EyeIcon, ProjectIcon, SearchIcon } from "./ProjectIcon";
+import { ExternalIcon, EyeIcon, GithubIcon, PencilIcon, ProjectIcon, SearchIcon, TrashIcon } from "./ProjectIcon";
 import { ProjectFormDialog, type FormTarget } from "./ProjectFormDialog";
 import styles from "./projects.module.css";
 
@@ -118,7 +118,7 @@ export function ProjectList({ initial, usedTags, views }: Props) {
   // The row actions close on Escape or on a click anywhere outside them.
   useEffect(() => {
     if (!menuId) return;
-    actionBar.current?.querySelector<HTMLElement>("button")?.focus();
+    actionBar.current?.querySelector<HTMLElement>("a, button")?.focus();
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target;
       if (target instanceof Element && target.closest("[data-project-menu]")) return;
@@ -519,50 +519,75 @@ export function ProjectList({ initial, usedTags, views }: Props) {
                             ref={actionBar}
                             role="group"
                             aria-label={`Actions for ${project.title}`}
-                            className={styles.actionBar}
+                            className={styles.actionMenu}
                           >
+                            <a
+                              className={styles.actionItem}
+                              href={`/projects/${project.slug}`}
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              <EyeIcon className={styles.actionIcon} /> View
+                            </a>
                             <button
                               type="button"
-                              className={styles.actionButton}
+                              className={styles.actionItem}
                               onClick={() => {
                                 setMenuId(null);
                                 openForm({ project });
                               }}
                             >
-                              Edit
+                              <PencilIcon className={styles.actionIcon} /> Edit
                             </button>
+                            <span className={styles.actionDivider} aria-hidden="true" />
+                            {project.repo_url ? (
+                              <a
+                                className={`${styles.actionItem} ${styles.actionCode}`}
+                                href={project.repo_url}
+                                target="_blank"
+                                rel="noreferrer"
+                              >
+                                <GithubIcon className={styles.actionIcon} /> View Code
+                              </a>
+                            ) : (
+                              <button
+                                type="button"
+                                className={`${styles.actionItem} ${styles.actionCode}`}
+                                disabled
+                                title="This project has no repository link yet"
+                              >
+                                <GithubIcon className={styles.actionIcon} /> View Code
+                              </button>
+                            )}
+                            {project.live_url ? (
+                              <a
+                                className={`${styles.actionItem} ${styles.actionLive}`}
+                                href={project.live_url}
+                                target="_blank"
+                                rel="noreferrer"
+                              >
+                                <ExternalIcon className={styles.actionIcon} /> Visit Live
+                              </a>
+                            ) : (
+                              <button
+                                type="button"
+                                className={`${styles.actionItem} ${styles.actionLive}`}
+                                disabled
+                                title="This project has no live link yet"
+                              >
+                                <ExternalIcon className={styles.actionIcon} /> Visit Live
+                              </button>
+                            )}
+                            <span className={styles.actionDivider} aria-hidden="true" />
                             <button
                               type="button"
-                              className={styles.actionButton}
+                              className={`${styles.actionItem} ${styles.actionDanger}`}
                               onClick={() => {
                                 setMenuId(null);
                                 openDelete(project);
                               }}
                             >
-                              Delete
-                            </button>
-                            <span className={styles.actionDivider} aria-hidden="true" />
-                            <button
-                              type="button"
-                              className={styles.actionButton}
-                              aria-pressed={project.published}
-                              onClick={() => void toggle(project, { published: !project.published })}
-                            >
-                              <span className={styles.actionCheck} aria-hidden="true">
-                                {project.published ? "✓" : ""}
-                              </span>
-                              Published
-                            </button>
-                            <button
-                              type="button"
-                              className={styles.actionButton}
-                              aria-pressed={project.featured}
-                              onClick={() => void toggle(project, { featured: !project.featured })}
-                            >
-                              <span className={styles.actionCheck} aria-hidden="true">
-                                {project.featured ? "✓" : ""}
-                              </span>
-                              Featured
+                              <TrashIcon className={styles.actionIcon} /> Remove
                             </button>
                           </div>
                         </td>
