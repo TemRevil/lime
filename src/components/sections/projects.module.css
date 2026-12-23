@@ -1,34 +1,33 @@
-/* The Projects slide: an index of projects on the left, one large cover preview
-   on the right. The row is the link; the preview is decorative and follows it.
+/* The Projects slide: one full-width index, and the project's cover popping
+   out at the pointer when a row is hovered or focused.
 
-   The deck gives this section a fixed, screen-filling box on the stepped desktop
-   layout, so the index scrolls inside it (and carries [data-scroll-stack] for the
-   section navigator). On touch it is ordinary flow: no preview column, no inner
-   scroll. */
+   The deck gives this section a fixed, screen-filling box on the stepped
+   desktop layout, so the index scrolls inside it (and carries
+   [data-scroll-stack] for the section navigator). On touch it is ordinary
+   flow. The floating cover lives outside the scrolling list, so it is never
+   clipped by it. */
 
 .projects {
   align-self: stretch;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  justify-content: center;
+  justify-content: safe center;
+  gap: 16px;
   width: 100%;
   min-height: 0;
   color: var(--ink);
 }
 
-/* ---------- the line above the index ---------- */
+/* ---------- the quiet line above the index ---------- */
 
 .head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 16px;
-  padding-bottom: 10px;
-  border-bottom: 1.5px solid var(--ink);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 500;
   color: var(--ink-soft);
 }
 
@@ -36,21 +35,13 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ---------- index + preview ---------- */
-
-.grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(280px, 40%);
-  align-items: center;
-  gap: clamp(24px, 3.6vw, 56px);
-  flex: 1;
-  min-height: 0;
-}
+/* ---------- the index ---------- */
 
 .list {
   margin: 0;
   padding: 0;
   list-style: none;
+  border-top: 1.5px solid var(--ink);
   min-height: 0;
   max-height: 100%;
   overflow-y: auto;
@@ -69,21 +60,14 @@
 
 .row {
   display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) auto;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
   align-items: start;
-  gap: 4px 16px;
-  padding: 18px 10px;
+  gap: 4px 20px;
+  padding: clamp(16px, 2.2vh, 24px) 4px;
   border-bottom: 1px solid var(--line);
-  border-radius: 4px;
   color: inherit;
   text-decoration: none;
-  transition: background-color 0.18s ease;
-}
-
-.row:hover,
-.row:focus-visible,
-.row[data-active] {
-  background: color-mix(in srgb, var(--accent) 30%, transparent);
+  transition: opacity 0.2s ease;
 }
 
 .row:focus-visible {
@@ -91,65 +75,76 @@
   outline-offset: -2px;
 }
 
-.num {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  margin-top: 2px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  color: var(--ink-soft);
-  font-size: 12px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  transition:
-    background-color 0.18s ease,
-    border-color 0.18s ease;
+/* Hovering one row quiets the rest: the cover is the loud part. */
+.list:hover .row {
+  opacity: 0.45;
 }
 
-.row[data-active] .num {
-  border-color: var(--ink);
+.list:hover .row:hover {
+  opacity: 1;
+}
+
+.num {
+  justify-self: start;
+  margin-top: 0.35em;
+  padding: 2px 4px;
+  border-radius: 2px;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+  transition:
+    color 0.18s ease,
+    background-color 0.18s ease;
+}
+
+/* A small highlighter swipe under the active row's number. */
+.row:hover .num,
+.row:focus-visible .num {
   background: var(--accent);
   color: var(--ink);
 }
 
-.rowMain {
+.main {
   display: grid;
-  gap: 4px;
+  gap: 6px;
   min-width: 0;
 }
 
-.rowTitle {
-  font-size: clamp(1.4rem, 2.1vw, 2rem);
+.title {
+  font-size: clamp(1.9rem, 3.2vw, 3.1rem);
   font-weight: 800;
   line-height: 0.95;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.05em;
+  text-wrap: balance;
+  transition: translate 0.22s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
-.rowTagline {
-  max-width: 46ch;
-  font-size: 13px;
+.row:hover .title,
+.row:focus-visible .title {
+  translate: var(--shift, 8px) 0;
+}
+
+.tagline {
+  max-width: 54ch;
+  font-size: 13.5px;
   line-height: 1.45;
   color: var(--ink-soft);
 }
 
-.rowTech {
+.tech {
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  color: color-mix(in srgb, var(--ink) 46%, var(--bg));
+  color: var(--ink-soft);
 }
 
-.rowMeta {
+.meta {
   display: grid;
   justify-items: end;
   gap: 4px;
-  padding-top: 4px;
-  font-size: 10px;
+  padding-top: 0.45em;
+  font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   text-align: end;
   color: var(--ink-soft);
 }
@@ -163,92 +158,75 @@
   font-size: 15px;
   color: var(--ink);
   opacity: 0;
-  transition: opacity 0.18s ease;
+  translate: -4px 0;
+  transition:
+    opacity 0.18s ease,
+    translate 0.18s ease;
 }
 
 .row:hover .arrow,
-.row:focus-visible .arrow,
-.row[data-active] .arrow {
+.row:focus-visible .arrow {
   opacity: 1;
+  translate: 0 0;
 }
 
-/* ---------- the cover preview ---------- */
+/* ---------- the cover print ---------- */
 
-.preview {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
+.shot {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 30;
+  width: clamp(250px, 23vw, 340px);
+  /* Wide, like a screen: a website screenshot loses less to the crop. */
+  aspect-ratio: 16 / 10;
+  pointer-events: none;
+  transition: transform 0.18s cubic-bezier(0.2, 0.7, 0.2, 1);
+  will-change: transform;
+}
+
+.shotInner {
+  width: 100%;
+  height: 100%;
   overflow: hidden;
   border: 1.5px solid var(--ink);
-  border-radius: 18px;
-  background: var(--paper, #f5f6eb);
-  box-shadow:
-    0 30px 60px -34px rgb(12 10 9 / 45%),
-    0 0 90px rgb(205 255 65 / 18%);
-}
-
-.cover {
-  position: relative;
-  overflow: hidden;
-  aspect-ratio: 4 / 3;
-  max-height: 34svh;
-  border-bottom: 1.5px solid var(--ink);
+  border-radius: 16px;
   background: #e8ecd9;
+  box-shadow:
+    10px 10px 0 0 var(--accent),
+    0 30px 60px -24px rgb(12 10 9 / 45%);
+  opacity: 0;
+  transform: scale(0.92);
+  transition:
+    opacity 0.2s ease,
+    transform 0.28s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
-.cover img {
+.shot[data-visible="true"] .shotInner {
+  opacity: 1;
+  transform: none;
+}
+
+.shotInner img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-.coverEmpty {
+.shotEmpty {
   display: grid;
   place-items: center;
   height: 100%;
-  padding: 24px;
+  padding: 20px;
   text-align: center;
-  font-size: clamp(1.2rem, 2vw, 1.8rem);
+  font-size: 1.4rem;
   font-weight: 800;
   letter-spacing: -0.03em;
   color: color-mix(in srgb, var(--ink) 45%, #e8ecd9);
   background:
     repeating-linear-gradient(135deg, transparent 0 14px, color-mix(in srgb, var(--ink) 6%, transparent) 14px 15px),
     #e8ecd9;
-}
-
-.caption {
-  display: grid;
-  gap: 6px;
-  padding: 14px 18px 16px;
-}
-
-.kicker {
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--ink-soft);
-}
-
-.captionTitle {
-  font-size: clamp(1.2rem, 1.8vw, 1.5rem);
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: -0.04em;
-}
-
-.captionTech {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ink-soft);
-}
-
-.captionCta {
-  margin-top: 4px;
-  font-size: 12px;
-  font-weight: 700;
 }
 
 /* ---------- empty ---------- */
@@ -268,15 +246,11 @@
   color: var(--ink-soft);
 }
 
-/* ---------- touch layout: rows only ---------- */
+/* ---------- touch layout ---------- */
 
 @media (max-width: 1023px) {
-  .grid {
-    grid-template-columns: 1fr;
-  }
-
-  .preview {
-    display: none;
+  .projects {
+    justify-content: flex-start;
   }
 
   .list {
@@ -289,54 +263,74 @@
   .row {
     grid-template-columns: 26px minmax(0, 1fr) auto;
     gap: 2px 10px;
-    padding: 14px 4px;
+    padding: 14px 2px;
   }
 
-  .num {
-    width: 24px;
-    height: 24px;
-    border-radius: 6px;
-    font-size: 11px;
+  .title {
+    font-size: 1.5rem;
   }
 
-  .rowTitle {
-    font-size: 1.35rem;
-  }
-
-  .rowTagline {
+  .tagline {
     font-size: 12px;
   }
 
-  .rowTech {
+  .tech {
     font-size: 10px;
   }
 
-  .rowMeta {
+  .meta {
     font-size: 9px;
   }
 
   .head {
-    font-size: 10px;
+    font-size: 11px;
+  }
+}
+
+/* ---------- reduced motion ----------
+   The cover still appears, it just does not travel or scale in. */
+
+@media (prefers-reduced-motion: reduce) {
+  .shot,
+  .shotInner,
+  .title,
+  .arrow,
+  .row,
+  .num {
+    transition: none;
   }
 }
 
 /* ---------- Arabic ----------
-   Letter-spacing breaks the joins between Arabic letters, and uppercase means
-   nothing there. Titles also need the looser line-height Lemonada's glyphs fit in. */
+   Letter-spacing breaks the joins between Arabic letters; titles need the
+   looser line-height Lemonada's glyphs fit in, and the small movements mirror. */
 
 .projects[data-locale="ar"] .head,
-.projects[data-locale="ar"] .rowMeta,
-.projects[data-locale="ar"] .kicker {
+.projects[data-locale="ar"] .meta,
+.projects[data-locale="ar"] .tech {
   letter-spacing: normal;
-  text-transform: none;
 }
 
-.projects[data-locale="ar"] .rowTitle,
-.projects[data-locale="ar"] .captionTitle {
+.projects[data-locale="ar"] .title {
+  --shift: -8px;
+  font-weight: 700;
   line-height: 1.15;
   letter-spacing: normal;
 }
 
-.projects[data-locale="ar"] .rowTech {
-  letter-spacing: normal;
+.projects[data-locale="ar"] .shotInner {
+  /* The print's shadow hangs on the same side as the text's reading direction. */
+  box-shadow:
+    -10px 10px 0 0 var(--accent),
+    0 30px 60px -24px rgb(12 10 9 / 45%);
+}
+
+.projects[data-locale="ar"] .arrow {
+  translate: 4px 0;
+  scale: -1 1;
+}
+
+.projects[data-locale="ar"] .row:hover .arrow,
+.projects[data-locale="ar"] .row:focus-visible .arrow {
+  translate: 0 0;
 }

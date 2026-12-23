@@ -1,7 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useState, ViewTransition, type KeyboardEvent as ReactKeyboardEvent, type WheelEvent as ReactWheelEvent } from "react";
+import {
+  useRef,
+  useState,
+  ViewTransition,
+  type FocusEvent as ReactFocusEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  type WheelEvent as ReactWheelEvent,
+} from "react";
 import { UI, type Locale } from "@/lib/i18n";
 import type { ProjectSummary } from "@/lib/projects/portfolio";
 import styles from "./projects.module.css";
@@ -23,9 +31,9 @@ function yearRange(projects: ProjectSummary[]): string {
 }
 
 /**
- * The Projects slide: published projects as an index on the left and one large
- * cover preview on the right. Every row is a real link to that project's page;
- * the preview is decorative and follows the hovered or focused row.
+ * The Projects slide: one full-width index of published projects. Hovering or
+ * focusing a row pops its cover out at the pointer, like a print pulled from a
+ * drawer; clicking the row opens that project's page.
  *
  * On the stepped desktop layout the list scrolls inside the section when it has
  * more rows than fit, carrying `[data-scroll-stack]` so the section navigator
@@ -41,11 +49,50 @@ export function Projects({
   locale?: Locale;
 }) {
   const t = UI[locale];
-  const [activeId, setActiveId] = useState<string | null>(null);
-  const active = projects.find((project) => project.id === activeId) ?? projects[0] ?? null;
-  const activeIndex = active ? projects.indexOf(active) : -1;
   const basePath = locale === "ar" ? "/ar/projects" : "/projects";
   const range = yearRange(projects);
+
+  const shotRef = useRef<HTMLDivElement>(null);
+  // Measured once per entrance, not on every pointer move (a layout read per move would thrash).
+  const shotSize = useRef({ width: 0, height: 0 });
+  const [shot, setShot] = useState<ProjectSummary | null>(null);
+  const [shotShown, setShotShown] = useState(false);
+
+  /** Put the cover beside the pointer (or the focused row), kept inside the window. */
+  const placeShot = (project: ProjectSummary, x: number, y: number, instant: boolean) => {
+    setShot((previous) => (previous?.id === project.id ? previous : project));
+    setShotShown(true);
+
+    const el = shotRef.current;
+    if (!el) return;
+    if (instant || shotSize.current.width === 0) {
+      shotSize.current = { width: el.offsetWidth || 320, height: el.offsetHeight || 200 };
+    }
+    const { width, height } = shotSize.current;
+    const gap = 26;
+    const pad = 12;
+    // On the right of the pointer in English, on its left in Arabic, so it never sits under the hand.
+    const besideX = locale === "ar" ? x - width - gap : x + gap;
+    const left = Math.min(Math.max(besideX, pad), window.innerWidth - width - pad);
+    const top = Math.min(Math.max(y - height / 2, pad), window.innerHeight - height - pad);
+
+    if (instant) el.style.transition = "none";
+    el.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+    if (instant) requestAnimationFrame(() => (el.style.transition = ""));
+  };
+
+  const hideShot = () => setShotShown(false);
+
+  const onPointer = (event: ReactPointerEvent<HTMLElement>, project: ProjectSummary, entering: boolean) => {
+    if (event.pointerType !== "mouse" && event.pointerType !== "pen") return;
+    placeShot(project, event.clientX, event.clientY, entering);
+  };
+
+  const onFocus = (event: ReactFocusEvent<HTMLElement>, project: ProjectSummary) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = locale === "ar" ? rect.left : rect.right;
+    placeShot(project, x, rect.top + rect.height / 2, true);
+  };
 
   // In a stepped deck the page cannot scroll: the list takes the wheel while it
   // can move, and passes it on at either end so the section can change.
@@ -84,88 +131,74 @@ export function Projects({
   return (
     <div className={styles.projects} data-locale={locale}>
       <div className={styles.head}>
-        <span>
-          {t.projects.selectedWork}
-          {range ? (
-            <span className={styles.range} dir="ltr">
-              {" "}
-              · {range}
-            </span>
-          ) : null}
-        </span>
         <span>{t.projects.projectCount(projects.length)}</span>
+        {range ? (
+          <span className={styles.range} dir="ltr">
+            {range}
+          </span>
+        ) : null}
       </div>
 
-      <div className={styles.grid}>
-        <ol
-          className={styles.list}
-          data-scroll-stack={contained ? "" : undefined}
-          tabIndex={contained ? 0 : undefined}
-          aria-label={contained ? t.projects.listLabel : undefined}
-          onWheel={onWheel}
-          onKeyDown={onKeyDown}
-        >
-          {projects.map((project, i) => {
-            const meta = [
-              project.category ? t.projects.category[project.category] : "",
-              project.status ? t.projects.status[project.status] : "",
-            ].filter(Boolean);
-            return (
-              <li key={project.id}>
-                <Link
-                  href={`${basePath}/${project.slug}`}
-                  className={styles.row}
-                  data-active={active?.id === project.id || undefined}
-                  aria-label={[project.title, ...meta, t.projects.view].join(". ")}
-                  onMouseEnter={() => setActiveId(project.id)}
-                  onFocus={() => setActiveId(project.id)}
-                >
-                  <span className={styles.num}>{String(i + 1).padStart(2, "0")}</span>
-                  <span className={styles.rowMain}>
-                    <span className={styles.rowTitle}>{project.title}</span>
-                    {project.tagline ? <span className={styles.rowTagline}>{project.tagline}</span> : null}
-                    {project.tech.length > 0 ? <span className={styles.rowTech}>{project.tech.join(" · ")}</span> : null}
+      <ol
+        className={styles.list}
+        data-scroll-stack={contained ? "" : undefined}
+        tabIndex={contained ? 0 : undefined}
+        aria-label={contained ? t.projects.listLabel : undefined}
+        onWheel={onWheel}
+        onKeyDown={onKeyDown}
+      >
+        {projects.map((project, i) => {
+          const meta = [
+            project.category ? t.projects.category[project.category] : "",
+            project.status ? t.projects.status[project.status] : "",
+          ].filter(Boolean);
+          return (
+            <li key={project.id}>
+              <Link
+                href={`${basePath}/${project.slug}`}
+                className={styles.row}
+                aria-label={[project.title, ...meta, t.projects.view].join(". ")}
+                onPointerEnter={(event) => onPointer(event, project, true)}
+                onPointerMove={(event) => onPointer(event, project, false)}
+                onPointerLeave={hideShot}
+                onFocus={(event) => onFocus(event, project)}
+                onBlur={hideShot}
+              >
+                <span className={styles.num}>{String(i + 1).padStart(2, "0")}</span>
+                <span className={styles.main}>
+                  <span className={styles.title}>{project.title}</span>
+                  {project.tagline ? <span className={styles.tagline}>{project.tagline}</span> : null}
+                  {project.tech.length > 0 ? <span className={styles.tech}>{project.tech.join(" · ")}</span> : null}
+                </span>
+                <span className={styles.meta}>
+                  {meta.length > 0 ? <span>{meta.join(" · ")}</span> : null}
+                  {project.year ? <span className={styles.year}>{project.year}</span> : null}
+                  <span className={styles.arrow} aria-hidden="true">
+                    →
                   </span>
-                  <span className={styles.rowMeta}>
-                    {meta.length > 0 ? <span>{meta.join(" · ")}</span> : null}
-                    {project.year ? <span className={styles.year}>{project.year}</span> : null}
-                    <span className={styles.arrow} aria-hidden="true">
-                      →
-                    </span>
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ol>
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ol>
 
-        {active ? (
-          <div className={styles.preview} data-preview="" aria-hidden="true">
-            {/* The one cover on screen shares its name with the project page's, so the click morphs it there. */}
-            <ViewTransition name="project-cover" share="morph" default="none">
-              <div className={styles.cover}>
-                {active.coverUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- remote dashboard uploads
-                  <img src={active.coverUrl} alt="" />
-                ) : (
-                  <div className={styles.coverEmpty}>{active.title}</div>
-                )}
-              </div>
-            </ViewTransition>
-            <div className={styles.caption}>
-              <span className={styles.kicker}>
-                {t.projects.caseLabel(String(activeIndex + 1).padStart(2, "0"))}
-                {active.category ? ` · ${t.projects.category[active.category]}` : ""}
-              </span>
-              <strong className={styles.captionTitle}>{active.title}</strong>
-              {active.tech.length > 0 ? <span className={styles.captionTech}>{active.tech.join(" · ")}</span> : null}
-              <span className={styles.captionCta}>
-                {t.projects.view}
-                <span aria-hidden="true"> →</span>
-              </span>
-            </div>
+      {/* The one cover at a time: a print that follows the pointer, out of the flow. */}
+      <div ref={shotRef} className={styles.shot} data-shot="" data-visible={shotShown} aria-hidden="true">
+        {/* The page's cover carries the same name: clicking morphs this print into the case study.
+            Named only while it is on screen, so the way back has nothing to morph from the corner. */}
+        <ViewTransition name={shotShown ? "project-cover" : undefined} share="morph" default="none">
+          <div className={styles.shotInner}>
+            {shot ? (
+              shot.coverUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element -- remote dashboard uploads
+                <img src={shot.coverUrl} alt="" />
+              ) : (
+                <div className={styles.shotEmpty}>{shot.title}</div>
+              )
+            ) : null}
           </div>
-        ) : null}
+        </ViewTransition>
       </div>
     </div>
   );
