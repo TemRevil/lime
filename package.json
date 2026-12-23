@@ -34,6 +34,7 @@
   "dependencies": {
     "@hookform/resolvers": "^7.0.22",
     "@lucasmarkes/hairline": "^0.5.1",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@supabase/supabase-js": "^2.120.0",
     "html-to-image": "^1.11.13",
     "next": "16.5.0",
