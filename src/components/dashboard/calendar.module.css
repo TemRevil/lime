@@ -1,0 +1,304 @@
+/* Dashboard calendar: the month grid and the working-hours editor. Site tokens only. */
+
+.wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
+  gap: 18px;
+  margin-top: 22px;
+  align-items: start;
+}
+
+@media (max-width: 1100px) {
+  .wrap {
+    grid-template-columns: 1fr;
+  }
+}
+
+.panel {
+  padding: 18px 20px 20px;
+  border: 1.5px solid var(--line);
+  border-radius: 20px;
+  background: color-mix(in srgb, #fff 28%, transparent);
+}
+
+.monthHead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.monthTitle {
+  flex: 1;
+  margin: 0;
+  font-family: var(--font-space-grotesk), var(--font);
+  font-size: 18px;
+  letter-spacing: -0.01em;
+}
+
+.navButton {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1.5px solid var(--ink);
+  border-radius: 99px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.navButton:hover {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+
+.weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  margin-bottom: 4px;
+  color: var(--ink-soft);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cell {
+  min-width: 0;
+}
+
+.day {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  border: 1.5px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.day:hover {
+  border-color: var(--line);
+}
+
+.day[data-today="true"] {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+.day[data-working="true"] {
+  border-color: var(--ink);
+  background: color-mix(in srgb, var(--accent) 42%, transparent);
+}
+
+.day[data-off="true"] {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: var(--ink-soft);
+  text-decoration: line-through;
+}
+
+.hint {
+  margin: 14px 0 0;
+  color: var(--ink-soft);
+  font-size: 12.5px;
+}
+
+.week {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0 16px;
+}
+
+.hoursRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.hoursDay {
+  flex: 0 0 78px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.time {
+  min-width: 0;
+  width: 100px;
+  padding: 7px 8px;
+  border: 1.5px solid color-mix(in srgb, var(--ink) 30%, transparent);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+}
+
+.time:focus-visible {
+  border-color: var(--ink);
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+.dash {
+  color: var(--ink-soft);
+}
+
+.smallGhost {
+  padding: 6px 12px;
+  border: 1.5px solid var(--ink);
+  border-radius: 99px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.smallGhost:hover {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.field select,
+.field input {
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1.5px solid color-mix(in srgb, var(--ink) 30%, transparent);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13.5px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.message {
+  margin: 12px 0 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+/* A booked day carries a dot under its number. */
+.bookedDot {
+  position: absolute;
+  bottom: 5px;
+  width: 5px;
+  height: 5px;
+  border-radius: 99px;
+  background: var(--ink);
+}
+
+.bookings {
+  margin-top: 18px;
+}
+
+.bookingList {
+  display: grid;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.booking {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 12px 4px;
+  border-top: 1px solid var(--line);
+}
+
+.booking:first-child {
+  border-top: 0;
+}
+
+.bookingWho {
+  display: grid;
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.bookingName {
+  font-size: 14.5px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bookingMail {
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bookingWhen {
+  flex: 0 1 auto;
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bookingStatus {
+  padding: 2px 9px;
+  border: 1px solid var(--ink);
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.bookingStatus[data-status="confirmed"] {
+  background: var(--accent);
+}
+
+.bookingStatus[data-status="pending"] {
+  border-style: dashed;
+}
+
+.bookingActions {
+  display: flex;
+  gap: 8px;
+  margin-inline-start: auto;
+}

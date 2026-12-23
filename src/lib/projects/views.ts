@@ -21,3 +21,23 @@ export function sumViewTotals(rows: readonly ProjectViewRow[]): Record<string, n
 export function formatViews(count: number): string {
   return new Intl.NumberFormat("en-US").format(count);
 }
+
+/** How much a range moved against the one before it, in percent; null when there is nothing to compare. */
+export function percentChange(current: number, previous: number): number | null {
+  if (previous <= 0) return null;
+  return Math.round(((current - previous) / previous) * 100);
+}
+
+/** An SVG path through the values, the biggest at the top; a flat line at the bottom when all are zero. */
+export function sparkPath(values: readonly number[], width: number, height: number): string {
+  if (values.length === 0) return "";
+  const max = Math.max(1, ...values);
+  const step = values.length === 1 ? 0 : width / (values.length - 1);
+  return values
+    .map((value, index) => {
+      const x = Math.round(index * step * 100) / 100;
+      const y = Math.round((height - (value / max) * height) * 100) / 100;
+      return `${index === 0 ? "M" : "L"}${x},${y}`;
+    })
+    .join(" ");
+}

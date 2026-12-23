@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import Link from "next/link";
 import { DashboardGate } from "@/components/dashboard/SetupNotice";
+import { Overview } from "@/components/dashboard/Overview";
+import { getVisitDayRows, getProjectViewRows } from "@/lib/analytics/queries";
+import { countVisitsByDay, sumViewsByDay, type DayCount } from "@/lib/analytics/visits";
+import { getAllProjects, getProjectViewTotals } from "@/lib/projects/queries";
+import { getAllTags } from "@/lib/tags/queries";
 import styles from "@/components/dashboard/projects.module.css";
 
 export const metadata: Metadata = {
@@ -9,33 +13,53 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
+const DAYS = 30;
+
+/**
+ * Visits for the chart. A missing `visitor_events` relation only means its
+ * migration is not applied yet: the overview says so instead of the page
+ * failing. Any other error (an outage, a bad key) still surfaces.
+ */
+async function loadVisits(days: number, today: Date): Promise<{ series: DayCount[]; available: boolean }> {
+  try {
+    return { series: countVisitsByDay(await getVisitDayRows(days, today), days, today), available: true };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    if (!message.includes("does not exist")) throw error;
+    return { series: countVisitsByDay([], days, today), available: false };
+  }
+}
+
 async function DashboardHome() {
+  const today = new Date();
+  const [projects, views, viewRows, visits, tags] = await Promise.all([
+    getAllProjects(),
+    getProjectViewTotals(),
+    getProjectViewRows(DAYS, today),
+    loadVisits(DAYS, today),
+    getAllTags(),
+  ]);
   return (
-    <DashboardGate>
-      <div className={styles.shell}>
-        <h1 className={styles.title}>Dashboard</h1>
-        <p className={styles.sub}>Projects, tags and settings are wired up so far.</p>
-        <p style={{ marginTop: 20, display: "flex", flexWrap: "wrap", gap: 10 }}>
-          <Link href="/dashboard/projects" className={styles.primary}>
-            Open projects
-          </Link>
-          <Link href="/dashboard/tags" className={styles.ghost}>
-            Open tags
-          </Link>
-          <Link href="/dashboard/settings" className={styles.ghost}>
-            Open settings
-          </Link>
-        </p>
-      </div>
-    </DashboardGate>
+    <div className={styles.shell}>
+      <Overview
+        projects={projects}
+        views={views}
+        viewSeries={sumViewsByDay(viewRows, DAYS, today)}
+        visitSeries={visits.series}
+        visitsAvailable={visits.available}
+        tagCount={tags.length}
+      />
+    </div>
   );
 }
 
-// Blank on --bg until the auth read streams in (see AGENTS.md: nothing typed before the loader pattern).
+// Blank on --bg until the content streams in (see AGENTS.md: nothing typed before the loader pattern).
 export default function DashboardPage() {
   return (
     <Suspense fallback={<main style={{ minHeight: "100dvh" }} />}>
-      <DashboardHome />
+      <DashboardGate>
+        <DashboardHome />
+      </DashboardGate>
     </Suspense>
   );
 }

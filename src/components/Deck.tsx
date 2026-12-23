@@ -14,6 +14,7 @@ import type { Content } from "@/lib/content";
 import { UI, type Locale } from "@/lib/i18n";
 import type { ProjectSummary } from "@/lib/projects/portfolio";
 import { useSectionNavigator } from "@/hooks/useSectionNavigator";
+import { SectionDwell } from "./analytics/SectionDwell";
 import { Dock } from "./Dock";
 import { Loader } from "./loader/Loader";
 import { loaderCanvas } from "./loader/snapshot";
@@ -413,6 +414,8 @@ export function Deck({
 
   return (
     <div ref={deckEl} className={styles.deck} data-boot={boot} data-locale={locale}>
+      {/* Which section is on screen, for the dashboard's audience numbers; nothing while the loader runs. */}
+      <SectionDwell section={boot === "done" ? (slides[shown]?.id ?? null) : null} />
       <Dock
         label={t.dockLabel}
         locale={locale}

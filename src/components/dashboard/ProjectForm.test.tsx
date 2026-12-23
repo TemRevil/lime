@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createProject, uploadProjectImage } from "@/app/dashboard/projects/actions";
+import { createProject, listProjectImages, uploadProjectImage } from "@/app/dashboard/projects/actions";
 import { emptyProjectInput, type Project, type ProjectInput } from "@/lib/projects/schema";
 import { ProjectForm } from "./ProjectForm";
 
@@ -8,10 +8,12 @@ vi.mock("@/app/dashboard/projects/actions", () => ({
   createProject: vi.fn(),
   updateProject: vi.fn(),
   uploadProjectImage: vi.fn(),
+  listProjectImages: vi.fn(),
 }));
 
 const uploadMock = vi.mocked(uploadProjectImage);
 const createMock = vi.mocked(createProject);
+const libraryMock = vi.mocked(listProjectImages);
 
 const base: ProjectInput = {
   ...emptyProjectInput,
@@ -38,6 +40,34 @@ afterEach(() => {
 });
 
 describe("ProjectForm media", () => {
+  it("reuses an uploaded image from the media library as the cover", async () => {
+    libraryMock.mockResolvedValue({
+      ok: true,
+      images: [{ url: "https://cdn.example/lib-1.webp", name: "lib-1.webp" }],
+    });
+    renderForm();
+
+    fireEvent.click(screen.getByRole("button", { name: "Choose cover from library" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Use lib-1.webp" })).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Use lib-1.webp" }));
+
+    expect(screen.getByAltText(/Cover preview/).getAttribute("src")).toBe("https://cdn.example/lib-1.webp");
+  });
+
+  it("adds a gallery image from the media library", async () => {
+    libraryMock.mockResolvedValue({
+      ok: true,
+      images: [{ url: "https://cdn.example/lib-1.webp", name: "lib-1.webp" }],
+    });
+    renderForm();
+
+    fireEvent.click(screen.getByRole("button", { name: "Add gallery images from library" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Use lib-1.webp" })).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Use lib-1.webp" }));
+
+    await waitFor(() => expect(screen.getAllByRole("img", { name: /^Gallery image / })).toHaveLength(1));
+  });
+
   it("uploads gallery images one at a time and silently skips files beyond the 12 image cap", async () => {
     renderForm();
     const input = screen.getByLabelText("Choose gallery images") as HTMLInputElement;

@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { TrackVisit } from "@/components/analytics/TrackVisit";
 import { SkipLink } from "@/components/SkipLink";
 import { interTight, spaceGrotesk } from "./fonts";
 import "./globals.css";
@@ -21,6 +22,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {/* usePathname inside SkipLink is unknown only on dynamic routes (e.g. dashboard edit): stream it there, prerender it elsewhere. */}
         <Suspense fallback={null}>
           <SkipLink />
+        </Suspense>
+        {/* The audience counter; it skips the dashboard itself and renders nothing. */}
+        <Suspense fallback={null}>
+          <TrackVisit />
         </Suspense>
         {children}
       </body>

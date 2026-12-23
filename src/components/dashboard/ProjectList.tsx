@@ -4,7 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import {
+  bulkDeleteProjects,
+  bulkSetPublished,
   deleteProject,
+  duplicateProject,
   reorderProjects,
   setProjectFlags,
 } from "@/app/dashboard/projects/actions";
@@ -13,7 +16,16 @@ import { formatViews } from "@/lib/projects/views";
 import { stackMark } from "@/lib/stackField";
 import { shareView } from "@/lib/viewTransition";
 import { DeleteProjectDialog } from "./DeleteProjectDialog";
-import { ExternalIcon, EyeIcon, GithubIcon, PencilIcon, ProjectIcon, SearchIcon, TrashIcon } from "./ProjectIcon";
+import {
+  CopyIcon,
+  ExternalIcon,
+  EyeIcon,
+  GithubIcon,
+  PencilIcon,
+  ProjectIcon,
+  SearchIcon,
+  TrashIcon,
+} from "./ProjectIcon";
 import { ProjectFormDialog, type FormTarget } from "./ProjectFormDialog";
 import styles from "./projects.module.css";
 
@@ -89,6 +101,9 @@ export function ProjectList({ initial, usedTags, views }: Props) {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
+  const [filter, setFilter] = useState<"all" | "published" | "draft">("all");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const formDialog = useRef<HTMLDialogElement>(null);
   const formPanel = useRef<HTMLDivElement>(null);
@@ -100,7 +115,11 @@ export function ProjectList({ initial, usedTags, views }: Props) {
   const handleRefs = useRef(new Map<string, HTMLElement>());
 
   const needle = query.trim().toLowerCase();
-  const visible = needle ? rows.filter((project) => matches(project, needle)) : rows;
+  const publishedCount = rows.filter((row) => row.published).length;
+  const filtered = rows.filter(
+    (project) => filter === "all" || (filter === "published" ? project.published : !project.published),
+  );
+  const visible = needle ? filtered.filter((project) => matches(project, needle)) : filtered;
 
   // A modal owns the page: no scrolling behind it.
   useEffect(() => {
@@ -275,6 +294,70 @@ export function ProjectList({ initial, usedTags, views }: Props) {
     }
   }
 
+  function toggleSelected(id: string) {
+    setSelected((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleAllVisible() {
+    setSelected((current) => {
+      const all = visible.length > 0 && visible.every((project) => current.has(project.id));
+      const next = new Set(current);
+      for (const project of visible) {
+        if (all) next.delete(project.id);
+        else next.add(project.id);
+      }
+      return next;
+    });
+  }
+
+  function clearSelection() {
+    setSelected(new Set());
+    setConfirmingDelete(false);
+  }
+
+  async function bulkPublish(published: boolean) {
+    const ids = [...selected];
+    const result = await bulkSetPublished(ids, published);
+    if (!result.ok) {
+      setNotice(result.error);
+      return;
+    }
+    setRows((current) => current.map((row) => (selected.has(row.id) ? { ...row, published } : row)));
+    clearSelection();
+    setNotice(published ? "Published the selection." : "Unpublished the selection.");
+    router.refresh();
+  }
+
+  async function bulkDelete() {
+    const ids = [...selected];
+    const result = await bulkDeleteProjects(ids);
+    if (!result.ok) {
+      setNotice(result.error);
+      return;
+    }
+    setRows((current) => current.filter((row) => !selected.has(row.id)));
+    clearSelection();
+    setNotice(ids.length === 1 ? "Deleted 1 project." : `Deleted ${ids.length} projects.`);
+    router.refresh();
+  }
+
+  async function duplicate(project: Project) {
+    setMenu(null);
+    const result = await duplicateProject(project.id);
+    if (!result.ok) {
+      setNotice(result.error);
+      return;
+    }
+    setRows((current) => [...current, result.project]);
+    setNotice(`Duplicated “${project.title}” as a draft.`);
+    router.refresh();
+  }
+
   async function persistOrder(next: Project[], rollback: Project[]) {
     const result = await reorderProjects(next.map((row) => row.id));
     setNotice(result.ok ? "Order saved." : result.error);
@@ -401,6 +484,19 @@ export function ProjectList({ initial, usedTags, views }: Props) {
             />
           </label>
         )}
+        {rows.length > 0 && (
+          <div className={styles.viewToggle} role="group" aria-label="Filter projects">
+            <button type="button" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>
+              All ({rows.length})
+            </button>
+            <button type="button" aria-pressed={filter === "published"} onClick={() => setFilter("published")}>
+              Published ({publishedCount})
+            </button>
+            <button type="button" aria-pressed={filter === "draft"} onClick={() => setFilter("draft")}>
+              Drafts ({rows.length - publishedCount})
+            </button>
+          </div>
+        )}
         <div className={styles.headActions}>
           {rows.length > 0 && (
             <div className={styles.viewToggle} role="group" aria-label="Project layout">
@@ -424,6 +520,35 @@ export function ProjectList({ initial, usedTags, views }: Props) {
         </p>
       )}
 
+      {selected.size > 0 && (
+        <div className={styles.bulkBar} role="group" aria-label="Bulk actions">
+          <span className={styles.bulkCount}>{selected.size} selected</span>
+          <button type="button" className={`${styles.ghost} ${styles.small}`} onClick={() => void bulkPublish(true)}>
+            Publish selected
+          </button>
+          <button type="button" className={`${styles.ghost} ${styles.small}`} onClick={() => void bulkPublish(false)}>
+            Unpublish selected
+          </button>
+          {confirmingDelete ? (
+            <>
+              <button type="button" className={`${styles.danger} ${styles.small}`} onClick={() => void bulkDelete()}>
+                Confirm delete
+              </button>
+              <button type="button" className={`${styles.ghost} ${styles.small}`} onClick={() => setConfirmingDelete(false)}>
+                Keep them
+              </button>
+            </>
+          ) : (
+            <button type="button" className={`${styles.ghost} ${styles.small}`} onClick={() => setConfirmingDelete(true)}>
+              Delete selected
+            </button>
+          )}
+          <button type="button" className={`${styles.ghost} ${styles.small}`} onClick={clearSelection}>
+            Clear
+          </button>
+        </div>
+      )}
+
       {rows.length === 0 ? (
         <div className={styles.empty}>
           <p className={styles.emptyTitle}>No projects yet</p>
@@ -445,6 +570,14 @@ export function ProjectList({ initial, usedTags, views }: Props) {
           <table className={styles.table} aria-label="Projects">
             <thead>
               <tr>
+                <th scope="col" className={styles.cellSelect}>
+                  <input
+                    type="checkbox"
+                    aria-label="Select all"
+                    checked={visible.length > 0 && visible.every((project) => selected.has(project.id))}
+                    onChange={toggleAllVisible}
+                  />
+                </th>
                 <th scope="col">
                   <span className={styles.visuallyHidden}>Order</span>
                 </th>
@@ -463,6 +596,14 @@ export function ProjectList({ initial, usedTags, views }: Props) {
                 const open = menu?.id === project.id ? menu : null;
                 return (
                   <tr key={project.id} className={styles.row} {...dragRowProps(project)}>
+                    <td className={styles.cellSelect}>
+                      <input
+                        type="checkbox"
+                        aria-label={`Select ${project.title}`}
+                        checked={selected.has(project.id)}
+                        onChange={() => toggleSelected(project.id)}
+                      />
+                    </td>
                     <td className={styles.cellHandle}>
                       <div className={styles.rowOrder}>
                         {dragHandle(project, styles.rowHandle)}
@@ -500,7 +641,15 @@ export function ProjectList({ initial, usedTags, views }: Props) {
                           </button>
                           <span className={styles.rowMeta}>
                             <span className={styles.rowTagline}>{project.tagline || project.slug}</span>
-                            {project.published ? null : <span className={styles.miniBadge}>Draft</span>}
+                            <button
+                              type="button"
+                              className={styles.miniBadge}
+                              aria-pressed={project.published}
+                              aria-label={`${project.published ? "Unpublish" : "Publish"} ${project.title}`}
+                              onClick={() => void toggle(project, { published: !project.published })}
+                            >
+                              {project.published ? "Published" : "Draft"}
+                            </button>
                             {project.featured ? <span className={styles.miniBadge}>Featured</span> : null}
                           </span>
                         </div>
@@ -555,6 +704,13 @@ export function ProjectList({ initial, usedTags, views }: Props) {
                               }}
                             >
                               <PencilIcon className={styles.actionIcon} /> Edit
+                            </button>
+                            <button
+                              type="button"
+                              className={styles.actionItem}
+                              onClick={() => void duplicate(project)}
+                            >
+                              <CopyIcon className={styles.actionIcon} /> Duplicate
                             </button>
                             <span className={styles.actionDivider} aria-hidden="true" />
                             {project.repo_url ? (

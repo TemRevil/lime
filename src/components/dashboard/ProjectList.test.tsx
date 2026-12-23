@@ -1,6 +1,12 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { deleteProject } from "@/app/dashboard/projects/actions";
+import {
+  bulkDeleteProjects,
+  bulkSetPublished,
+  deleteProject,
+  duplicateProject,
+  setProjectFlags,
+} from "@/app/dashboard/projects/actions";
 import type { Project } from "@/lib/projects/schema";
 import { ProjectList } from "./ProjectList";
 
@@ -15,9 +21,16 @@ vi.mock("@/app/dashboard/projects/actions", () => ({
   deleteProject: vi.fn(),
   reorderProjects: vi.fn(),
   setProjectFlags: vi.fn(),
+  bulkSetPublished: vi.fn(),
+  bulkDeleteProjects: vi.fn(),
+  duplicateProject: vi.fn(),
 }));
 
 const deleteMock = vi.mocked(deleteProject);
+const flagsMock = vi.mocked(setProjectFlags);
+const bulkPublishMock = vi.mocked(bulkSetPublished);
+const bulkDeleteMock = vi.mocked(bulkDeleteProjects);
+const duplicateMock = vi.mocked(duplicateProject);
 
 const project: Project = {
   id: "p1",
@@ -77,6 +90,9 @@ beforeAll(() => {
 
 beforeEach(() => {
   deleteMock.mockResolvedValue({ ok: true });
+  flagsMock.mockResolvedValue({ ok: true });
+  bulkPublishMock.mockResolvedValue({ ok: true });
+  bulkDeleteMock.mockResolvedValue({ ok: true });
 });
 
 afterEach(() => {
@@ -205,5 +221,65 @@ describe("ProjectList table", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Table" }));
     expect(screen.getByRole("table", { name: "Projects" })).toBeTruthy();
+  });
+});
+
+describe("ProjectList productivity", () => {
+  it("filters to drafts", () => {
+    render(<ProjectList initial={[project, { ...other, published: true }]} usedTags={[]} views={{}} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Drafts (1)" }));
+    expect(screen.getByRole("button", { name: "Sunfall Dash" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Moon Notes" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Published (1)" }));
+    expect(screen.queryByRole("button", { name: "Sunfall Dash" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Moon Notes" })).toBeTruthy();
+  });
+
+  it("publishes a row from the table without opening the form", async () => {
+    render(<ProjectList initial={[project]} usedTags={[]} views={{}} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Publish Sunfall Dash" }));
+    await waitFor(() => expect(flagsMock).toHaveBeenCalledWith("p1", { published: true }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Unpublish Sunfall Dash" })).toBeTruthy());
+  });
+
+  it("publishes every selected project at once", async () => {
+    render(<ProjectList initial={[project, other]} usedTags={[]} views={{}} />);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Sunfall Dash" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Moon Notes" }));
+    expect(screen.getByText("2 selected")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Publish selected" }));
+    await waitFor(() => expect(bulkPublishMock).toHaveBeenCalledWith(["p1", "p2"], true));
+  });
+
+  it("asks once more before deleting the selection", async () => {
+    render(<ProjectList initial={[project, other]} usedTags={[]} views={{}} />);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Sunfall Dash" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete selected" }));
+    expect(bulkDeleteMock).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Confirm delete" }));
+    await waitFor(() => expect(bulkDeleteMock).toHaveBeenCalledWith(["p1"]));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Sunfall Dash" })).toBeNull());
+    expect(screen.getByRole("button", { name: "Moon Notes" })).toBeTruthy();
+  });
+
+  it("duplicates a project as a new draft", async () => {
+    duplicateMock.mockResolvedValue({
+      ok: true,
+      project: { ...project, id: "p3", slug: "sunfall-dash-copy", title: "Sunfall Dash (copy)" },
+    });
+    render(<ProjectList initial={[project]} usedTags={[]} views={{}} />);
+
+    openActions();
+    fireEvent.click(screen.getByRole("button", { name: "Duplicate" }));
+
+    await waitFor(() => expect(duplicateMock).toHaveBeenCalledWith("p1"));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Sunfall Dash (copy)" })).toBeTruthy());
   });
 });

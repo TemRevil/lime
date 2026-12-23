@@ -144,8 +144,7 @@ export function ExternalIcon({ className }: IconProps) {
 }
 
 /** Remove. */
-export function TrashIcon({ className }: IconProps) {
-  return (
+export function TrashIcon({ className }: IconProps) {  return (
     <svg
       className={className}
       viewBox="0 0 24 24"
@@ -161,6 +160,26 @@ export function TrashIcon({ className }: IconProps) {
       <path d="M9.5 7V5A1.5 1.5 0 0 1 11 3.5h2A1.5 1.5 0 0 1 14.5 5v2" />
       <path d="M6.5 7l.8 11.5A1.5 1.5 0 0 0 8.8 20h6.4a1.5 1.5 0 0 0 1.5-1.5L17.5 7" />
       <path d="M10 11v5M14 11v5" />
+    </svg>
+  );
+}
+
+/** Duplicate: one page behind another. */
+export function CopyIcon({ className }: IconProps) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <rect x="8.5" y="8.5" width="12" height="12" rx="2.5" />
+      <path d="M15.5 5.5v-1a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h1" />
     </svg>
   );
 }

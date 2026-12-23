@@ -5,13 +5,14 @@ import { useForm, useWatch, type FieldErrors } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   createProject,
+  listProjectImages,
   updateProject,
   uploadProjectImage,
 } from "@/app/dashboard/projects/actions";
 import { UI } from "@/lib/i18n";
 import { compressImage } from "@/lib/projects/compressImage";
 import { CHAPTER_KEYS, chapterLabel, hasChapter, type ChapterFacts } from "@/lib/projects/chapters";
-import { isImageFile, planImageUpload, uploadFailureMessage } from "@/lib/projects/media";
+import { isImageFile, planImageUpload, uploadFailureMessage, type LibraryImage } from "@/lib/projects/media";
 import { projectProgress } from "@/lib/projects/progress";
 import {
   MAX_GALLERY_IMAGES,
@@ -160,6 +161,10 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
   const [galleryDrag, setGalleryDrag] = useState<number | null>(null);
   const [galleryDragOver, setGalleryDragOver] = useState<number | null>(null);
   const [submittingAction, setSubmittingAction] = useState<"draft" | "publish" | null>(null);
+  const [libraryFor, setLibraryFor] = useState<"cover" | "gallery" | null>(null);
+  const [library, setLibrary] = useState<LibraryImage[] | null>(null);
+  const [libraryBusy, setLibraryBusy] = useState(false);
+  const [libraryError, setLibraryError] = useState<string | null>(null);
 
   const coverInput = useRef<HTMLInputElement>(null);
   const galleryInput = useRef<HTMLInputElement>(null);
@@ -286,6 +291,37 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
     setCoverError(null);
     setValue("cover_url", "", { shouldValidate: true, shouldDirty: true });
     afterPaint(() => coverPicker.current?.focus());
+  }
+
+  /** Open the media library for one field; the listing is fetched once per form. */
+  async function openLibrary(target: "cover" | "gallery") {
+    if (busy) return;
+    setLibraryFor(target);
+    setLibraryError(null);
+    if (library) return;
+    setLibraryBusy(true);
+    const result = await listProjectImages();
+    setLibraryBusy(false);
+    if (!result.ok) {
+      setLibraryError(result.error);
+      return;
+    }
+    setLibrary(result.images);
+  }
+
+  /** Reuse an already-uploaded image: the cover replaces, the gallery appends. */
+  function pickFromLibrary(image: LibraryImage) {
+    if (libraryFor === "cover") {
+      setValue("cover_url", image.url, { shouldValidate: true, shouldDirty: true });
+      setLibraryFor(null);
+      afterPaint(() => coverPicker.current?.focus());
+      return;
+    }
+    if (libraryFor === "gallery") {
+      const current = form.getValues("gallery") ?? [];
+      if (current.length >= MAX_GALLERY_IMAGES || current.includes(image.url)) return;
+      setValue("gallery", [...current, image.url], { shouldValidate: true, shouldDirty: true });
+    }
   }
 
   /**
@@ -765,6 +801,15 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
                   Uploading cover…
                 </p>
               ) : null}
+              <button
+                type="button"
+                className={`${styles.ghost} ${styles.small}`}
+                disabled={busy}
+                aria-describedby={coverDescribedBy}
+                onClick={() => void openLibrary("cover")}
+              >
+                Choose cover from library
+              </button>
               {coverMessage ? (
                 <p id="cover-url-error" role="alert" className={styles.error}>
                   {coverMessage}
@@ -849,6 +894,17 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
                   Uploading {galleryBusy.index} of {galleryBusy.total}: {galleryBusy.name}…
                 </p>
               ) : null}
+              {galleryFull ? null : (
+                <button
+                  type="button"
+                  className={`${styles.ghost} ${styles.small}`}
+                  disabled={busy}
+                  aria-describedby={galleryDescribedBy}
+                  onClick={() => void openLibrary("gallery")}
+                >
+                  Add gallery images from library
+                </button>
+              )}
               {galleryMessage ? (
                 <p id="gallery-error" role="alert" className={styles.error}>
                   {galleryMessage}
@@ -1048,6 +1104,54 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
               ) : null}
             </div>
           </div>
+
+          {libraryFor ? (
+            <div className={styles.library} role="group" aria-label="Media library">
+              <div className={styles.libraryHead}>
+                <span className={styles.mediaLabel}>Media library</span>
+                <button
+                  type="button"
+                  className={`${styles.ghost} ${styles.small}`}
+                  onClick={() => setLibraryFor(null)}
+                >
+                  Close library
+                </button>
+              </div>
+              {libraryBusy ? (
+                <p className={styles.uploadStatus} role="status">
+                  Loading images…
+                </p>
+              ) : null}
+              {libraryError ? (
+                <p role="alert" className={styles.error}>
+                  {libraryError}
+                </p>
+              ) : null}
+              {library && library.length === 0 ? (
+                <p className={styles.galleryHint}>
+                  Nothing uploaded yet - upload an image and it shows up here.
+                </p>
+              ) : null}
+              {library && library.length > 0 ? (
+                <ul className={styles.libraryGrid} aria-label="Uploaded images">
+                  {library.map((image) => (
+                    <li key={image.name}>
+                      <button
+                        type="button"
+                        className={styles.libraryItem}
+                        aria-label={`Use ${image.name}`}
+                        title={image.name}
+                        onClick={() => pickFromLibrary(image)}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={image.url} alt="" width={96} height={72} loading="lazy" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          ) : null}
         </section>
 
         <section className={styles.section} aria-labelledby="sec-overview">

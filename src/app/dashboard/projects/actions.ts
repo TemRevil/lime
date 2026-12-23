@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { libraryImages, type LibraryImage } from "@/lib/projects/media";
 import {
   normalizeProjectInput,
   projectInputSchema,
@@ -120,6 +121,75 @@ export async function setProjectFlags(id: string, flags: { published?: boolean; 
   }
 }
 
+/** Only real row ids reach a bulk query, deduplicated and capped. */
+function cleanIds(ids: unknown): string[] {
+  if (!Array.isArray(ids)) return [];
+  const valid = ids.filter((id): id is string => typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id));
+  return [...new Set(valid)].slice(0, 200);
+}
+
+/** Publish or unpublish several projects in one go. */
+export async function bulkSetPublished(ids: string[], published: boolean): Promise<ActionResult> {
+  try {
+    const clean = cleanIds(ids);
+    if (clean.length === 0) return { ok: false, error: "Nothing selected." };
+    const { error } = await supabaseDashboard().from("projects").update({ published }).in("id", clean);
+    if (error) throw new Error(error.message);
+    invalidate();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Could not update the projects" };
+  }
+}
+
+/** Delete several projects in one go (the caller has already asked once). */
+export async function bulkDeleteProjects(ids: string[]): Promise<ActionResult> {
+  try {
+    const clean = cleanIds(ids);
+    if (clean.length === 0) return { ok: false, error: "Nothing selected." };
+    const { error } = await supabaseDashboard().from("projects").delete().in("id", clean);
+    if (error) throw new Error(error.message);
+    invalidate();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Could not delete the projects" };
+  }
+}
+
+/** Copy a project into a new unpublished draft, with a unique slug and a "(copy)" title. */
+export async function duplicateProject(id: string): Promise<SaveResult> {
+  try {
+    const db = supabaseDashboard();
+    const { data: source, error } = await db.from("projects").select("*").eq("id", id).maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!source) return { ok: false, error: "That project is gone." };
+
+    const copy: Record<string, unknown> = { ...(source as Record<string, unknown>) };
+    delete copy.id;
+    delete copy.created_at;
+    delete copy.updated_at;
+
+    const { count } = await db.from("projects").select("id", { count: "exact", head: true });
+    const { data: row, error: insertError } = await db
+      .from("projects")
+      .insert({
+        ...copy,
+        slug: await uniqueSlug(`${String(copy.slug)}-copy`),
+        title: `${String(copy.title)} (copy)`,
+        published: false,
+        featured: false,
+        sort_order: count ?? 0,
+      })
+      .select("*")
+      .single();
+    if (insertError) throw new Error(insertError.message);
+    invalidate();
+    return { ok: true, project: row as Project };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Could not duplicate the project" };
+  }
+}
+
 /**
  * Upload one already-compressed image (the client shrinks it first) to the public
  * bucket and return its URL. Files arrive via FormData; the 1MB server-action cap
@@ -146,5 +216,22 @@ export async function uploadProjectImage(formData: FormData): Promise<UploadResu
     return { ok: true, url: data.publicUrl };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "Upload failed" };
+  }
+}
+
+export type LibraryResult = { ok: true; images: LibraryImage[] } | { ok: false; error: string };
+
+/** Every image already in the project-images bucket, newest first, ready to reuse. */
+export async function listProjectImages(): Promise<LibraryResult> {
+  try {
+    const storage = supabaseDashboard().storage.from(PROJECT_IMAGE_BUCKET);
+    const { data, error } = await storage.list("", {
+      limit: 200,
+      sortBy: { column: "created_at", order: "desc" },
+    });
+    if (error) throw new Error(error.message);
+    return { ok: true, images: libraryImages(data ?? [], (name) => storage.getPublicUrl(name).data.publicUrl) };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Could not list the images" };
   }
 }

@@ -20,7 +20,9 @@ const NAV = [
   { id: "sections", label: "Sections", icon: icons.sections, href: null },
   { id: "projects", label: "Projects", icon: icons.projects, href: "/dashboard/projects" },
   { id: "tags", label: "Tags", icon: icons.tags, href: "/dashboard/tags" },
-  { id: "calendar", label: "Calendar", icon: icons.calendar, href: null },
+  { id: "audience", label: "Audience", icon: icons.audience, href: "/dashboard/audience" },
+  { id: "analytics", label: "Analytics", icon: icons.analytics, href: "/dashboard/analytics" },
+  { id: "calendar", label: "Calendar", icon: icons.calendar, href: "/dashboard/calendar" },
   { id: "settings", label: "Settings", icon: icons.settings, href: "/dashboard/settings" },
 ] as const;
 

@@ -1,0 +1,216 @@
+/* Dashboard overview: the home's numbers, chart and lists. Built only from the site tokens. */
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 14px;
+  margin: 22px 0 0;
+}
+
+.stat {
+  padding: 16px 18px;
+  border: 1.5px solid var(--line);
+  border-radius: 18px;
+  background: color-mix(in srgb, #fff 34%, transparent);
+}
+
+.stat dt {
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.stat dd {
+  margin: 6px 0 0;
+  font-family: var(--font-space-grotesk), var(--font);
+  font-size: clamp(1.5rem, 2.2vw, 2rem);
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.stat dd small {
+  display: block;
+  margin-top: 6px;
+  color: var(--ink-soft);
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.panel {
+  margin-top: 18px;
+  padding: 18px 20px 20px;
+  border: 1.5px solid var(--line);
+  border-radius: 20px;
+  background: color-mix(in srgb, #fff 28%, transparent);
+}
+
+.panelHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.panelTitle {
+  margin: 0;
+  font-family: var(--font-space-grotesk), var(--font);
+  font-size: 18px;
+  letter-spacing: -0.01em;
+}
+
+.panelMeta {
+  color: var(--ink-soft);
+  font-size: 12.5px;
+}
+
+.panelLink {
+  color: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* One bar per day; the flex row shares the width evenly. */
+.chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 128px;
+  margin-top: 16px;
+  padding-top: 8px;
+  border-bottom: 1.5px solid var(--line);
+}
+
+.bar {
+  flex: 1;
+  min-width: 3px;
+  border-radius: 3px 3px 0 0;
+  background: color-mix(in srgb, var(--ink) 80%, transparent);
+}
+
+.bar:hover {
+  background: var(--ink);
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: 1.1fr 0.9fr;
+  gap: 18px;
+  align-items: start;
+}
+
+@media (max-width: 1100px) {
+  .columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+.topList {
+  display: grid;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.topItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 4px;
+  border-top: 1px solid var(--line);
+}
+
+.topItem:first-child {
+  border-top: 0;
+}
+
+.rank {
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.topIcon {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  color: var(--ink-soft);
+}
+
+.topTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.badge {
+  padding: 2px 8px;
+  border: 1px solid var(--ink);
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.topViews {
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.recentList {
+  display: grid;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recentItem {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 4px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.recentItem:first-child {
+  border-top: 0;
+}
+
+.recentTitle {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recentAge {
+  flex: none;
+  color: var(--ink-soft);
+  font-size: 12.5px;
+}
+
+.empty {
+  margin: 16px 0 0;
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+.emptyTitle {
+  margin: 0 0 4px;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.empty p {
+  margin: 0;
+}

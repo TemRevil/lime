@@ -72,14 +72,26 @@ SQL file into the SQL editor). Together they create:
    images; extra files are skipped before upload. Phone screens are a separate
    list (up to 6): each screenshot takes a caption, and the arrows on its card
    set its order in the project page's phone strip.
+   **Media library:** *Choose cover from library* / *Add gallery images from
+   library* list every image already in the `project-images` bucket, so a cover
+   or gallery image can be reused instead of uploaded again (phone screens keep
+   their upload because each one takes its own caption).
 6. The list opens as a **table** (search field; one row per project with its
    category icon, name and tagline, tech marks, total **views** and a ⋮ action
-   menu holding View, Edit, View Code, Visit Live and Remove - the code and live
-   entries only when the project has those links; Published/Featured stay in the
-   form) or as **cards** (the visual grid with covers); the switch sits above the
-   list and both views reorder by dragging ⠿ (the table also has ↑/↓ buttons).
+   menu holding View, Edit, Duplicate, View Code, Visit Live and Remove - the
+   code and live entries only when the project has those links) or as **cards**
+   (the visual grid with covers); the switch sits above the list and both views
+   reorder by dragging ⠿ (the table also has ↑/↓ buttons).
    Views count opens of a project's page, once per tab session, and are never
    shown on the public site.
+7. The chips under the search filter the list: All, Published, Drafts (the
+   counts update as you edit). The badge beside a row's tagline is the publish
+   toggle - click it to publish or unpublish without opening the form.
+8. Tick the boxes on the left of the table (or the header box for everything
+   shown) to get the bulk bar: Publish selected, Unpublish selected, Delete
+   selected (which asks once more) and Clear.
+9. Duplicate in the ⋮ menu copies a project into a new unpublished draft with
+   a unique slug and a "(copy)" title, ready to edit.
 
 The old `/dashboard/projects/new` and `/dashboard/projects/<id>/edit` URLs now redirect
 to the list; adding and editing happen only in the dialog.
