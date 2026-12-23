@@ -8,7 +8,9 @@ import {
   updateProject,
   uploadProjectImage,
 } from "@/app/dashboard/projects/actions";
+import { UI } from "@/lib/i18n";
 import { compressImage } from "@/lib/projects/compressImage";
+import { CHAPTER_KEYS, chapterLabel, hasChapter, type ChapterFacts } from "@/lib/projects/chapters";
 import { isImageFile, planImageUpload, uploadFailureMessage } from "@/lib/projects/media";
 import { projectProgress } from "@/lib/projects/progress";
 import {
@@ -35,6 +37,7 @@ type Props = {
 
 type Notice = { kind: "ok" | "error"; text: string } | null;
 type UploadOutcome = { ok: true; url: string } | { ok: false; error: string };
+type UploadProgress = { index: number; total: number; name: string };
 
 function ids(...values: Array<string | false | null | undefined>) {
   return values.filter(Boolean).join(" ") || undefined;
@@ -50,6 +53,68 @@ function afterPaint(run: () => void) {
   else setTimeout(run, 0);
 }
 
+/**
+ * The earlier/later/remove buttons under one image in a media list. The grid
+ * around it scopes focus after a reorder, so both lists share this row.
+ */
+function ImageActions({
+  busy,
+  index,
+  length,
+  name,
+  onMove,
+  onRemove,
+}: {
+  busy: boolean;
+  index: number;
+  length: number;
+  /** What one item is called in the labels ("image", "phone screen"). */
+  name: string;
+  onMove: (from: number, to: number, refocus?: boolean) => void;
+  onRemove: (index: number) => void;
+}) {
+  return (
+    <div className={styles.galleryActions}>
+      <button
+        type="button"
+        className={styles.galleryAction}
+        data-image-action="earlier"
+        data-image-index={index}
+        disabled={busy || index === 0}
+        aria-label={`Move ${name} ${index + 1} earlier`}
+        title="Move earlier"
+        onClick={() => onMove(index, index - 1, true)}
+      >
+        <span aria-hidden="true">←</span>
+      </button>
+      <button
+        type="button"
+        className={styles.galleryAction}
+        data-image-action="later"
+        data-image-index={index}
+        disabled={busy || index === length - 1}
+        aria-label={`Move ${name} ${index + 1} later`}
+        title="Move later"
+        onClick={() => onMove(index, index + 1, true)}
+      >
+        <span aria-hidden="true">→</span>
+      </button>
+      <button
+        type="button"
+        className={styles.galleryAction}
+        data-variant="remove"
+        data-image-remove={index}
+        disabled={busy}
+        aria-label={`Remove ${name} ${index + 1}`}
+        title="Remove image"
+        onClick={() => onRemove(index)}
+      >
+        <span aria-hidden="true">×</span>
+      </button>
+    </div>
+  );
+}
+
 function hasFiles(event: ReactDragEvent<HTMLElement>) {
   return Array.from(event.dataTransfer?.types ?? []).includes("Files");
 }
@@ -59,7 +124,7 @@ function leavesContainer(event: ReactDragEvent<HTMLElement>) {
   return !(next instanceof Node && event.currentTarget.contains(next));
 }
 
-function describeSkipped(rejected: File[], overflow: number) {
+function describeSkipped(rejected: File[], overflow: number, limit: number, list: string) {
   const notes: string[] = [];
   if (rejected.length > 0) {
     const names = rejected
@@ -74,9 +139,7 @@ function describeSkipped(rejected: File[], overflow: number) {
     );
   }
   if (overflow > 0) {
-    notes.push(
-      `${plural(overflow, "image", "images")} skipped — the gallery holds up to ${MAX_GALLERY_IMAGES}.`,
-    );
+    notes.push(`${plural(overflow, "image", "images")} skipped — ${list} holds up to ${limit}.`);
   }
   return notes.join(" ");
 }
@@ -87,8 +150,8 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
   const [notice, setNotice] = useState<Notice>(null);
   const [tagDraft, setTagDraft] = useState("");
   const [coverBusy, setCoverBusy] = useState(false);
-  const [galleryBusy, setGalleryBusy] = useState<{ index: number; total: number; name: string } | null>(null);
-  const [mobileBusy, setMobileBusy] = useState<{ index: number; total: number; name: string } | null>(null);
+  const [galleryBusy, setGalleryBusy] = useState<UploadProgress | null>(null);
+  const [mobileBusy, setMobileBusy] = useState<UploadProgress | null>(null);
   const [coverError, setCoverError] = useState<string | null>(null);
   const [galleryError, setGalleryError] = useState<string | null>(null);
   const [mobileError, setMobileError] = useState<string | null>(null);
@@ -139,17 +202,24 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
   });
   const galleryFull = gallery.length >= MAX_GALLERY_IMAGES;
   const mobileFull = mobileScreens.length >= MAX_MOBILE_SCREENS;
-  // The project page's chapters, in its order: the preview lists which ones have copy.
-  const pageChapters = [
-    { label: "Overview", filled: Boolean(watched.description) },
-    { label: "The problem", filled: Boolean(watched.problem) },
-    { label: "The solution", filled: Boolean(watched.solution) || featureValues.length > 0 },
-    { label: "The result", filled: Boolean(watched.result) },
-    { label: "What I learned", filled: Boolean(watched.learnings) },
-    { label: "Stack", filled: tech.length > 0 },
-    { label: "Phone screens", filled: mobileScreens.length > 0 },
-    { label: "Screens", filled: gallery.length > 0 },
-  ];
+  // The project page's chapters, from the same module the page uses: the preview
+  // shows which ones this project will have.
+  const pageFacts: ChapterFacts = {
+    description: watched.description ?? "",
+    problem: watched.problem ?? "",
+    solution: watched.solution ?? "",
+    features: featureValues,
+    result: watched.result ?? "",
+    learnings: watched.learnings ?? "",
+    tech,
+    mobileScreens,
+    gallery,
+  };
+  const pageChapters = CHAPTER_KEYS.map((key) => ({
+    key,
+    label: chapterLabel(UI.en.projects.details, key),
+    filled: hasChapter(key, pageFacts),
+  }));
   const busy =
     coverBusy || galleryBusy !== null || mobileBusy !== null || isSubmitting || submittingAction !== null;
   const coverMessage = coverError ?? errors.cover_url?.message ?? null;
@@ -225,6 +295,7 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
   async function uploadImages({
     files,
     limit,
+    list,
     count,
     onUploaded,
     setBusy,
@@ -232,9 +303,11 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
   }: {
     files: File[] | FileList | null | undefined;
     limit: number;
+    /** How the skip message names the list ("the gallery", "the phone strip"). */
+    list: string;
     count: () => number;
     onUploaded: (url: string) => void;
-    setBusy: (busy: { index: number; total: number; name: string } | null) => void;
+    setBusy: (busy: UploadProgress | null) => void;
     setError: (message: string | null) => void;
   }) {
     if (!files || uploading.current) return;
@@ -243,7 +316,7 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
 
     setError(null);
     const plan = planImageUpload(incoming, count(), limit);
-    const skipped = describeSkipped(plan.rejected, plan.overflow);
+    const skipped = describeSkipped(plan.rejected, plan.overflow, limit, list);
 
     if (plan.accepted.length === 0) {
       setError(skipped || "No images to upload.");
@@ -282,6 +355,7 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
     return uploadImages({
       files,
       limit: MAX_GALLERY_IMAGES,
+      list: "the gallery",
       count: () => (form.getValues("gallery") ?? []).length,
       onUploaded: (url) =>
         setValue("gallery", [...(form.getValues("gallery") ?? []), url], {
@@ -297,6 +371,7 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
     return uploadImages({
       files,
       limit: MAX_MOBILE_SCREENS,
+      list: "the phone strip",
       count: () => (form.getValues("mobile_screens") ?? []).length,
       onUploaded: (url) =>
         setValue("mobile_screens", [...(form.getValues("mobile_screens") ?? []), { url, caption: "" }], {
@@ -318,19 +393,15 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
   }
 
   /** After a reorder, put focus on the moved item's button in the same image list. */
-  function refocusImage(grid: HTMLUListElement | null, kind: "gallery" | "mobile", index: number, earlier: boolean) {
+  function refocusImage(grid: HTMLUListElement | null, index: number, earlier: boolean) {
     const direction = earlier ? "earlier" : "later";
     const opposite = earlier ? "later" : "earlier";
     afterPaint(() => {
       const enabled = (action: string) =>
         grid?.querySelector<HTMLButtonElement>(
-          `[data-${kind}-action="${action}"][data-${kind}-index="${index}"]:not(:disabled)`,
+          `[data-image-action="${action}"][data-image-index="${index}"]:not(:disabled)`,
         );
-      (
-        enabled(direction) ??
-        enabled(opposite) ??
-        grid?.querySelector<HTMLButtonElement>(`[data-${kind}-remove="${index}"]`)
-      )?.focus();
+      (enabled(direction) ?? enabled(opposite) ?? grid?.querySelector<HTMLButtonElement>(`[data-image-remove="${index}"]`))?.focus();
     });
   }
 
@@ -341,7 +412,7 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
     if (next === current) return;
     setGalleryError(null);
     setValue("gallery", next, { shouldValidate: true, shouldDirty: true });
-    if (refocus) refocusImage(galleryGrid.current, "gallery", to, to < from);
+    if (refocus) refocusImage(galleryGrid.current, to, to < from);
   }
 
   function removeGallery(index: number) {
@@ -352,7 +423,7 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
     setValue("gallery", next, { shouldValidate: true, shouldDirty: true });
     afterPaint(() => {
       const target =
-        galleryGrid.current?.querySelector<HTMLButtonElement>(`[data-gallery-remove="${Math.min(index, next.length - 1)}"]`) ??
+        galleryGrid.current?.querySelector<HTMLButtonElement>(`[data-image-remove="${Math.min(index, next.length - 1)}"]`) ??
         galleryPicker.current;
       target?.focus();
     });
@@ -365,7 +436,7 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
     if (next === current) return;
     setMobileError(null);
     setValue("mobile_screens", next, { shouldValidate: true, shouldDirty: true });
-    if (refocus) refocusImage(mobileGrid.current, "mobile", to, to < from);
+    if (refocus) refocusImage(mobileGrid.current, to, to < from);
   }
 
   function removeMobile(index: number) {
@@ -376,7 +447,7 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
     setValue("mobile_screens", next, { shouldValidate: true, shouldDirty: true });
     afterPaint(() => {
       const target =
-        mobileGrid.current?.querySelector<HTMLButtonElement>(`[data-mobile-remove="${Math.min(index, next.length - 1)}"]`) ??
+        mobileGrid.current?.querySelector<HTMLButtonElement>(`[data-image-remove="${Math.min(index, next.length - 1)}"]`) ??
         mobilePicker.current;
       target?.focus();
     });
@@ -862,44 +933,14 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
                           ⠿
                         </span>
                       </div>
-                      <div className={styles.galleryActions}>
-                        <button
-                          type="button"
-                          className={styles.galleryAction}
-                          data-gallery-action="earlier"
-                          data-gallery-index={i}
-                          disabled={busy || i === 0}
-                          aria-label={`Move image ${i + 1} earlier`}
-                          title="Move earlier"
-                          onClick={() => moveGallery(i, i - 1, true)}
-                        >
-                          <span aria-hidden="true">←</span>
-                        </button>
-                        <button
-                          type="button"
-                          className={styles.galleryAction}
-                          data-gallery-action="later"
-                          data-gallery-index={i}
-                          disabled={busy || i === gallery.length - 1}
-                          aria-label={`Move image ${i + 1} later`}
-                          title="Move later"
-                          onClick={() => moveGallery(i, i + 1, true)}
-                        >
-                          <span aria-hidden="true">→</span>
-                        </button>
-                        <button
-                          type="button"
-                          className={styles.galleryAction}
-                          data-variant="remove"
-                          data-gallery-remove={i}
-                          disabled={busy}
-                          aria-label={`Remove image ${i + 1}`}
-                          title="Remove image"
-                          onClick={() => removeGallery(i)}
-                        >
-                          <span aria-hidden="true">×</span>
-                        </button>
-                      </div>
+                      <ImageActions
+                        busy={busy}
+                        index={i}
+                        length={gallery.length}
+                        name="image"
+                        onMove={moveGallery}
+                        onRemove={removeGallery}
+                      />
                     </li>
                   ))}
                 </ul>
@@ -993,44 +1034,14 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
                           onChange={(e) => setMobileCaption(i, e.target.value)}
                         />
                       </div>
-                      <div className={styles.galleryActions}>
-                        <button
-                          type="button"
-                          className={styles.galleryAction}
-                          data-mobile-action="earlier"
-                          data-mobile-index={i}
-                          disabled={busy || i === 0}
-                          aria-label={`Move phone screen ${i + 1} earlier`}
-                          title="Move earlier"
-                          onClick={() => moveMobile(i, i - 1, true)}
-                        >
-                          <span aria-hidden="true">←</span>
-                        </button>
-                        <button
-                          type="button"
-                          className={styles.galleryAction}
-                          data-mobile-action="later"
-                          data-mobile-index={i}
-                          disabled={busy || i === mobileScreens.length - 1}
-                          aria-label={`Move phone screen ${i + 1} later`}
-                          title="Move later"
-                          onClick={() => moveMobile(i, i + 1, true)}
-                        >
-                          <span aria-hidden="true">→</span>
-                        </button>
-                        <button
-                          type="button"
-                          className={styles.galleryAction}
-                          data-variant="remove"
-                          data-mobile-remove={i}
-                          disabled={busy}
-                          aria-label={`Remove phone screen ${i + 1}`}
-                          title="Remove screen"
-                          onClick={() => removeMobile(i)}
-                        >
-                          <span aria-hidden="true">×</span>
-                        </button>
-                      </div>
+                      <ImageActions
+                        busy={busy}
+                        index={i}
+                        length={mobileScreens.length}
+                        name="phone screen"
+                        onMove={moveMobile}
+                        onRemove={removeMobile}
+                      />
                     </li>
                   ))}
                 </ul>
@@ -1217,7 +1228,7 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
             )}
             <ul className={styles.previewChapters} aria-label="Project page chapters">
               {pageChapters.map((chapter) => (
-                <li key={chapter.label} data-filled={chapter.filled}>
+                <li key={chapter.key} data-filled={chapter.filled}>
                   <span aria-hidden="true">{chapter.filled ? "●" : "○"}</span>
                   {chapter.label}
                   <span className={styles.srOnly}>{chapter.filled ? " filled" : " empty"}</span>

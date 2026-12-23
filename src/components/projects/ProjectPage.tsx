@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ViewTransition, type ReactNode } from "react";
 import { UI, type Locale } from "@/lib/i18n";
+import { chapterLabel, hasChapter, type ChapterFacts } from "@/lib/projects/chapters";
 import { renderMarkdown } from "@/lib/projects/markdown";
 import type { ProjectNeighbor, ProjectPageModel } from "@/lib/projects/portfolio";
 import { stackMark } from "@/lib/stackField";
@@ -110,30 +111,41 @@ export function ProjectPage({
   const home = locale === "ar" ? "/ar" : "/";
   const basePath = locale === "ar" ? "/ar/projects" : "/projects";
   const domain = details.liveUrl ? domainOf(details.liveUrl) : "";
+  const facts: ChapterFacts = {
+    description: details.description,
+    problem: details.problem,
+    solution: details.solution,
+    features: details.features,
+    result: details.result,
+    learnings: details.learnings,
+    tech: project.tech,
+    mobileScreens: details.mobileScreens,
+    gallery: details.gallery,
+  };
 
   const chapters: Chapter[] = [];
 
-  if (details.description.trim()) {
+  if (hasChapter("overview", facts)) {
     chapters.push({
       key: "overview",
-      label: d.overview,
+      label: chapterLabel(d, "overview"),
       body: <div className={styles.prose}>{renderMarkdown(details.description)}</div>,
     });
   }
 
-  if (details.problem.trim()) {
+  if (hasChapter("problem", facts)) {
     chapters.push({
       key: "problem",
-      label: d.problem,
+      label: chapterLabel(d, "problem"),
       heading: d.problemHeading,
       body: <p className={styles.text}>{details.problem}</p>,
     });
   }
 
-  if (details.solution.trim() || details.features.length > 0) {
+  if (hasChapter("solution", facts)) {
     chapters.push({
       key: "solution",
-      label: d.solution,
+      label: chapterLabel(d, "solution"),
       heading: d.solutionHeading,
       body: (
         <>
@@ -153,27 +165,27 @@ export function ProjectPage({
     });
   }
 
-  if (details.result.trim()) {
+  if (hasChapter("result", facts)) {
     chapters.push({
       key: "result",
-      label: d.result,
+      label: chapterLabel(d, "result"),
       body: <p className={styles.result}>{details.result}</p>,
     });
   }
 
-  if (details.learnings.trim()) {
+  if (hasChapter("learnings", facts)) {
     chapters.push({
       key: "learnings",
-      label: d.learnings,
+      label: chapterLabel(d, "learnings"),
       heading: d.learningsHeading,
       body: <p className={styles.text}>{details.learnings}</p>,
     });
   }
 
-  if (project.tech.length > 0) {
+  if (hasChapter("stack", facts)) {
     chapters.push({
       key: "stack",
-      label: d.stack,
+      label: chapterLabel(d, "stack"),
       heading: d.stackHeading,
       count: d.stackCount(project.tech.length),
       body: (
@@ -188,7 +200,7 @@ export function ProjectPage({
                     <img src={mark.src} alt="" loading="lazy" />
                   </span>
                 ) : null}
-                <span>{item}</span>
+                <span>{mark.kind === "logo" ? item : mark.text}</span>
               </li>
             );
           })}
@@ -197,10 +209,10 @@ export function ProjectPage({
     });
   }
 
-  if (details.mobileScreens.length > 0) {
+  if (hasChapter("mobile", facts)) {
     chapters.push({
       key: "mobile",
-      label: d.mobile,
+      label: chapterLabel(d, "mobile"),
       heading: d.mobileHeading,
       body: (
         <ul className={styles.phones}>
@@ -228,10 +240,10 @@ export function ProjectPage({
     });
   }
 
-  if (details.gallery.length > 0) {
+  if (hasChapter("screens", facts)) {
     chapters.push({
       key: "screens",
-      label: d.gallery,
+      label: chapterLabel(d, "screens"),
       heading: d.screensHeading,
       count: d.screensCount(details.gallery.length),
       body: (
@@ -266,8 +278,11 @@ export function ProjectPage({
             <span />
           )}
           {total > 0 ? (
-            <span className={styles.barCount} aria-label={d.counter(position, total)}>
-              {two(position)} / {two(total)}
+            <span className={styles.barCount}>
+              <span aria-hidden="true">
+                {two(position)} / {two(total)}
+              </span>
+              <span className={styles.srOnly}>{d.counter(position, total)}</span>
             </span>
           ) : (
             <span />
@@ -323,6 +338,7 @@ export function ProjectPage({
           </figure>
         ) : null}
 
+        {/* One chapter needs no table of contents. */}
         {chapters.length > 1 ? (
           <nav className={styles.toc} aria-label={d.onThisPage}>
             <ol>

@@ -92,7 +92,22 @@ describe("ProjectForm media", () => {
     // The page outline in the preview follows the same chapters as the public page.
     const outline = screen.getByRole("list", { name: "Project page chapters" });
     expect(within(outline).getByText("Screens").closest("li")?.getAttribute("data-filled")).toBe("true");
-    expect(within(outline).getByText("Phone screens").closest("li")?.getAttribute("data-filled")).toBe("false");
+    expect(within(outline).getByText("Mobile app").closest("li")?.getAttribute("data-filled")).toBe("false");
+  });
+
+  it("caps phone screenshots at six and says which list is full", async () => {
+    renderForm();
+    const input = screen.getByLabelText("Choose phone screenshots") as HTMLInputElement;
+    const files = Array.from({ length: 8 }, (_, i) => image(`phone-${i + 1}.png`));
+
+    fireEvent.change(input, { target: { files } });
+
+    await waitFor(() => {
+      expect(screen.getAllByRole("button", { name: /^Remove phone screen / })).toHaveLength(6);
+    });
+    expect(uploadMock).toHaveBeenCalledTimes(6);
+    expect(screen.getByLabelText("6 of 6 phone screens").textContent).toBe("6 / 6");
+    expect(screen.getByText(/2 images skipped — the phone strip holds up to 6/)).toBeTruthy();
   });
 
   it("uploads phone screenshots, keeps their captions through a reorder, and removes them", async () => {

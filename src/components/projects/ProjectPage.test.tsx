@@ -90,7 +90,8 @@ describe("ProjectPage", () => {
     expect(within(toc).getByRole("link", { name: /Stack/ }).getAttribute("href")).toBe("#stack");
 
     // The project bar counts the place and links both neighbours.
-    expect(screen.getByText("03 / 15").getAttribute("aria-label")).toBe("Project 3 of 15");
+    expect(screen.getByText("Project 3 of 15")).toBeTruthy();
+    expect(screen.getByText("03 / 15")).toBeTruthy();
     expect(screen.getByRole("link", { name: /Previous project/ }).getAttribute("href")).toBe("/projects/lime");
     const nextLinks = screen.getAllByRole("link", { name: /Next project/ });
     expect(nextLinks.map((link) => link.getAttribute("href"))).toEqual(["/projects/mint", "/projects/mint"]);

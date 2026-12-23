@@ -20,7 +20,7 @@ describe("isImageFile", () => {
 });
 
 describe("planImageUpload", () => {
-  it("keeps only the images that fit in the gallery", () => {
+  it("keeps only the images that fit in the list", () => {
     const files = [file("a.png", "image/png"), file("b.png", "image/png"), file("c.png", "image/png")];
     const plan = planImageUpload(files, 10, 12);
     expect(plan.accepted.map((f) => f.name)).toEqual(["a.png", "b.png"]);

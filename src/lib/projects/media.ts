@@ -1,5 +1,3 @@
-import { MAX_GALLERY_IMAGES } from "./schema";
-
 const IMAGE_EXTENSION = /\.(avif|bmp|gif|jpe?g|png|svg|webp)$/i;
 
 /** Browsers occasionally leave `File.type` empty (notably for dropped files); fall back to the extension. */
@@ -15,11 +13,7 @@ export type ImageUploadPlan = {
 };
 
 /** Split an image selection into images to upload, non-images, and images beyond the limit. */
-export function planImageUpload(
-  files: File[],
-  existingCount: number,
-  limit = MAX_GALLERY_IMAGES,
-): ImageUploadPlan {
+export function planImageUpload(files: File[], existingCount: number, limit: number): ImageUploadPlan {
   const room = Math.max(0, limit - Math.max(0, existingCount));
   const rejected = files.filter((file) => !isImageFile(file));
   const images = files.filter(isImageFile);

@@ -165,7 +165,7 @@ export function projectToInput(project: Project): ProjectInput {
     description: project.description,
     cover_url: project.cover_url ?? "",
     gallery: project.gallery,
-    mobile_screens: project.mobile_screens ?? [],
+    mobile_screens: project.mobile_screens,
     category: project.category,
     tech: project.tech,
     status: project.status,

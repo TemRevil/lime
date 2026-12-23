@@ -84,7 +84,7 @@ export function toProjectPage(row: ProjectRecord): ProjectPageModel {
     details: {
       description: row.description ?? "",
       gallery: list(row.gallery),
-      mobileScreens: row.mobile_screens ?? [],
+      mobileScreens: row.mobile_screens,
       liveUrl: text(row.live_url) || null,
       repoUrl: text(row.repo_url) || null,
       role: text(row.role),
