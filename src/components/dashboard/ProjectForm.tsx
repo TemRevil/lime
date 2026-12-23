@@ -139,6 +139,17 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
   });
   const galleryFull = gallery.length >= MAX_GALLERY_IMAGES;
   const mobileFull = mobileScreens.length >= MAX_MOBILE_SCREENS;
+  // The project page's chapters, in its order: the preview lists which ones have copy.
+  const pageChapters = [
+    { label: "Overview", filled: Boolean(watched.description) },
+    { label: "The problem", filled: Boolean(watched.problem) },
+    { label: "The solution", filled: Boolean(watched.solution) || featureValues.length > 0 },
+    { label: "The result", filled: Boolean(watched.result) },
+    { label: "What I learned", filled: Boolean(watched.learnings) },
+    { label: "Stack", filled: tech.length > 0 },
+    { label: "Phone screens", filled: mobileScreens.length > 0 },
+    { label: "Screens", filled: gallery.length > 0 },
+  ];
   const busy =
     coverBusy || galleryBusy !== null || mobileBusy !== null || isSubmitting || submittingAction !== null;
   const coverMessage = coverError ?? errors.cover_url?.message ?? null;
@@ -539,6 +550,34 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
                 </select>
                 {err("status")}
               </div>
+            </div>
+            <div className={`${styles.fields} ${styles.two}`}>
+              <div className={styles.field}>
+                <label htmlFor="role">Role</label>
+                <input id="role" className={styles.input} {...register("role")} />
+                {err("role")}
+              </div>
+              <div className={styles.field}>
+                <label htmlFor="year">Year</label>
+                <input id="year" className={styles.input} inputMode="numeric" placeholder="2026" {...register("year")} />
+                {err("year")}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className={styles.section} aria-labelledby="sec-links">
+          <h3 id="sec-links">Links</h3>
+          <div className={`${styles.fields} ${styles.two}`}>
+            <div className={styles.field}>
+              <label htmlFor="live_url">Live URL</label>
+              <input id="live_url" className={styles.input} placeholder="https://…" {...register("live_url")} />
+              {err("live_url")}
+            </div>
+            <div className={styles.field}>
+              <label htmlFor="repo_url">GitHub URL</label>
+              <input id="repo_url" className={styles.input} placeholder="https://github.com/…" {...register("repo_url")} />
+              {err("repo_url")}
             </div>
           </div>
         </section>
@@ -1000,8 +1039,73 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
           </div>
         </section>
 
+        <section className={styles.section} aria-labelledby="sec-overview">
+          <h3 id="sec-overview">Overview</h3>
+          <div className={styles.field}>
+            <label htmlFor="description">Description (markdown)</label>
+            <textarea id="description" className={styles.textarea} rows={8} {...register("description")} />
+            {err("description")}
+          </div>
+        </section>
+
+        <section className={styles.section} aria-labelledby="sec-case">
+          <h3 id="sec-case">Case study</h3>
+          <div className={styles.fields}>
+            <div className={styles.field}>
+              <label htmlFor="problem">The problem</label>
+              <textarea id="problem" className={styles.textarea} {...register("problem")} />
+            </div>
+            <div className={styles.field}>
+              <label htmlFor="solution">The solution</label>
+              <textarea id="solution" className={styles.textarea} {...register("solution")} />
+            </div>
+            <div className={styles.field}>
+              <span>Key features</span>
+              <div className={styles.fields}>
+                {featureValues.map((value, i) => (
+                  <div key={i} className={styles.featureRow}>
+                    <input
+                      className={styles.input}
+                      aria-label={`Feature ${i + 1}`}
+                      value={value}
+                      onChange={(e) =>
+                        setValue(
+                          "features",
+                          featureValues.map((f, j) => (j === i ? e.target.value : f)),
+                        )
+                      }
+                    />
+                    <button
+                      type="button"
+                      className={styles.ghost + " " + styles.small}
+                      onClick={() => setValue("features", featureValues.filter((_, j) => j !== i))}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  className={styles.ghost + " " + styles.small}
+                  onClick={() => setValue("features", [...featureValues, ""])}
+                >
+                  Add feature
+                </button>
+              </div>
+            </div>
+            <div className={styles.field}>
+              <label htmlFor="result">The result</label>
+              <textarea id="result" className={styles.textarea} {...register("result")} />
+            </div>
+            <div className={styles.field}>
+              <label htmlFor="learnings">What I learned</label>
+              <textarea id="learnings" className={styles.textarea} {...register("learnings")} />
+            </div>
+          </div>
+        </section>
+
         <section className={styles.section} aria-labelledby="sec-tech">
-          <h3 id="sec-tech">Tech</h3>
+          <h3 id="sec-tech">Stack</h3>
           <div className={styles.field}>
             <label htmlFor="tech-input">Technologies *</label>
             <input
@@ -1041,101 +1145,6 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
               </div>
             )}
             {err("tech")}
-          </div>
-        </section>
-
-        <section className={styles.section} aria-labelledby="sec-links">
-          <h3 id="sec-links">Links</h3>
-          <div className={`${styles.fields} ${styles.two}`}>
-            <div className={styles.field}>
-              <label htmlFor="live_url">Live URL</label>
-              <input id="live_url" className={styles.input} placeholder="https://…" {...register("live_url")} />
-              {err("live_url")}
-            </div>
-            <div className={styles.field}>
-              <label htmlFor="repo_url">GitHub URL</label>
-              <input id="repo_url" className={styles.input} placeholder="https://github.com/…" {...register("repo_url")} />
-              {err("repo_url")}
-            </div>
-          </div>
-        </section>
-
-        <section className={styles.section} aria-labelledby="sec-details">
-          <h3 id="sec-details">Details</h3>
-          <div className={styles.fields}>
-            <div className={styles.field}>
-              <label htmlFor="description">Description (markdown)</label>
-              <textarea id="description" className={styles.textarea} rows={8} {...register("description")} />
-              {err("description")}
-            </div>
-            <div className={`${styles.fields} ${styles.two}`}>
-              <div className={styles.field}>
-                <label htmlFor="role">Role</label>
-                <input id="role" className={styles.input} {...register("role")} />
-                {err("role")}
-              </div>
-              <div className={styles.field}>
-                <label htmlFor="year">Year</label>
-                <input id="year" className={styles.input} inputMode="numeric" placeholder="2026" {...register("year")} />
-                {err("year")}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section className={styles.section} aria-labelledby="sec-case">
-          <h3 id="sec-case">Case study</h3>
-          <div className={styles.fields}>
-            <div className={styles.field}>
-              <label htmlFor="problem">Problem</label>
-              <textarea id="problem" className={styles.textarea} {...register("problem")} />
-            </div>
-            <div className={styles.field}>
-              <label htmlFor="solution">Solution</label>
-              <textarea id="solution" className={styles.textarea} {...register("solution")} />
-            </div>
-            <div className={styles.field}>
-              <span>Key features</span>
-              <div className={styles.fields}>
-                {featureValues.map((value, i) => (
-                  <div key={i} className={styles.featureRow}>
-                    <input
-                      className={styles.input}
-                      aria-label={`Feature ${i + 1}`}
-                      value={value}
-                      onChange={(e) =>
-                        setValue(
-                          "features",
-                          featureValues.map((f, j) => (j === i ? e.target.value : f)),
-                        )
-                      }
-                    />
-                    <button
-                      type="button"
-                      className={styles.ghost + " " + styles.small}
-                      onClick={() => setValue("features", featureValues.filter((_, j) => j !== i))}
-                    >
-                      Remove
-                    </button>
-                  </div>
-                ))}
-                <button
-                  type="button"
-                  className={styles.ghost + " " + styles.small}
-                  onClick={() => setValue("features", [...featureValues, ""])}
-                >
-                  Add feature
-                </button>
-              </div>
-            </div>
-            <div className={styles.field}>
-              <label htmlFor="result">Result</label>
-              <textarea id="result" className={styles.textarea} {...register("result")} />
-            </div>
-            <div className={styles.field}>
-              <label htmlFor="learnings">Learnings</label>
-              <textarea id="learnings" className={styles.textarea} {...register("learnings")} />
-            </div>
           </div>
         </section>
 
@@ -1206,11 +1215,15 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
                 ))}
               </ul>
             )}
-            <p className={styles.previewMeta}>
-              {gallery.length > 0
-                ? `${plural(gallery.length, "gallery image", "gallery images")} in the modal`
-                : "No gallery images yet"}
-            </p>
+            <ul className={styles.previewChapters} aria-label="Project page chapters">
+              {pageChapters.map((chapter) => (
+                <li key={chapter.label} data-filled={chapter.filled}>
+                  <span aria-hidden="true">{chapter.filled ? "●" : "○"}</span>
+                  {chapter.label}
+                  <span className={styles.srOnly}>{chapter.filled ? " filled" : " empty"}</span>
+                </li>
+              ))}
+            </ul>
           </div>
         </article>
       </aside>

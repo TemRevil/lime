@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createProject, uploadProjectImage } from "@/app/dashboard/projects/actions";
 import { emptyProjectInput, type Project, type ProjectInput } from "@/lib/projects/schema";
@@ -89,7 +89,10 @@ describe("ProjectForm media", () => {
     });
     expect(screen.getByAltText("Gallery image 1").getAttribute("src")).toBe("https://cdn.example/2.webp");
     expect(screen.getByAltText("Gallery image 2").getAttribute("src")).toBe("https://cdn.example/3.webp");
-    expect(screen.getByText("2 gallery images in the modal")).toBeTruthy();
+    // The page outline in the preview follows the same chapters as the public page.
+    const outline = screen.getByRole("list", { name: "Project page chapters" });
+    expect(within(outline).getByText("Screens").closest("li")?.getAttribute("data-filled")).toBe("true");
+    expect(within(outline).getByText("Phone screens").closest("li")?.getAttribute("data-filled")).toBe("false");
   });
 
   it("uploads phone screenshots, keeps their captions through a reorder, and removes them", async () => {
