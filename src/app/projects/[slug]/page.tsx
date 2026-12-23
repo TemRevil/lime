@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { Suspense, cache } from "react";
 import { ErrorScreen } from "@/components/errors/ErrorScreen";
 import { ProjectPage, ProjectPageSkeleton } from "@/components/projects/ProjectPage";
+import { ViewPing } from "@/components/projects/ViewPing";
 import { ContentError } from "@/lib/content";
 import { ERRORS } from "@/lib/errors";
 import { AR_CONTENT } from "@/lib/i18n";
@@ -73,15 +74,19 @@ async function Project({ slug }: { slug: string }) {
 
   if (!found) notFound();
   return (
-    <ProjectPage
-      project={toProjectPage(found.project)}
-      locale="en"
-      previous={found.previous}
-      next={found.next}
-      position={found.position}
-      total={found.total}
-      languageHref={arabicCounterpart(found.project.slug)}
-    />
+    <>
+      {/* Counts the view after mount, once per tab session (see the component). */}
+      <ViewPing slug={found.project.slug} />
+      <ProjectPage
+        project={toProjectPage(found.project)}
+        locale="en"
+        previous={found.previous}
+        next={found.next}
+        position={found.position}
+        total={found.total}
+        languageHref={arabicCounterpart(found.project.slug)}
+      />
+    </>
   );
 }
 

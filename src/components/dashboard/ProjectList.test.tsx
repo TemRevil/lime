@@ -73,7 +73,7 @@ afterEach(() => {
 
 describe("ProjectList dialogs", () => {
   it("opens the edit form in a dialog on the same page, prefilled with the project", () => {
-    render(<ProjectList initial={[project]} usedTags={[]} />);
+    render(<ProjectList initial={[project]} usedTags={[]} views={{}} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
 
@@ -84,7 +84,7 @@ describe("ProjectList dialogs", () => {
   });
 
   it("closes the form dialog and gives the page back", async () => {
-    render(<ProjectList initial={[project]} usedTags={[]} />);
+    render(<ProjectList initial={[project]} usedTags={[]} views={{}} />);
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
 
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
@@ -94,8 +94,8 @@ describe("ProjectList dialogs", () => {
     expect(document.documentElement.style.overflow).toBe("");
   });
 
-  it("asks before deleting, keeps the card on cancel, and removes it after confirming", async () => {
-    render(<ProjectList initial={[project]} usedTags={[]} />);
+  it("asks before deleting, keeps the row on cancel, and removes it after confirming", async () => {
+    render(<ProjectList initial={[project]} usedTags={[]} views={{}} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     expect(screen.getByRole("dialog", { name: "Delete project?" }).hasAttribute("open")).toBe(true);
@@ -110,5 +110,32 @@ describe("ProjectList dialogs", () => {
     await waitFor(() => expect(deleteMock).toHaveBeenCalledWith("p1"));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Sunfall Dash" })).toBeNull());
     expect(screen.getByText("Deleted “Sunfall Dash”.")).toBeTruthy();
+  });
+});
+
+describe("ProjectList table", () => {
+  it("starts on the table and shows each project's total views", () => {
+    render(<ProjectList initial={[project]} usedTags={[]} views={{ p1: 1234 }} />);
+
+    expect(screen.getByRole("table", { name: "Projects" })).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Views" })).toBeTruthy();
+    expect(screen.getByText("1,234")).toBeTruthy();
+  });
+
+  it("shows zero views for a project with no rows yet", () => {
+    render(<ProjectList initial={[project]} usedTags={[]} views={{}} />);
+
+    expect(screen.getByText("0")).toBeTruthy();
+  });
+
+  it("switches between the table and the card grid", () => {
+    render(<ProjectList initial={[project]} usedTags={[]} views={{}} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Cards" }));
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.getByRole("list", { name: "Projects" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Table" }));
+    expect(screen.getByRole("table", { name: "Projects" })).toBeTruthy();
   });
 });

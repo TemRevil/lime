@@ -9,25 +9,33 @@ import {
   setProjectFlags,
 } from "@/app/dashboard/projects/actions";
 import type { Project } from "@/lib/projects/schema";
+import { formatViews } from "@/lib/projects/views";
 import { shareView } from "@/lib/viewTransition";
 import { DeleteProjectDialog } from "./DeleteProjectDialog";
+import { EyeIcon, ProjectIcon } from "./ProjectIcon";
 import { ProjectFormDialog, type FormTarget } from "./ProjectFormDialog";
 import styles from "./projects.module.css";
 
 type Props = {
   initial: Project[];
   usedTags: string[];
+  /** Total views per project id; dashboard-only, read with the secret key. */
+  views: Record<string, number>;
 };
 
+type View = "table" | "cards";
+
 /**
- * The projects dashboard: a card list plus every project action in a dialog.
+ * The projects dashboard: a table or card list plus every project action in a dialog.
  *
  * Add, edit and delete open as native modal <dialog>s over the list instead of
  * navigating to their own pages. Each dialog morphs out of (and back into) the
- * card that opened it through `shareView`; the row's element is the shared anchor.
+ * row that opened it through `shareView`; the row's title (table) or the card
+ * itself (cards) is the shared anchor.
  */
-export function ProjectList({ initial, usedTags }: Props) {
+export function ProjectList({ initial, usedTags, views }: Props) {
   const router = useRouter();
+  const [view, setView] = useState<View>("table");
   const [rows, setRows] = useState(initial);
   const [notice, setNotice] = useState<string | null>(null);
   const [formTarget, setFormTarget] = useState<FormTarget | null>(null);
@@ -42,7 +50,8 @@ export function ProjectList({ initial, usedTags }: Props) {
   const deleteDialog = useRef<HTMLDialogElement>(null);
   const deletePanel = useRef<HTMLDivElement>(null);
   const newButton = useRef<HTMLButtonElement>(null);
-  const rowRefs = useRef(new Map<string, HTMLLIElement>());
+  const rowRefs = useRef(new Map<string, HTMLElement>());
+  const handleRefs = useRef(new Map<string, HTMLElement>());
 
   // A modal owns the page: no scrolling behind it.
   useEffect(() => {
@@ -62,9 +71,14 @@ export function ProjectList({ initial, usedTags }: Props) {
     return () => clearTimeout(timer);
   }, [notice]);
 
-  function setRowRef(id: string, element: HTMLLIElement | null) {
+  function setRowRef(id: string, element: HTMLElement | null) {
     if (element) rowRefs.current.set(id, element);
     else rowRefs.current.delete(id);
+  }
+
+  function setHandleRef(id: string, element: HTMLElement | null) {
+    if (element) handleRefs.current.set(id, element);
+    else handleRefs.current.delete(id);
   }
 
   function openForm(target: FormTarget) {
@@ -161,7 +175,7 @@ export function ProjectList({ initial, usedTags }: Props) {
       setDeletePending(false);
       return;
     }
-    // Let the dialog morph back into its card before the card disappears.
+    // Let the dialog morph back into its row before the row disappears.
     await closeDelete();
     setDeletePending(false);
     setRows((current) => current.filter((row) => row.id !== target.id));
@@ -213,10 +227,58 @@ export function ProjectList({ initial, usedTags }: Props) {
     next.splice(to, 0, moved);
     setRows(next);
     await persistOrder(next, previous);
-    requestAnimationFrame(() =>
-      rowRefs.current.get(id)?.querySelector<HTMLElement>("[data-drag-handle]")?.focus(),
+    requestAnimationFrame(() => handleRefs.current.get(id)?.focus());
+  }
+
+  /** The ⠿ grip shared by both views: mouse drag plus arrow keys. */
+  function dragHandle(project: Project, className: string) {
+    return (
+      <span
+        ref={(element) => setHandleRef(project.id, element)}
+        className={className}
+        data-drag-handle
+        role="button"
+        tabIndex={0}
+        draggable
+        title="Drag to reorder, or use the arrow keys"
+        aria-label={`Reorder ${project.title}. Use the arrow keys.`}
+        onDragStart={(event) => {
+          event.dataTransfer.effectAllowed = "move";
+          event.dataTransfer.setData("text/plain", project.id);
+          setDragId(project.id);
+        }}
+        onDragEnd={() => {
+          setDragId(null);
+          setOverId(null);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowUp") {
+            event.preventDefault();
+            void moveBy(project.id, -1);
+          }
+          if (event.key === "ArrowDown") {
+            event.preventDefault();
+            void moveBy(project.id, 1);
+          }
+        }}
+      >
+        ⠿
+      </span>
     );
   }
+
+  const dragRowProps = (project: Project) => ({
+    "data-dragging": dragId === project.id,
+    "data-over": overId === project.id && dragId !== project.id,
+    onDragOver: (event: React.DragEvent) => {
+      event.preventDefault();
+      if (dragId && dragId !== project.id) setOverId(project.id);
+    },
+    onDrop: (event: React.DragEvent) => {
+      event.preventDefault();
+      void dropOn(project.id);
+    },
+  });
 
   return (
     <>
@@ -225,14 +287,28 @@ export function ProjectList({ initial, usedTags }: Props) {
           <h1 className={styles.title}>Projects</h1>
           <p className={styles.sub}>
             {rows.length > 0
-              ? `${rows.length} ${rows.length === 1 ? "project" : "projects"} · drag cards to reorder. `
+              ? `${rows.length} ${rows.length === 1 ? "project" : "projects"} · drag ${
+                  view === "table" ? "rows" : "cards"
+                } to reorder. `
               : ""}
             Published projects appear on the English homepage; Arabic stays hand-written.
           </p>
         </div>
-        <button ref={newButton} type="button" className={styles.primary} onClick={() => openForm({ project: null })}>
-          + New project
-        </button>
+        <div className={styles.headActions}>
+          {rows.length > 0 && (
+            <div className={styles.viewToggle} role="group" aria-label="Project layout">
+              <button type="button" aria-pressed={view === "table"} onClick={() => setView("table")}>
+                Table
+              </button>
+              <button type="button" aria-pressed={view === "cards"} onClick={() => setView("cards")}>
+                Cards
+              </button>
+            </div>
+          )}
+          <button ref={newButton} type="button" className={styles.primary} onClick={() => openForm({ project: null })}>
+            + New project
+          </button>
+        </div>
       </div>
 
       {notice && (
@@ -248,6 +324,101 @@ export function ProjectList({ initial, usedTags }: Props) {
           <button type="button" className={styles.primary} onClick={() => openForm({ project: null })}>
             + New project
           </button>
+        </div>
+      ) : view === "table" ? (
+        <div className={styles.tableWrap}>
+          <table className={styles.table} aria-label="Projects">
+            <thead>
+              <tr>
+                <th scope="col">Order</th>
+                <th scope="col">Project</th>
+                <th scope="col">Type</th>
+                <th scope="col">Published</th>
+                <th scope="col">Featured</th>
+                <th scope="col">Views</th>
+                <th scope="col" className={styles.cellActions}>
+                  Actions
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((project) => {
+                const count = views[project.id] ?? 0;
+                return (
+                  <tr key={project.id} className={styles.row} {...dragRowProps(project)}>
+                    <td className={styles.cellHandle}>{dragHandle(project, styles.rowHandle)}</td>
+                    <td>
+                      <div className={styles.projectCell}>
+                        <ProjectIcon category={project.category} className={styles.projectIcon} />
+                        <div className={styles.projectText}>
+                          <button
+                            ref={(element) => setRowRef(project.id, element)}
+                            type="button"
+                            className={styles.rowTitle}
+                            onClick={() => openForm({ project })}
+                          >
+                            {project.title}
+                          </button>
+                          <span className={styles.rowSlug}>{project.slug}</span>
+                        </div>
+                      </div>
+                    </td>
+                    <td>
+                      <div className={styles.rowBadges}>
+                        <span className={styles.badge}>{project.category}</span>
+                        <span className={`${styles.badge} ${project.status === "live" ? styles.badgeLive : ""}`}>
+                          {project.status}
+                        </span>
+                        {project.published ? null : <span className={styles.badge}>Draft</span>}
+                      </div>
+                    </td>
+                    <td>
+                      <input
+                        type="checkbox"
+                        className={styles.rowCheck}
+                        checked={project.published}
+                        aria-label={`Published: ${project.title}`}
+                        onChange={(event) => void toggle(project, { published: event.target.checked })}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="checkbox"
+                        className={styles.rowCheck}
+                        checked={project.featured}
+                        aria-label={`Featured: ${project.title}`}
+                        onChange={(event) => void toggle(project, { featured: event.target.checked })}
+                      />
+                    </td>
+                    <td>
+                      <span className={styles.views} title={`${count} ${count === 1 ? "view" : "views"}`}>
+                        <EyeIcon className={styles.viewsIcon} />
+                        {formatViews(count)}
+                      </span>
+                    </td>
+                    <td className={styles.cellActions}>
+                      <div className={styles.rowActions}>
+                        <button
+                          type="button"
+                          className={`${styles.ghost} ${styles.small}`}
+                          onClick={() => openForm({ project })}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          className={`${styles.ghost} ${styles.small}`}
+                          onClick={() => openDelete(project)}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       ) : (
         <ul className={styles.grid} aria-label="Projects">
@@ -274,36 +445,7 @@ export function ProjectList({ initial, usedTags }: Props) {
                 ) : (
                   <span className={styles.cardCoverEmpty}>No cover yet</span>
                 )}
-                <span
-                  className={styles.cardHandle}
-                  data-drag-handle
-                  role="button"
-                  tabIndex={0}
-                  draggable
-                  title="Drag to reorder, or use the arrow keys"
-                  aria-label={`Reorder ${project.title}. Use the arrow keys.`}
-                  onDragStart={(event) => {
-                    event.dataTransfer.effectAllowed = "move";
-                    event.dataTransfer.setData("text/plain", project.id);
-                    setDragId(project.id);
-                  }}
-                  onDragEnd={() => {
-                    setDragId(null);
-                    setOverId(null);
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === "ArrowUp") {
-                      event.preventDefault();
-                      void moveBy(project.id, -1);
-                    }
-                    if (event.key === "ArrowDown") {
-                      event.preventDefault();
-                      void moveBy(project.id, 1);
-                    }
-                  }}
-                >
-                  ⠿
-                </span>
+                {dragHandle(project, styles.cardHandle)}
               </div>
 
               <div className={styles.cardBody}>

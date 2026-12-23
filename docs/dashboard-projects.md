@@ -43,6 +43,10 @@ SQL file into the SQL editor). Together they create:
   the server-only secret key, which bypasses RLS.
 - The public Storage bucket `project-images` (public read; uploads from the
   server only).
+- `public.project_views`, the private per-day view counter (`20261223000000_project_views.sql`).
+  RLS is on with no policy for the public keys, so only the dashboard's secret key reads it;
+  `record_project_view(slug)` is the one function the browser keys may run, and it counts only
+  published projects.
 - Copies of the old sample `entries` projects as **unpublished drafts** (slugs
   generated from titles), so nothing is lost. Publish them from the dashboard to
   show them on `/`.
@@ -68,6 +72,11 @@ SQL file into the SQL editor). Together they create:
    images; extra files are skipped before upload. Phone screens are a separate
    list (up to 6): each screenshot takes a caption, and the arrows on its card
    set its order in the project page's phone strip.
+6. The list opens as a **table** (dense overview: a category icon, badges, the
+   Published/Featured switches and each project's total **views**) or as **cards**
+   (the visual grid with covers); the switch sits above the list and both views
+   reorder by dragging ⠿. Views count opens of a project's page, once per tab
+   session, and are never shown on the public site.
 
 The old `/dashboard/projects/new` and `/dashboard/projects/<id>/edit` URLs now redirect
 to the list; adding and editing happen only in the dialog.
@@ -109,3 +118,19 @@ If the Media section reports `new row violates row-level security policy`:
   links never become anchors, so the XSS surface stays at zero with no markdown
   dependency. `problem`, `solution`, `features` and `learnings` are plain text
   (line breaks preserved).
+
+## 7. View counts
+
+`/projects/<slug>` counts one view per tab session: after the page mounts,
+`ViewPing` (`src/components/projects/ViewPing.tsx`) posts the slug to
+`/api/views`, which calls `record_project_view(slug)`. The function increments
+`project_views` (one row per project per day) only for a published project, so
+the dashboard can show totals now and trends later.
+
+The counts are dashboard-only. `project_views` has RLS on and no policies, so
+the publishable key can neither read nor write it; only the dashboard's secret
+key reads the totals (`getProjectViewTotals` in `src/lib/projects/queries.ts`).
+Never add a `view_count` column to `projects`: the public read grant is
+table-wide, so every column of a published row is readable with the publishable
+key. If the dashboard reports a missing `project_views` relation, apply
+`20261223000000_project_views.sql`.

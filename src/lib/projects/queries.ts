@@ -1,6 +1,7 @@
 import "server-only";
 import { supabaseDashboard } from "@/lib/supabase/dashboard";
 import type { Project } from "./schema";
+import { sumViewTotals, type ProjectViewRow } from "./views";
 
 const COLUMNS =
   "id, slug, title, tagline, description, cover_url, gallery, mobile_screens, category, tech, status, live_url, repo_url, role, year, problem, solution, features, result, learnings, featured, published, sort_order, created_at, updated_at";
@@ -14,6 +15,18 @@ export async function getAllProjects(): Promise<Project[]> {
     .order("created_at", { ascending: true });
   if (error) throw new Error(error.message);
   return (data ?? []) as Project[];
+}
+
+/**
+ * Total views per project id, for the dashboard only.
+ *
+ * `project_views` has no policy for the public keys, so this read needs the
+ * server-only secret key; the public site never sees these numbers.
+ */
+export async function getProjectViewTotals(): Promise<Record<string, number>> {
+  const { data, error } = await supabaseDashboard().from("project_views").select("project_id, count");
+  if (error) throw new Error(error.message);
+  return sumViewTotals((data ?? []) as ProjectViewRow[]);
 }
 
 /** Every tech tag already in use, for autocomplete in the form. */

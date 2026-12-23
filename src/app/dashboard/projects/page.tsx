@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { DashboardGate } from "@/components/dashboard/SetupNotice";
 import { ProjectList } from "@/components/dashboard/ProjectList";
-import { getAllProjects, getUsedTechTags } from "@/lib/projects/queries";
+import { getAllProjects, getProjectViewTotals, getUsedTechTags } from "@/lib/projects/queries";
 import styles from "@/components/dashboard/projects.module.css";
 
 export const metadata: Metadata = {
@@ -11,10 +11,14 @@ export const metadata: Metadata = {
 };
 
 async function ProjectsPage() {
-  const [projects, usedTags] = await Promise.all([getAllProjects(), getUsedTechTags()]);
+  const [projects, usedTags, views] = await Promise.all([
+    getAllProjects(),
+    getUsedTechTags(),
+    getProjectViewTotals(),
+  ]);
   return (
     <div className={styles.shell}>
-      <ProjectList initial={projects} usedTags={usedTags} />
+      <ProjectList initial={projects} usedTags={usedTags} views={views} />
     </div>
   );
 }
