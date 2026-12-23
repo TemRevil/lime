@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { DashboardGate } from "@/components/dashboard/SetupNotice";
 import { CalendarView } from "@/components/dashboard/CalendarView";
@@ -13,6 +14,8 @@ export const metadata: Metadata = {
 };
 
 async function CalendarPage() {
+  // The grid is anchored on today, so the page is request-time only.
+  await connection();
   let initial: Availability;
   let missing = false;
   try {

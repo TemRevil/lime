@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { BookingForm } from "@/components/bookings/BookingForm";
 import { getActiveBookings } from "@/lib/bookings/queries";
@@ -14,6 +15,8 @@ export const metadata: Metadata = {
 
 /** The portfolio's booking page: the free slots of the next two weeks, from the dashboard's calendar. */
 async function BookPage() {
+  // Free slots start from now, so the page is request-time only.
+  await connection();
   let slots: Slot[] = [];
   let timezone = "UTC";
   let open = true;

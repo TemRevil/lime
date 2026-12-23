@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { DashboardGate } from "@/components/dashboard/SetupNotice";
 import { Overview } from "@/components/dashboard/Overview";
@@ -31,6 +32,8 @@ async function loadVisits(days: number, today: Date): Promise<{ series: DayCount
 }
 
 async function DashboardHome() {
+  // The range is counted from today, so the page is request-time only (like the homepage).
+  await connection();
   const today = new Date();
   const [projects, views, viewRows, visits, tags] = await Promise.all([
     getAllProjects(),

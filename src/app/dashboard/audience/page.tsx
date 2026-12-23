@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { DashboardGate } from "@/components/dashboard/SetupNotice";
 import { AudienceView } from "@/components/dashboard/AudienceView";
@@ -14,6 +15,8 @@ export const metadata: Metadata = {
 const DAYS = 30;
 
 async function AudiencePage() {
+  // The window ends today, so the page is request-time only.
+  await connection();
   // Keep the raw events to 90 days: fold what is older into the daily totals.
   // A database without the function yet only means the migration is not applied.
   await rollupVisits().catch(() => undefined);

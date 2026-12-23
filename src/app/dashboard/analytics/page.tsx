@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { DashboardGate } from "@/components/dashboard/SetupNotice";
 import { AnalyticsView, type AnalyticsRow } from "@/components/dashboard/AnalyticsView";
@@ -18,6 +19,8 @@ const RANGES = [7, 30, 90] as const;
 async function AnalyticsPage({ searchParams }: { searchParams: Promise<{ days?: string }> }) {
   const params = await searchParams;
   const days = RANGES.find((range) => String(range) === params.days) ?? 30;
+  // The range ends today, so the page is request-time only; awaiting searchParams can still resolve prerendering.
+  await connection();
   const today = new Date();
   // The window just before the current one, for the change figure.
   const previousEnd = new Date(today.getTime() - days * 86_400_000);
