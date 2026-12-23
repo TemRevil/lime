@@ -54,20 +54,9 @@ describe("Projects", () => {
     expect(shot.getAttribute("data-visible")).toBe("false");
   });
 
-  it("links to the Arabic pages under /ar and speaks Arabic", () => {
+  it("links to the Arabic pages under /ar", () => {
     render(<Projects projects={[talab, lime]} locale="ar" />);
     expect(screen.getByRole("link", { name: /Talab/ }).getAttribute("href")).toBe("/ar/projects/talab");
-    expect(screen.getByText("02 مشاريع")).toBeTruthy();
-  });
-
-  it("shows the year span and a count that agrees with itself", () => {
-    const { unmount } = render(<Projects projects={[talab, lime]} />);
-    expect(screen.getByText("2025–2026")).toBeTruthy();
-    expect(screen.getByText("02 projects")).toBeTruthy();
-    unmount();
-
-    render(<Projects projects={[talab]} />);
-    expect(screen.getByText("01 project")).toBeTruthy();
   });
 
   it("keeps the calm empty state when nothing is published", () => {

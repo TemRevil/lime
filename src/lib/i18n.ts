@@ -21,8 +21,6 @@ export type UiStrings = {
   projects: {
     previewAlt: (title: string) => string;
     technologies: string;
-    /** "04 projects", in the language's own counting. */
-    projectCount: (count: number) => string;
     /** The cue on a row that opens the project's page. */
     view: string;
     empty: string;
@@ -77,7 +75,6 @@ export const UI: Record<Locale, UiStrings> = {
     projects: {
       previewAlt: (title) => `Cover of ${title}`,
       technologies: "Technologies",
-      projectCount: (count) => `${String(count).padStart(2, "0")} ${count === 1 ? "project" : "projects"}`,
       view: "Open case study",
       empty: "No projects published yet.",
       listLabel: "Project list, scroll to browse",
@@ -128,7 +125,6 @@ export const UI: Record<Locale, UiStrings> = {
     projects: {
       previewAlt: (title) => `غلاف ${title}`,
       technologies: "التقنيات",
-      projectCount: (count) => (count === 1 ? "مشروع واحد" : `${String(count).padStart(2, "0")} مشاريع`),
       view: "افتح دراسة الحالة",
       empty: "لا توجد مشاريع منشورة بعد.",
       listLabel: "قائمة المشاريع، مرّر للتصفح",

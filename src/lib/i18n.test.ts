@@ -26,7 +26,6 @@ describe("UI strings", () => {
       ar.loaderWord,
       ar.projects.previewAlt("المشروع الأول"),
       ar.projects.technologies,
-      ar.projects.projectCount(4),
       ar.projects.view,
       ar.projects.empty,
       ar.projects.listLabel,

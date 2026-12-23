@@ -13,26 +13,9 @@
   flex-direction: column;
   justify-content: center;
   justify-content: safe center;
-  gap: 16px;
   width: 100%;
   min-height: 0;
   color: var(--ink);
-}
-
-/* ---------- the quiet line above the index ---------- */
-
-.head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--ink-soft);
-}
-
-.range {
-  font-variant-numeric: tabular-nums;
 }
 
 /* ---------- the index ---------- */
@@ -41,7 +24,6 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  border-top: 1.5px solid var(--ink);
   min-height: 0;
   max-height: 100%;
   overflow-y: auto;
@@ -281,10 +263,6 @@
   .meta {
     font-size: 9px;
   }
-
-  .head {
-    font-size: 11px;
-  }
 }
 
 /* ---------- reduced motion ----------
@@ -305,7 +283,6 @@
    Letter-spacing breaks the joins between Arabic letters; titles need the
    looser line-height Lemonada's glyphs fit in, and the small movements mirror. */
 
-.projects[data-locale="ar"] .head,
 .projects[data-locale="ar"] .meta,
 .projects[data-locale="ar"] .tech {
   letter-spacing: normal;

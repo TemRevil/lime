@@ -21,15 +21,6 @@ function scrollBehavior(): ScrollBehavior {
     : "smooth";
 }
 
-/** The span of years the projects cover, e.g. "2024–2026", or one year, or nothing. */
-function yearRange(projects: ProjectSummary[]): string {
-  const years = projects.map((project) => Number(project.year)).filter((year) => Number.isInteger(year) && year > 0);
-  if (years.length === 0) return "";
-  const first = Math.min(...years);
-  const last = Math.max(...years);
-  return first === last ? String(first) : `${first}–${last}`;
-}
-
 /**
  * The Projects slide: one full-width index of published projects. Hovering or
  * focusing a row pops its cover out at the pointer, like a print pulled from a
@@ -50,7 +41,6 @@ export function Projects({
 }) {
   const t = UI[locale];
   const basePath = locale === "ar" ? "/ar/projects" : "/projects";
-  const range = yearRange(projects);
 
   const shotRef = useRef<HTMLDivElement>(null);
   // Measured once per entrance, not on every pointer move (a layout read per move would thrash).
@@ -130,15 +120,6 @@ export function Projects({
 
   return (
     <div className={styles.projects} data-locale={locale}>
-      <div className={styles.head}>
-        <span>{t.projects.projectCount(projects.length)}</span>
-        {range ? (
-          <span className={styles.range} dir="ltr">
-            {range}
-          </span>
-        ) : null}
-      </div>
-
       <ol
         className={styles.list}
         data-scroll-stack={contained ? "" : undefined}
