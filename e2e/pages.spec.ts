@@ -249,10 +249,11 @@ test.describe("the dashboard aside", () => {
     await page.goto("/dashboard");
     const aside = page.getByRole("complementary", { name: "Dashboard" });
     const nav = aside.getByRole("navigation", { name: "Dashboard sections" });
-    // Projects and Tags have pages behind them, so they are links; the rest are section buttons.
-    await expect(nav.getByRole("button")).toHaveText(["Sections", "Calendar", "Settings"]);
+    // Projects, Tags and Settings have pages behind them, so they are links; the rest are section buttons.
+    await expect(nav.getByRole("button")).toHaveText(["Sections", "Calendar"]);
     await expect(nav.getByRole("link", { name: "Projects" })).toHaveAttribute("href", "/dashboard/projects");
     await expect(nav.getByRole("link", { name: "Tags" })).toHaveAttribute("href", "/dashboard/tags");
+    await expect(nav.getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/dashboard/settings");
     await expect(aside.locator("> div").last().getByRole("button").last()).toHaveAttribute("aria-label", "Log out");
 
     const b = await panelBox(page);

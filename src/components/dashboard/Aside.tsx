@@ -21,7 +21,7 @@ const NAV = [
   { id: "projects", label: "Projects", icon: icons.projects, href: "/dashboard/projects" },
   { id: "tags", label: "Tags", icon: icons.tags, href: "/dashboard/tags" },
   { id: "calendar", label: "Calendar", icon: icons.calendar, href: null },
-  { id: "settings", label: "Settings", icon: icons.settings, href: null },
+  { id: "settings", label: "Settings", icon: icons.settings, href: "/dashboard/settings" },
 ] as const;
 
 const toPoints = (pts: [number, number][]) => pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
