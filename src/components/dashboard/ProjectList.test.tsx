@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { deleteProject } from "@/app/dashboard/projects/actions";
+import { deleteProject, setProjectFlags } from "@/app/dashboard/projects/actions";
 import type { Project } from "@/lib/projects/schema";
 import { ProjectList } from "./ProjectList";
 
@@ -18,6 +18,7 @@ vi.mock("@/app/dashboard/projects/actions", () => ({
 }));
 
 const deleteMock = vi.mocked(deleteProject);
+const flagsMock = vi.mocked(setProjectFlags);
 
 const project: Project = {
   id: "p1",
@@ -29,7 +30,7 @@ const project: Project = {
   gallery: [],
   mobile_screens: [],
   category: "web",
-  tech: ["Next.js"],
+  tech: ["Next.js", "React"],
   status: "mvp",
   live_url: null,
   repo_url: null,
@@ -47,6 +48,20 @@ const project: Project = {
   updated_at: "2026-01-01T00:00:00Z",
 };
 
+const other: Project = {
+  ...project,
+  id: "p2",
+  slug: "moon-notes",
+  title: "Moon Notes",
+  tagline: "Notes after dark",
+  tech: ["React"],
+};
+
+/** The ⋮ button opens the row's action bar. */
+function openActions(title = "Sunfall Dash") {
+  fireEvent.click(screen.getByRole("button", { name: `Actions for ${title}` }));
+}
+
 beforeAll(() => {
   // jsdom may not implement the modal dialog methods; a minimal open/close is enough here.
   if (!HTMLDialogElement.prototype.showModal) {
@@ -63,6 +78,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   deleteMock.mockResolvedValue({ ok: true });
+  flagsMock.mockResolvedValue({ ok: true });
 });
 
 afterEach(() => {
@@ -75,6 +91,7 @@ describe("ProjectList dialogs", () => {
   it("opens the edit form in a dialog on the same page, prefilled with the project", () => {
     render(<ProjectList initial={[project]} usedTags={[]} views={{}} />);
 
+    openActions();
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
 
     expect(screen.getByRole("dialog", { name: "Sunfall Dash" }).hasAttribute("open")).toBe(true);
@@ -85,6 +102,7 @@ describe("ProjectList dialogs", () => {
 
   it("closes the form dialog and gives the page back", async () => {
     render(<ProjectList initial={[project]} usedTags={[]} views={{}} />);
+    openActions();
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
 
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
@@ -97,6 +115,7 @@ describe("ProjectList dialogs", () => {
   it("asks before deleting, keeps the row on cancel, and removes it after confirming", async () => {
     render(<ProjectList initial={[project]} usedTags={[]} views={{}} />);
 
+    openActions();
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     expect(screen.getByRole("dialog", { name: "Delete project?" }).hasAttribute("open")).toBe(true);
 
@@ -104,12 +123,22 @@ describe("ProjectList dialogs", () => {
     await waitFor(() => expect(screen.queryByRole("heading", { name: "Delete project?" })).toBeNull());
     expect(screen.getByRole("button", { name: "Sunfall Dash" })).toBeTruthy();
 
+    openActions();
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     fireEvent.click(screen.getByRole("button", { name: "Delete project" }));
 
     await waitFor(() => expect(deleteMock).toHaveBeenCalledWith("p1"));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Sunfall Dash" })).toBeNull());
     expect(screen.getByText("Deleted “Sunfall Dash”.")).toBeTruthy();
+  });
+
+  it("toggles a flag from the row actions", async () => {
+    render(<ProjectList initial={[project]} usedTags={[]} views={{}} />);
+
+    openActions();
+    fireEvent.click(screen.getByRole("button", { name: "Published" }));
+
+    await waitFor(() => expect(flagsMock).toHaveBeenCalledWith("p1", { published: true }));
   });
 });
 
@@ -126,6 +155,30 @@ describe("ProjectList table", () => {
     render(<ProjectList initial={[project]} usedTags={[]} views={{}} />);
 
     expect(screen.getByText("0")).toBeTruthy();
+  });
+
+  it("filters rows with the search field", () => {
+    render(<ProjectList initial={[project, other]} usedTags={[]} views={{}} />);
+    expect(screen.getByRole("button", { name: "Moon Notes" })).toBeTruthy();
+
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search projects" }), {
+      target: { value: "sunset" },
+    });
+
+    expect(screen.getByRole("button", { name: "Sunfall Dash" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Moon Notes" })).toBeNull();
+  });
+
+  it("shows a way back when nothing matches", () => {
+    render(<ProjectList initial={[project]} usedTags={[]} views={{}} />);
+
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search projects" }), {
+      target: { value: "zzz" },
+    });
+    expect(screen.getByText("No matches")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(screen.getByRole("button", { name: "Sunfall Dash" })).toBeTruthy();
   });
 
   it("switches between the table and the card grid", () => {

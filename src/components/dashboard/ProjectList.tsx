@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import {
@@ -10,9 +10,10 @@ import {
 } from "@/app/dashboard/projects/actions";
 import type { Project } from "@/lib/projects/schema";
 import { formatViews } from "@/lib/projects/views";
+import { stackMark } from "@/lib/stackField";
 import { shareView } from "@/lib/viewTransition";
 import { DeleteProjectDialog } from "./DeleteProjectDialog";
-import { EyeIcon, ProjectIcon } from "./ProjectIcon";
+import { EyeIcon, ProjectIcon, SearchIcon } from "./ProjectIcon";
 import { ProjectFormDialog, type FormTarget } from "./ProjectFormDialog";
 import styles from "./projects.module.css";
 
@@ -25,8 +26,45 @@ type Props = {
 
 type View = "table" | "cards";
 
+/** What the search field matches against: everything a row shows, plus the rest of its identity. */
+function matches(project: Project, needle: string): boolean {
+  return [project.title, project.slug, project.tagline, project.category, project.status, ...project.tech]
+    .join(" ")
+    .toLowerCase()
+    .includes(needle);
+}
+
+/** A project's tech as overlapping marks (the stack section's logos, initials otherwise). */
+function TagMarks({ tech }: { tech: string[] }) {
+  if (tech.length === 0) return <span className={styles.tagNone}>-</span>;
+  const shown = tech.slice(0, 3);
+  const extra = tech.length - shown.length;
+  return (
+    <span className={styles.tagStack} role="img" aria-label={`Tags: ${tech.join(", ")}`}>
+      {shown.map((item) => {
+        const mark = stackMark(item);
+        return (
+          <span key={item} className={styles.tagMark} title={item}>
+            {mark.kind === "logo" ? (
+              // eslint-disable-next-line @next/next/no-img-element -- small static SVGs; next/image adds nothing here
+              <img src={mark.src} alt="" width={16} height={16} draggable={false} />
+            ) : (
+              <span aria-hidden="true">{mark.text.replace(/[{}]/g, "").slice(0, 2).toUpperCase()}</span>
+            )}
+          </span>
+        );
+      })}
+      {extra > 0 && (
+        <span className={styles.tagMore} title={tech.slice(3).join(", ")}>
+          +{extra}
+        </span>
+      )}
+    </span>
+  );
+}
+
 /**
- * The projects dashboard: a table or card list plus every project action in a dialog.
+ * The projects dashboard: a searchable table (or the card grid) plus every project action.
  *
  * Add, edit and delete open as native modal <dialog>s over the list instead of
  * navigating to their own pages. Each dialog morphs out of (and back into) the
@@ -36,6 +74,8 @@ type View = "table" | "cards";
 export function ProjectList({ initial, usedTags, views }: Props) {
   const router = useRouter();
   const [view, setView] = useState<View>("table");
+  const [query, setQuery] = useState("");
+  const [menuId, setMenuId] = useState<string | null>(null);
   const [rows, setRows] = useState(initial);
   const [notice, setNotice] = useState<string | null>(null);
   const [formTarget, setFormTarget] = useState<FormTarget | null>(null);
@@ -50,8 +90,12 @@ export function ProjectList({ initial, usedTags, views }: Props) {
   const deleteDialog = useRef<HTMLDialogElement>(null);
   const deletePanel = useRef<HTMLDivElement>(null);
   const newButton = useRef<HTMLButtonElement>(null);
+  const actionBar = useRef<HTMLDivElement>(null);
   const rowRefs = useRef(new Map<string, HTMLElement>());
   const handleRefs = useRef(new Map<string, HTMLElement>());
+
+  const needle = query.trim().toLowerCase();
+  const visible = needle ? rows.filter((project) => matches(project, needle)) : rows;
 
   // A modal owns the page: no scrolling behind it.
   useEffect(() => {
@@ -70,6 +114,31 @@ export function ProjectList({ initial, usedTags, views }: Props) {
     const timer = setTimeout(() => setNotice(null), 4000);
     return () => clearTimeout(timer);
   }, [notice]);
+
+  // The row actions close on Escape or on a click anywhere outside them.
+  useEffect(() => {
+    if (!menuId) return;
+    actionBar.current?.querySelector<HTMLElement>("button")?.focus();
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest("[data-project-menu]")) return;
+      setMenuId(null);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setMenuId(null);
+      const opener = [...document.querySelectorAll<HTMLElement>("[data-menu-button]")].find(
+        (element) => element.dataset.menuButton === menuId,
+      );
+      opener?.focus();
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [menuId]);
 
   function setRowRef(id: string, element: HTMLElement | null) {
     if (element) rowRefs.current.set(id, element);
@@ -287,13 +356,30 @@ export function ProjectList({ initial, usedTags, views }: Props) {
           <h1 className={styles.title}>Projects</h1>
           <p className={styles.sub}>
             {rows.length > 0
-              ? `${rows.length} ${rows.length === 1 ? "project" : "projects"} · drag ${
+              ? `${
+                  visible.length === rows.length ? rows.length : `${visible.length} of ${rows.length}`
+                } ${rows.length === 1 ? "project" : "projects"} · drag ${
                   view === "table" ? "rows" : "cards"
                 } to reorder. `
               : ""}
             Published projects appear on the English homepage; Arabic stays hand-written.
           </p>
         </div>
+      </div>
+
+      <div className={styles.toolbar}>
+        {rows.length > 0 && (
+          <label className={styles.search}>
+            <SearchIcon className={styles.searchIcon} />
+            <input
+              type="search"
+              value={query}
+              placeholder="Search projects..."
+              aria-label="Search projects"
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </label>
+        )}
         <div className={styles.headActions}>
           {rows.length > 0 && (
             <div className={styles.viewToggle} role="group" aria-label="Project layout">
@@ -325,16 +411,24 @@ export function ProjectList({ initial, usedTags, views }: Props) {
             + New project
           </button>
         </div>
+      ) : visible.length === 0 ? (
+        <div className={styles.empty}>
+          <p className={styles.emptyTitle}>No matches</p>
+          <p className={styles.sub}>Nothing matches “{query.trim()}”. Try another word.</p>
+          <button type="button" className={styles.ghost} onClick={() => setQuery("")}>
+            Clear search
+          </button>
+        </div>
       ) : view === "table" ? (
         <div className={styles.tableWrap}>
           <table className={styles.table} aria-label="Projects">
             <thead>
               <tr>
-                <th scope="col">Order</th>
-                <th scope="col">Project</th>
-                <th scope="col">Type</th>
-                <th scope="col">Published</th>
-                <th scope="col">Featured</th>
+                <th scope="col">
+                  <span className={styles.visuallyHidden}>Order</span>
+                </th>
+                <th scope="col">Project Name</th>
+                <th scope="col">Tags</th>
                 <th scope="col">Views</th>
                 <th scope="col" className={styles.cellActions}>
                   Actions
@@ -342,79 +436,139 @@ export function ProjectList({ initial, usedTags, views }: Props) {
               </tr>
             </thead>
             <tbody>
-              {rows.map((project) => {
+              {visible.map((project) => {
                 const count = views[project.id] ?? 0;
+                const orderIndex = rows.findIndex((row) => row.id === project.id);
+                const open = menuId === project.id;
                 return (
-                  <tr key={project.id} className={styles.row} {...dragRowProps(project)}>
-                    <td className={styles.cellHandle}>{dragHandle(project, styles.rowHandle)}</td>
-                    <td>
-                      <div className={styles.projectCell}>
-                        <ProjectIcon category={project.category} className={styles.projectIcon} />
-                        <div className={styles.projectText}>
+                  <Fragment key={project.id}>
+                    <tr className={styles.row} {...dragRowProps(project)}>
+                      <td className={styles.cellHandle}>
+                        <div className={styles.rowOrder}>
+                          {dragHandle(project, styles.rowHandle)}
                           <button
-                            ref={(element) => setRowRef(project.id, element)}
                             type="button"
-                            className={styles.rowTitle}
-                            onClick={() => openForm({ project })}
+                            className={styles.orderButton}
+                            aria-label={`Move ${project.title} up`}
+                            disabled={orderIndex <= 0}
+                            onClick={() => void moveBy(project.id, -1)}
                           >
-                            {project.title}
+                            ↑
                           </button>
-                          <span className={styles.rowSlug}>{project.slug}</span>
+                          <button
+                            type="button"
+                            className={styles.orderButton}
+                            aria-label={`Move ${project.title} down`}
+                            disabled={orderIndex < 0 || orderIndex >= rows.length - 1}
+                            onClick={() => void moveBy(project.id, 1)}
+                          >
+                            ↓
+                          </button>
                         </div>
-                      </div>
-                    </td>
-                    <td>
-                      <div className={styles.rowBadges}>
-                        <span className={styles.badge}>{project.category}</span>
-                        <span className={`${styles.badge} ${project.status === "live" ? styles.badgeLive : ""}`}>
-                          {project.status}
+                      </td>
+                      <td>
+                        <div className={styles.projectCell}>
+                          <ProjectIcon category={project.category} className={styles.projectIcon} />
+                          <div className={styles.projectText}>
+                            <button
+                              ref={(element) => setRowRef(project.id, element)}
+                              type="button"
+                              className={styles.rowTitle}
+                              onClick={() => openForm({ project })}
+                            >
+                              {project.title}
+                            </button>
+                            <span className={styles.rowMeta}>
+                              <span className={styles.rowTagline}>{project.tagline || project.slug}</span>
+                              {project.published ? null : <span className={styles.miniBadge}>Draft</span>}
+                              {project.featured ? <span className={styles.miniBadge}>Featured</span> : null}
+                            </span>
+                          </div>
+                        </div>
+                      </td>
+                      <td>
+                        <TagMarks tech={project.tech} />
+                      </td>
+                      <td>
+                        <span className={styles.views} title={`${count} ${count === 1 ? "view" : "views"}`}>
+                          <EyeIcon className={styles.viewsIcon} />
+                          {formatViews(count)}
                         </span>
-                        {project.published ? null : <span className={styles.badge}>Draft</span>}
-                      </div>
-                    </td>
-                    <td>
-                      <input
-                        type="checkbox"
-                        className={styles.rowCheck}
-                        checked={project.published}
-                        aria-label={`Published: ${project.title}`}
-                        onChange={(event) => void toggle(project, { published: event.target.checked })}
-                      />
-                    </td>
-                    <td>
-                      <input
-                        type="checkbox"
-                        className={styles.rowCheck}
-                        checked={project.featured}
-                        aria-label={`Featured: ${project.title}`}
-                        onChange={(event) => void toggle(project, { featured: event.target.checked })}
-                      />
-                    </td>
-                    <td>
-                      <span className={styles.views} title={`${count} ${count === 1 ? "view" : "views"}`}>
-                        <EyeIcon className={styles.viewsIcon} />
-                        {formatViews(count)}
-                      </span>
-                    </td>
-                    <td className={styles.cellActions}>
-                      <div className={styles.rowActions}>
-                        <button
-                          type="button"
-                          className={`${styles.ghost} ${styles.small}`}
-                          onClick={() => openForm({ project })}
-                        >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          className={`${styles.ghost} ${styles.small}`}
-                          onClick={() => openDelete(project)}
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
+                      </td>
+                      <td className={styles.cellActions}>
+                        <div className={styles.menuWrap} data-project-menu>
+                          <button
+                            type="button"
+                            className={styles.menuButton}
+                            aria-label={`Actions for ${project.title}`}
+                            aria-expanded={open}
+                            aria-controls={`actions-${project.id}`}
+                            data-menu-button={project.id}
+                            onClick={() => setMenuId(open ? null : project.id)}
+                          >
+                            ⋮
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                    {open && (
+                      <tr className={styles.actionRow} data-project-menu>
+                        <td colSpan={5}>
+                          <div
+                            id={`actions-${project.id}`}
+                            ref={actionBar}
+                            role="group"
+                            aria-label={`Actions for ${project.title}`}
+                            className={styles.actionBar}
+                          >
+                            <button
+                              type="button"
+                              className={styles.actionButton}
+                              onClick={() => {
+                                setMenuId(null);
+                                openForm({ project });
+                              }}
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              className={styles.actionButton}
+                              onClick={() => {
+                                setMenuId(null);
+                                openDelete(project);
+                              }}
+                            >
+                              Delete
+                            </button>
+                            <span className={styles.actionDivider} aria-hidden="true" />
+                            <button
+                              type="button"
+                              className={styles.actionButton}
+                              aria-pressed={project.published}
+                              onClick={() => void toggle(project, { published: !project.published })}
+                            >
+                              <span className={styles.actionCheck} aria-hidden="true">
+                                {project.published ? "✓" : ""}
+                              </span>
+                              Published
+                            </button>
+                            <button
+                              type="button"
+                              className={styles.actionButton}
+                              aria-pressed={project.featured}
+                              onClick={() => void toggle(project, { featured: !project.featured })}
+                            >
+                              <span className={styles.actionCheck} aria-hidden="true">
+                                {project.featured ? "✓" : ""}
+                              </span>
+                              Featured
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
                 );
               })}
             </tbody>
@@ -422,7 +576,7 @@ export function ProjectList({ initial, usedTags, views }: Props) {
         </div>
       ) : (
         <ul className={styles.grid} aria-label="Projects">
-          {rows.map((project) => (
+          {visible.map((project) => (
             <li
               key={project.id}
               ref={(element) => setRowRef(project.id, element)}
