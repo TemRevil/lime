@@ -11,6 +11,7 @@ import {
   SlidersIcon,
   TechStackIcon,
 } from "./SettingsIcons";
+import { McpSettings, type McpSettingsInfo } from "./McpSettings";
 import styles from "./settings.module.css";
 
 const TABS = [
@@ -24,7 +25,7 @@ const TABS = [
 type TabId = (typeof TABS)[number]["id"];
 
 // The tabs that have no controls yet say so plainly, each with its own one-liner.
-const EMPTY: Record<Exclude<TabId, "availability">, { title: string; text: string }> = {
+const EMPTY: Record<Exclude<TabId, "availability" | "mcp">, { title: string; text: string }> = {
   "tech-stack": {
     title: "Nothing to configure yet",
     text: "The stack behind this dashboard is not editable from here yet.",
@@ -36,10 +37,6 @@ const EMPTY: Record<Exclude<TabId, "availability">, { title: string; text: strin
   calendar: {
     title: "No calendar yet",
     text: "Working hours and bookings will live here.",
-  },
-  mcp: {
-    title: "No MCP servers yet",
-    text: "Connected servers and their tools will show up here.",
   },
 };
 
@@ -141,11 +138,11 @@ function subscribeClock(listener: () => void) {
 }
 
 /**
- * Settings, as tabs: Availability (the one with controls - a reachability slider, the live clock and the time zone,
- * both remembered in localStorage), and Tech Stack / Account / Calendar / MCP, which are honest empty states until
- * they have something to configure.
+ * Settings, as tabs: Availability (a reachability slider, the live clock and the time zone, both remembered in
+ * localStorage), MCP (the endpoint, token and connection snippets for Claude - see McpSettings), and Tech Stack /
+ * Account / Calendar, which are honest empty states until they have something to configure.
  */
-export function SettingsView() {
+export function SettingsView({ mcp = { url: "/api/mcp", configured: false } }: { mcp?: McpSettingsInfo }) {
   const [tab, setTab] = useState<TabId>("availability");
   const availability = useSyncExternalStore(subscribeSettings, savedAvailability, () => 75);
   // Both are browser facts, so they start empty on the server and fill in after hydration.
@@ -255,6 +252,10 @@ export function SettingsView() {
               <ChevronDownIcon className={styles.chevron} />
             </label>
           </div>
+        </section>
+      ) : tab === "mcp" ? (
+        <section key="mcp" className={styles.panel} aria-label="MCP settings">
+          <McpSettings url={mcp.url} configured={mcp.configured} />
         </section>
       ) : (
         <section key={tab} className={styles.panel} aria-label={active.label}>

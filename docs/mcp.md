@@ -27,6 +27,12 @@ stays closed — there is no mode where the MCP is open to the internet.
    `{"ok": true, "service": "lime-portfolio-mcp", ...}`. A plain
    `GET /api/mcp` without the token answers `401`.
 
+> **In the dashboard:** `/dashboard/settings` → **MCP tab** has all of this in
+> one panel — this deployment's endpoint URL with a live health check, the
+> token (Reveal & copy, or generate a new one to rotate), copy-ready snippets
+> for Claude.ai / Claude Desktop / Claude Code, and the tool catalogue.
+> The token is only sent to the browser when you click Reveal there.
+
 ## 2. Connect Claude
 
 ### Claude.ai (hosted — uses the deployed URL)

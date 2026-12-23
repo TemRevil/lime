@@ -1,6 +1,10 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { SettingsView } from "./SettingsView";
+
+vi.mock("@/app/dashboard/settings/actions", () => ({
+  revealMcpToken: vi.fn(async () => ({ ok: true, token: "test-token-xyz" })),
+}));
 
 afterEach(() => {
   cleanup();
@@ -33,9 +37,31 @@ describe("SettingsView", () => {
     render(<SettingsView />);
     fireEvent.click(screen.getByRole("button", { name: /Tech Stack/ }));
     expect(screen.getByText("Nothing to configure yet")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /MCP/ }));
-    expect(screen.getByText("No MCP servers yet")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Availability/ }));
     expect(screen.getByRole("heading", { name: "Availability Settings" })).toBeTruthy();
+  });
+
+  it("the MCP tab shows the endpoint, connection snippets and the tool catalogue", async () => {
+    render(<SettingsView mcp={{ url: "https://lime.example/api/mcp", configured: true }} />);
+    fireEvent.click(screen.getByRole("button", { name: /MCP/ }));
+    expect(screen.getByRole("heading", { name: "MCP Server" })).toBeTruthy();
+    expect(screen.getByText("https://lime.example/api/mcp")).toBeTruthy();
+    expect(screen.getByText(/Authorization header/)).toBeTruthy();
+    expect(screen.getByText(/claude_desktop_config\.json/)).toBeTruthy();
+    expect(screen.getByText("list_clients")).toBeTruthy();
+    expect(screen.getByText("create_project")).toBeTruthy();
+    // The token stays hidden until the owner reveals it.
+    expect(screen.queryByText("test-token-xyz")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Reveal & copy" }));
+    expect(await screen.findByText("test-token-xyz")).toBeTruthy();
+    expect(screen.getAllByText(/Bearer test-token-xyz/).length).toBeGreaterThan(0);
+  });
+
+  it("generating a token shows a fresh 64-hex value with install steps", async () => {
+    render(<SettingsView mcp={{ url: "https://lime.example/api/mcp", configured: false }} />);
+    fireEvent.click(screen.getByRole("button", { name: /MCP/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Generate a new one" }));
+    expect(await screen.findByText(/New token generated/)).toBeTruthy();
+    expect(screen.getByLabelText("MCP token").textContent).toMatch(/^[0-9a-f]{64}$/);
   });
 });

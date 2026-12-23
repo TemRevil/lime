@@ -92,6 +92,25 @@ export function ClockIcon({ className }: { className?: string }) {
   );
 }
 
+/** Two overlapping pages, for copy buttons. */
+export function CopyIcon({ className }: { className?: string }) {
+  return (
+    <Svg className={className}>
+      <rect x="9" y="9" width="11" height="11" rx="2" />
+      <path d="M5 15V6a2 2 0 0 1 2-2h9" />
+    </Svg>
+  );
+}
+
+/** A tick, for the copied / connected states. */
+export function CheckIcon({ className }: { className?: string }) {
+  return (
+    <Svg className={className}>
+      <path d="m4.5 12.5 5 5 10-11" />
+    </Svg>
+  );
+}
+
 export function ChevronDownIcon({ className }: { className?: string }) {
   return (
     <Svg className={className}>
