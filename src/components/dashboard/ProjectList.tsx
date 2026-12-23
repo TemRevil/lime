@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import {
@@ -25,6 +25,9 @@ type Props = {
 };
 
 type View = "table" | "cards";
+
+/** The floating row actions, pinned to the ⋮ button's box in viewport coordinates. */
+type OpenMenu = { id: string; top: number; left: number; above: boolean };
 
 /** What the search field matches against: everything a row shows, plus the rest of its identity. */
 function matches(project: Project, needle: string): boolean {
@@ -69,13 +72,15 @@ function TagMarks({ tech }: { tech: string[] }) {
  * Add, edit and delete open as native modal <dialog>s over the list instead of
  * navigating to their own pages. Each dialog morphs out of (and back into) the
  * row that opened it through `shareView`; the row's title (table) or the card
- * itself (cards) is the shared anchor.
+ * itself (cards) is the shared anchor. The table's ⋮ opens a floating panel of
+ * row actions, pinned to the button in viewport coordinates so the table's own
+ * scroll area can never clip it.
  */
 export function ProjectList({ initial, usedTags, views }: Props) {
   const router = useRouter();
   const [view, setView] = useState<View>("table");
   const [query, setQuery] = useState("");
-  const [menuId, setMenuId] = useState<string | null>(null);
+  const [menu, setMenu] = useState<OpenMenu | null>(null);
   const [rows, setRows] = useState(initial);
   const [notice, setNotice] = useState<string | null>(null);
   const [formTarget, setFormTarget] = useState<FormTarget | null>(null);
@@ -90,7 +95,7 @@ export function ProjectList({ initial, usedTags, views }: Props) {
   const deleteDialog = useRef<HTMLDialogElement>(null);
   const deletePanel = useRef<HTMLDivElement>(null);
   const newButton = useRef<HTMLButtonElement>(null);
-  const actionBar = useRef<HTMLDivElement>(null);
+  const actionPanel = useRef<HTMLDivElement>(null);
   const rowRefs = useRef(new Map<string, HTMLElement>());
   const handleRefs = useRef(new Map<string, HTMLElement>());
 
@@ -115,30 +120,35 @@ export function ProjectList({ initial, usedTags, views }: Props) {
     return () => clearTimeout(timer);
   }, [notice]);
 
-  // The row actions close on Escape or on a click anywhere outside them.
+  // The floating row actions close on Escape, an outside click, scroll or resize.
   useEffect(() => {
-    if (!menuId) return;
-    actionBar.current?.querySelector<HTMLElement>("a, button")?.focus();
+    if (!menu) return;
+    actionPanel.current?.querySelector<HTMLElement>("a, button")?.focus({ preventScroll: true });
+    const close = () => setMenu(null);
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target;
       if (target instanceof Element && target.closest("[data-project-menu]")) return;
-      setMenuId(null);
+      setMenu(null);
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      setMenuId(null);
+      setMenu(null);
       const opener = [...document.querySelectorAll<HTMLElement>("[data-menu-button]")].find(
-        (element) => element.dataset.menuButton === menuId,
+        (element) => element.dataset.menuButton === menu.id,
       );
       opener?.focus();
     };
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
     return () => {
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
       document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [menuId]);
+  }, [menu]);
 
   function setRowRef(id: string, element: HTMLElement | null) {
     if (element) rowRefs.current.set(id, element);
@@ -299,6 +309,17 @@ export function ProjectList({ initial, usedTags, views }: Props) {
     requestAnimationFrame(() => handleRefs.current.get(id)?.focus());
   }
 
+  /** Open the action panel under the ⋮ (above it when the viewport bottom is close). */
+  function toggleMenu(button: HTMLElement, id: string) {
+    if (menu?.id === id) {
+      setMenu(null);
+      return;
+    }
+    const rect = button.getBoundingClientRect();
+    const above = window.innerHeight - rect.bottom < 300;
+    setMenu({ id, top: above ? rect.top - 6 : rect.bottom + 6, left: rect.right, above });
+  }
+
   /** The ⠿ grip shared by both views: mouse drag plus arrow keys. */
   function dragHandle(project: Project, className: string) {
     return (
@@ -439,87 +460,83 @@ export function ProjectList({ initial, usedTags, views }: Props) {
               {visible.map((project) => {
                 const count = views[project.id] ?? 0;
                 const orderIndex = rows.findIndex((row) => row.id === project.id);
-                const open = menuId === project.id;
+                const open = menu?.id === project.id ? menu : null;
                 return (
-                  <Fragment key={project.id}>
-                    <tr className={styles.row} {...dragRowProps(project)}>
-                      <td className={styles.cellHandle}>
-                        <div className={styles.rowOrder}>
-                          {dragHandle(project, styles.rowHandle)}
+                  <tr key={project.id} className={styles.row} {...dragRowProps(project)}>
+                    <td className={styles.cellHandle}>
+                      <div className={styles.rowOrder}>
+                        {dragHandle(project, styles.rowHandle)}
+                        <button
+                          type="button"
+                          className={styles.orderButton}
+                          aria-label={`Move ${project.title} up`}
+                          disabled={orderIndex <= 0}
+                          onClick={() => void moveBy(project.id, -1)}
+                        >
+                          ↑
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.orderButton}
+                          aria-label={`Move ${project.title} down`}
+                          disabled={orderIndex < 0 || orderIndex >= rows.length - 1}
+                          onClick={() => void moveBy(project.id, 1)}
+                        >
+                          ↓
+                        </button>
+                      </div>
+                    </td>
+                    <td>
+                      <div className={styles.projectCell}>
+                        <ProjectIcon category={project.category} className={styles.projectIcon} />
+                        <div className={styles.projectText}>
                           <button
+                            ref={(element) => setRowRef(project.id, element)}
                             type="button"
-                            className={styles.orderButton}
-                            aria-label={`Move ${project.title} up`}
-                            disabled={orderIndex <= 0}
-                            onClick={() => void moveBy(project.id, -1)}
+                            className={styles.rowTitle}
+                            onClick={() => openForm({ project })}
                           >
-                            ↑
+                            {project.title}
                           </button>
-                          <button
-                            type="button"
-                            className={styles.orderButton}
-                            aria-label={`Move ${project.title} down`}
-                            disabled={orderIndex < 0 || orderIndex >= rows.length - 1}
-                            onClick={() => void moveBy(project.id, 1)}
-                          >
-                            ↓
-                          </button>
+                          <span className={styles.rowMeta}>
+                            <span className={styles.rowTagline}>{project.tagline || project.slug}</span>
+                            {project.published ? null : <span className={styles.miniBadge}>Draft</span>}
+                            {project.featured ? <span className={styles.miniBadge}>Featured</span> : null}
+                          </span>
                         </div>
-                      </td>
-                      <td>
-                        <div className={styles.projectCell}>
-                          <ProjectIcon category={project.category} className={styles.projectIcon} />
-                          <div className={styles.projectText}>
-                            <button
-                              ref={(element) => setRowRef(project.id, element)}
-                              type="button"
-                              className={styles.rowTitle}
-                              onClick={() => openForm({ project })}
-                            >
-                              {project.title}
-                            </button>
-                            <span className={styles.rowMeta}>
-                              <span className={styles.rowTagline}>{project.tagline || project.slug}</span>
-                              {project.published ? null : <span className={styles.miniBadge}>Draft</span>}
-                              {project.featured ? <span className={styles.miniBadge}>Featured</span> : null}
-                            </span>
-                          </div>
-                        </div>
-                      </td>
-                      <td>
-                        <TagMarks tech={project.tech} />
-                      </td>
-                      <td>
-                        <span className={styles.views} title={`${count} ${count === 1 ? "view" : "views"}`}>
-                          <EyeIcon className={styles.viewsIcon} />
-                          {formatViews(count)}
-                        </span>
-                      </td>
-                      <td className={styles.cellActions}>
-                        <div className={styles.menuWrap} data-project-menu>
-                          <button
-                            type="button"
-                            className={styles.menuButton}
-                            aria-label={`Actions for ${project.title}`}
-                            aria-expanded={open}
-                            aria-controls={`actions-${project.id}`}
-                            data-menu-button={project.id}
-                            onClick={() => setMenuId(open ? null : project.id)}
-                          >
-                            ⋮
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                    {open && (
-                      <tr className={styles.actionRow} data-project-menu>
-                        <td colSpan={5}>
+                      </div>
+                    </td>
+                    <td>
+                      <TagMarks tech={project.tech} />
+                    </td>
+                    <td>
+                      <span className={styles.views} title={`${count} ${count === 1 ? "view" : "views"}`}>
+                        <EyeIcon className={styles.viewsIcon} />
+                        {formatViews(count)}
+                      </span>
+                    </td>
+                    <td className={styles.cellActions}>
+                      <div className={styles.menuWrap} data-project-menu>
+                        <button
+                          type="button"
+                          className={styles.menuButton}
+                          aria-label={`Actions for ${project.title}`}
+                          aria-expanded={open !== null}
+                          aria-controls={`actions-${project.id}`}
+                          data-menu-button={project.id}
+                          onClick={(event) => toggleMenu(event.currentTarget, project.id)}
+                        >
+                          ⋮
+                        </button>
+                        {open && (
                           <div
                             id={`actions-${project.id}`}
-                            ref={actionBar}
+                            ref={actionPanel}
                             role="group"
                             aria-label={`Actions for ${project.title}`}
                             className={styles.actionMenu}
+                            data-above={open.above}
+                            style={{ top: open.top, left: open.left }}
                           >
                             <a
                               className={styles.actionItem}
@@ -533,7 +550,7 @@ export function ProjectList({ initial, usedTags, views }: Props) {
                               type="button"
                               className={styles.actionItem}
                               onClick={() => {
-                                setMenuId(null);
+                                setMenu(null);
                                 openForm({ project });
                               }}
                             >
@@ -583,17 +600,17 @@ export function ProjectList({ initial, usedTags, views }: Props) {
                               type="button"
                               className={`${styles.actionItem} ${styles.actionDanger}`}
                               onClick={() => {
-                                setMenuId(null);
+                                setMenu(null);
                                 openDelete(project);
                               }}
                             >
                               <TrashIcon className={styles.actionIcon} /> Remove
                             </button>
                           </div>
-                        </td>
-                      </tr>
-                    )}
-                  </Fragment>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
                 );
               })}
             </tbody>

@@ -537,22 +537,35 @@
   background: color-mix(in srgb, var(--ink) 8%, transparent);
 }
 
-.actionRow td {
-  padding: 4px 14px 12px;
-  border-top: 0;
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-}
-
+/* The action panel floats: fixed to the ⋮ in viewport coordinates, so the table's own scroll area cannot clip it. */
 .actionMenu {
+  position: fixed;
+  z-index: 50;
   display: grid;
   width: max-content;
   min-width: 200px;
-  margin-inline-start: auto;
   padding: 6px;
   border: 1.5px solid var(--ink);
   border-radius: 14px;
   background: var(--bg);
   box-shadow: 0 14px 30px color-mix(in srgb, var(--ink) 16%, transparent);
+  transform: translateX(-100%);
+}
+
+.actionMenu[data-above="true"] {
+  transform: translate(-100%, -100%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .actionMenu {
+    animation: menu-fade 120ms ease-out;
+  }
+}
+
+@keyframes menu-fade {
+  from {
+    opacity: 0;
+  }
 }
 
 .actionItem {
