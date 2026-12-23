@@ -249,9 +249,10 @@ test.describe("the dashboard aside", () => {
     await page.goto("/dashboard");
     const aside = page.getByRole("complementary", { name: "Dashboard" });
     const nav = aside.getByRole("navigation", { name: "Dashboard sections" });
-    // Projects is the one entry with a page behind it, so it is a link; the rest are section buttons.
-    await expect(nav.getByRole("button")).toHaveText(["Sections", "Tags", "Calendar", "Settings"]);
+    // Projects and Tags have pages behind them, so they are links; the rest are section buttons.
+    await expect(nav.getByRole("button")).toHaveText(["Sections", "Calendar", "Settings"]);
     await expect(nav.getByRole("link", { name: "Projects" })).toHaveAttribute("href", "/dashboard/projects");
+    await expect(nav.getByRole("link", { name: "Tags" })).toHaveAttribute("href", "/dashboard/tags");
     await expect(aside.locator("> div").last().getByRole("button").last()).toHaveAttribute("aria-label", "Log out");
 
     const b = await panelBox(page);
@@ -285,8 +286,9 @@ test.describe("the dashboard aside", () => {
     await page.goto("/dashboard");
     const nav = page.getByRole("navigation", { name: "Dashboard sections" });
     await expect(nav.getByRole("button", { name: "Sections" })).toHaveAttribute("aria-current", "page");
-    await nav.getByRole("button", { name: "Tags" }).click();
-    await expect(nav.getByRole("button", { name: "Tags" })).toHaveAttribute("aria-current", "page");
+    await nav.getByRole("link", { name: "Tags" }).click();
+    await expect(page).toHaveURL(/\/dashboard\/tags$/);
+    await expect(nav.getByRole("link", { name: "Tags" })).toHaveAttribute("aria-current", "page");
     await expect(nav.getByRole("button", { name: "Sections" })).not.toHaveAttribute("aria-current", "page");
   });
 

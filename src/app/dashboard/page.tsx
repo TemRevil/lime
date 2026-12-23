@@ -14,10 +14,13 @@ async function DashboardHome() {
     <DashboardGate>
       <div className={styles.shell}>
         <h1 className={styles.title}>Dashboard</h1>
-        <p className={styles.sub}>Projects are the first section wired up.</p>
-        <p style={{ marginTop: 20 }}>
+        <p className={styles.sub}>Projects and tags are wired up so far.</p>
+        <p style={{ marginTop: 20, display: "flex", flexWrap: "wrap", gap: 10 }}>
           <Link href="/dashboard/projects" className={styles.primary}>
             Open projects
+          </Link>
+          <Link href="/dashboard/tags" className={styles.ghost}>
+            Open tags
           </Link>
         </p>
       </div>

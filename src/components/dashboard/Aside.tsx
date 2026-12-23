@@ -17,11 +17,11 @@ const PIN = 1.4; // how long the nub stays in view after a press, s
 const SMOOTH = 24; // how far the liquid neck reaches where the nub meets the panel, px
 
 const NAV = [
-  { id: "sections", label: "Sections", icon: icons.sections },
-  { id: "projects", label: "Projects", icon: icons.projects },
-  { id: "tags", label: "Tags", icon: icons.tags },
-  { id: "calendar", label: "Calendar", icon: icons.calendar },
-  { id: "settings", label: "Settings", icon: icons.settings },
+  { id: "sections", label: "Sections", icon: icons.sections, href: null },
+  { id: "projects", label: "Projects", icon: icons.projects, href: "/dashboard/projects" },
+  { id: "tags", label: "Tags", icon: icons.tags, href: "/dashboard/tags" },
+  { id: "calendar", label: "Calendar", icon: icons.calendar, href: null },
+  { id: "settings", label: "Settings", icon: icons.settings, href: null },
 ] as const;
 
 const toPoints = (pts: [number, number][]) => pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
@@ -37,8 +37,12 @@ export function Aside() {
   const [open, setOpen] = useState(true);
   const pathname = usePathname();
   const [current, setCurrent] = useState<(typeof NAV)[number]["id"]>("sections");
-  const isActive = (id: (typeof NAV)[number]["id"]) =>
-    id === "projects" ? pathname.startsWith("/dashboard/projects") : current === id && !pathname.startsWith("/dashboard/projects");
+  // A routed entry is active from the path; the others are local picks, active only off every routed page.
+  const isActive = (id: (typeof NAV)[number]["id"]) => {
+    const item = NAV.find((entry) => entry.id === id);
+    if (item?.href) return pathname.startsWith(item.href);
+    return current === id && !NAV.some((entry) => entry.href && pathname.startsWith(entry.href));
+  };
   const panel = useRef<HTMLElement>(null);
   const glass = useRef<HTMLDivElement>(null);
   const handle = useRef<HTMLButtonElement>(null);
@@ -222,10 +226,10 @@ export function Aside() {
       <div className={styles.content}>
         <nav aria-label="Dashboard sections" className={styles.nav}>
           {NAV.map((n) =>
-            n.id === "projects" ? (
+            n.href ? (
               <Link
                 key={n.id}
-                href="/dashboard/projects"
+                href={n.href}
                 className={styles.item}
                 aria-label={n.label}
                 aria-current={isActive(n.id) ? "page" : undefined}
