@@ -2,9 +2,9 @@ import "server-only";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 /**
- * Dashboard DB client: the server-only Supabase secret (service role) key.
+ * The owner's DB client (MCP tools, bookings, counters): the server-only Supabase secret (service role) key.
  *
- * The secret key bypasses RLS, so the dashboard can read drafts, write rows and
+ * The secret key bypasses RLS, so the server can read drafts, write rows and
  * upload images without any owner header. The browser only ever gets the
  * publishable key, and public pages see published rows alone.
  * Server-only by construction: never import it from client code.

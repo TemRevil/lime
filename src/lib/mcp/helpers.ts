@@ -83,8 +83,8 @@ export type ProjectPatch = Partial<ProjectInput>;
 /**
  * A create means "only the fields worth typing": title/tagline/tech are the
  * caller's job, the slug is derived from the title when it is not given, and
- * the rest falls back to the dashboard form's empty values. The result is a
- * full `ProjectInput`, ready for the same schema the dashboard validates with.
+ * the rest falls back to the empty values. The result is a
+ * full `ProjectInput`, ready for `projectInputSchema`.
  */
 export function projectInputFromCreate(patch: ProjectPatch & { title: string }): ProjectInput {
   const merged: ProjectInput = { ...emptyProjectInput, ...stripUndefined(patch) };

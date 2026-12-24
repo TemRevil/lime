@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-/** The portfolio's booking page: the free slots of the next two weeks, from the dashboard's calendar. */
+/** The portfolio's booking page: the free slots of the next two weeks, from the saved working hours. */
 async function BookPage() {
   // Free slots start from now, so the page is request-time only.
   await connection();

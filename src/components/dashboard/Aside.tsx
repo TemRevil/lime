@@ -1,8 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { DROP, dropTarget, type Box } from "@/lib/drop";
 import { glassOutline } from "@/lib/glass";
 import { INTENT, intent } from "@/lib/intent";
@@ -17,13 +15,11 @@ const PIN = 1.4; // how long the nub stays in view after a press, s
 const SMOOTH = 24; // how far the liquid neck reaches where the nub meets the panel, px
 
 const NAV = [
-  { id: "sections", label: "Sections", icon: icons.sections, href: null },
-  { id: "projects", label: "Projects", icon: icons.projects, href: "/dashboard/projects" },
-  { id: "tags", label: "Tags", icon: icons.tags, href: "/dashboard/tags" },
-  { id: "audience", label: "Audience", icon: icons.audience, href: "/dashboard/audience" },
-  { id: "analytics", label: "Analytics", icon: icons.analytics, href: "/dashboard/analytics" },
-  { id: "calendar", label: "Calendar", icon: icons.calendar, href: "/dashboard/calendar" },
-  { id: "settings", label: "Settings", icon: icons.settings, href: "/dashboard/settings" },
+  { id: "sections", label: "Sections", icon: icons.sections },
+  { id: "projects", label: "Projects", icon: icons.projects },
+  { id: "tags", label: "Tags", icon: icons.tags },
+  { id: "calendar", label: "Calendar", icon: icons.calendar },
+  { id: "settings", label: "Settings", icon: icons.settings },
 ] as const;
 
 const toPoints = (pts: [number, number][]) => pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
@@ -37,14 +33,7 @@ const toPoints = (pts: [number, number][]) => pts.map(([x, y]) => `${x.toFixed(1
  */
 export function Aside() {
   const [open, setOpen] = useState(true);
-  const pathname = usePathname();
   const [current, setCurrent] = useState<(typeof NAV)[number]["id"]>("sections");
-  // A routed entry is active from the path; the others are local picks, active only off every routed page.
-  const isActive = (id: (typeof NAV)[number]["id"]) => {
-    const item = NAV.find((entry) => entry.id === id);
-    if (item?.href) return pathname.startsWith(item.href);
-    return current === id && !NAV.some((entry) => entry.href && pathname.startsWith(entry.href));
-  };
   const panel = useRef<HTMLElement>(null);
   const glass = useRef<HTMLDivElement>(null);
   const handle = useRef<HTMLButtonElement>(null);
@@ -227,34 +216,24 @@ export function Aside() {
       </svg>
       <div className={styles.content}>
         <nav aria-label="Dashboard sections" className={styles.nav}>
-          {NAV.map((n) =>
-            n.href ? (
-              <Link
-                key={n.id}
-                href={n.href}
-                className={styles.item}
-                aria-label={n.label}
-                aria-current={isActive(n.id) ? "page" : undefined}
-                onClick={() => setCurrent(n.id)}
-              >
-                <span className={styles.icon}>{n.icon}</span>
-                <span className={styles.label}>{n.label}</span>
-              </Link>
-            ) : (
-              <button
-                key={n.id}
-                type="button"
-                className={styles.item}
-                aria-label={n.label}
-                aria-current={isActive(n.id) ? "page" : undefined}
-                onClick={() => setCurrent(n.id)}
-              >
-                <span className={styles.icon}>{n.icon}</span>
-                <span className={styles.label}>{n.label}</span>
-              </button>
-            ),
-          )}
+          {NAV.map((n) => (
+            <button
+              key={n.id}
+              type="button"
+              className={styles.item}
+              aria-label={n.label}
+              aria-current={current === n.id ? "page" : undefined}
+              onClick={() => setCurrent(n.id)}
+            >
+              <span className={styles.icon}>{n.icon}</span>
+              <span className={styles.label}>{n.label}</span>
+            </button>
+          ))}
         </nav>
+        <button type="button" className={`${styles.item} ${styles.logout}`} aria-label="Log out">
+          <span className={styles.icon}>{icons.logout}</span>
+          <span className={styles.label}>Log out</span>
+        </button>
       </div>
       <button
         ref={handle}

@@ -1,12 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  bucketViewport,
-  buildSessions,
-  countBy,
-  formatDuration,
-  sectionTime,
-  type AudienceRow,
-} from "./audience";
+import { bucketViewport, countBy, sectionTime, type AudienceRow } from "./audience";
 
 const row = (over: Partial<AudienceRow>): AudienceRow => ({
   path: "/",
@@ -61,40 +54,5 @@ describe("sectionTime", () => {
       { label: "about", count: 5000 },
       { label: "stack", count: 0 },
     ]);
-  });
-});
-
-describe("formatDuration", () => {
-  it("reads seconds, then minutes, then hours", () => {
-    expect(formatDuration(0)).toBe("0 s");
-    expect(formatDuration(4200)).toBe("4 s");
-    expect(formatDuration(65_000)).toBe("1 m 5 s");
-    expect(formatDuration(3_600_000)).toBe("1 h 0 m");
-  });
-
-  it("never goes negative", () => {
-    expect(formatDuration(-50)).toBe("0 s");
-  });
-});
-
-const visit = (id: string, at: string) => row({ session_id: id, path: "/", created_at: at });
-
-describe("buildSessions", () => {
-  it("groups a visitor's events in order, newest session first", () => {
-    const sessions = buildSessions([
-      visit("s1", "2026-12-23T10:00:00Z"),
-      row({ session_id: "s1", section: "about", dwell_ms: 5000, created_at: "2026-12-23T10:00:01Z" }),
-      visit("s2", "2026-12-23T11:00:00Z"),
-      visit("s0-old", "2026-12-20T11:00:00Z"),
-      row({ session_id: null, path: "/untied" }),
-    ]);
-    expect(sessions.map((s) => s.id)).toEqual(["s2", "s1", "s0-old"]);
-    expect(sessions[1].events.map((e) => e.label)).toEqual(["Opened /", "about · 5 s"]);
-  });
-
-  it("takes at most limit", () => {
-    const rows = Array.from({ length: 9 }, (_, i) => visit(`s${i}`, `2026-12-23T10:0${i}:00Z`));
-    expect(buildSessions(rows, 3)).toHaveLength(3);
-    expect(buildSessions(rows, 3)[0].id).toBe("s8");
   });
 });

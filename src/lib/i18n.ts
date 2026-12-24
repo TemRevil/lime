@@ -234,7 +234,7 @@ export const UI: Record<Locale, UiStrings> = {
 /**
  * The Arabic counterpart of the English content, kept in step with it by hand.
  *
- * A project entry's `slug` must be the same slug its dashboard row has: that is
+ * A project entry's `slug` must be the same slug its `projects` row has: that is
  * what pairs `/projects/<slug>` with `/ar/projects/<slug>` and lets the language
  * switch stay on the same project. The cover URL is copied by hand too, since
  * `/ar` never reads the database. Tech names stay Latin: they are proper nouns,

@@ -2,14 +2,12 @@ import type { UiStrings } from "@/lib/i18n";
 
 /**
  * The project page's chapters: which exist for a project, and what each is
- * called. One source of truth, because the page builds them and the
- * dashboard's preview lists them - two copies had already drifted apart.
+ * called. One source of truth for the page and its anchor list.
  *
  * Exactly six, in the reference case-study order: overview, problem,
  * solution, mobile, stack, screens. Features, the result line and learnings
  * stay in the database but no longer render on the page, so they no longer
- * open a chapter here either (the dashboard preview must not promise a
- * chapter the page will not show).
+ * open a chapter here either.
  */
 export const CHAPTER_KEYS = ["overview", "problem", "solution", "mobile", "stack", "screens"] as const;
 

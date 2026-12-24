@@ -12,7 +12,7 @@ function badRequest() {
  * session id; `SectionDwell` posts which section was on screen and for how
  * long. The country comes from the host's geo header here, as a two-letter
  * code - the IP is never read or stored. `visitor_events` has no policy for the
- * public keys, so only the dashboard's secret key can read the rows back.
+ * public keys, so only the server's secret key can read the rows back.
  */
 export async function POST(request: Request) {
   let body: unknown = null;

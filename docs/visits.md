@@ -1,13 +1,13 @@
-# Dashboard audience
+# Visits
 
-`/dashboard/audience` reads the anonymous visits the site records: who came,
-in which language, from which country, on what screen size, which sections held
-them the longest, and the latest visitor timelines.
+The site records anonymous visits: which pages, in which language, from which
+country, on what screen size, and which sections held people the longest. The MCP
+tools `get_audience`, `get_analytics` and `get_overview` read them (`docs/mcp.md`).
 
 ## What is recorded
 
 One row per event in `visitor_events` (RLS on, no policies - the public keys can
-never read it, only the dashboard's secret key can):
+never read it, only the server's secret key can):
 
 | Event | Sent by | Columns |
 | --- | --- | --- |
@@ -28,10 +28,10 @@ never read it, only the dashboard's secret key can):
 
 ## Retention
 
-Raw events are kept **90 days**: the audience page calls `rollup_visits(90)`
+Raw events are kept **90 days**: `get_audience` calls `rollup_visits(90)`
 first, which folds older rows into `visitor_daily` (daily totals, kept forever)
-and deletes them. The rollup is a SQL function, so it can also be scheduled with
-pg_cron instead.
+and deletes them. Nothing else runs it, so schedule it with pg_cron if the tool is
+not used regularly.
 
 ## Setup
 
@@ -40,8 +40,7 @@ Apply, in order:
 1. `supabase/migrations/20261223130000_visitor_events.sql`
 2. `supabase/migrations/20261223140000_visitor_sessions.sql`
 
-The same environment variables as the projects dashboard are enough
-(`docs/dashboard-projects.md`).
+The environment variables in `docs/projects.md` are enough.
 
 ## Privacy in one line
 
@@ -50,11 +49,9 @@ deleted after 90 days.
 
 ## Troubleshooting
 
-- **"Audience needs the `visitor_events` migration"**: apply the two migrations
+- **"visitor_events table missing or unreadable"**: apply the two migrations
   above.
 - **A visitor has no country**: the host is not sending a geo header (local
   development always shows none).
-- **A visitor has no timeline**: sessions are grouped by the tab's session id;
-  a browser with storage disabled still counts visits, just as separate ones.
-- **A section shows "no time"**: the dwell was reported without a usable
+- **A section shows 0 ms**: the dwell was reported without a usable
   duration (for example the tab closed mid-section).

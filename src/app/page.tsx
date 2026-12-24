@@ -24,8 +24,8 @@ export default function Home() {
 async function Portfolio() {
   await connection();
 
-  // About and stack still come from `entries`; projects come from the dashboard's
-  // published `projects` table (the same tables' unpublished drafts never reach the public key).
+  // About and stack still come from `entries`; projects come from the
+  // published rows of the `projects` table (its unpublished drafts never reach the public key).
   let content: Content;
   let published: ProjectSummaryRecord[];
   try {

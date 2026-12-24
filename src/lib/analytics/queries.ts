@@ -28,7 +28,7 @@ export async function getVisitDayRows(
   return (data ?? []) as { viewed_on: string }[];
 }
 
-/** Project views per day per project for the last `days` days, for the overview and analytics. */
+/** Project views per day per project for the last `days` days. */
 export async function getProjectViewRows(
   days: number,
   today: Date = new Date(),
@@ -45,7 +45,7 @@ export async function getProjectViewRows(
 const AUDIENCE_COLUMNS =
   "path, lang, country, viewport_width, viewport_height, section, dwell_ms, session_id, created_at";
 
-/** The visitor_events rows of the last `days` days, oldest first, for the audience page. */
+/** The visitor_events rows of the last `days` days, oldest first. */
 export async function getAudienceRows(days: number, today: Date = new Date()): Promise<AudienceRow[]> {
   const { data, error } = await supabaseDashboard()
     .from("visitor_events")

@@ -20,8 +20,8 @@ function dayOf(value: string): string {
 /**
  * The last `days` days ending at `today`, oldest first, every day present.
  *
- * Days are counted in UTC so the chart is the same whatever timezone the
- * dashboard is opened in; `viewed_on` is a plain date from Postgres.
+ * Days are counted in UTC so the counts are the same whatever timezone they
+ * are read in; `viewed_on` is a plain date from Postgres.
  */
 function series(byDay: Map<string, number>, days: number, today: Date): DayCount[] {
   if (!Number.isFinite(days) || days < 1) return [];

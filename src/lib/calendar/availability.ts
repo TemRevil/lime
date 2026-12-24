@@ -1,32 +1,21 @@
 /**
- * Working hours, day offs and the month grid, as pure calendar math.
+ * Working hours and day offs, as pure calendar math.
  *
  * A week is seven entries, index 0 = Sunday, each `{ start, end }` ("HH:MM") or
  * null for a day off. Days are plain `YYYY-MM-DD` strings, counted in UTC so
- * the dashboard and the tests always agree.
+ * the server and the tests always agree.
  */
 
 export type DayHours = { start: string; end: string } | null;
 export type WeekHours = DayHours[];
 
-/** The calendar's saved settings, as the page, the editor and the booking page use them. */
+/** The calendar's saved settings, as the MCP tools and the booking page use them. */
 export type Availability = {
   timezone: string;
   slotMinutes: number;
   hours: WeekHours;
   daysOff: string[];
 };
-
-export const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
-export const WEEKDAY_NAMES = [
-  "Sunday",
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
-] as const;
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -84,27 +73,9 @@ export function weekdayOf(day: string): number {
   return Number.isNaN(date.getTime()) ? -1 : date.getUTCDay();
 }
 
-/** Six weeks (42 cells) from Sunday, `null` where the month is not: a grid that never changes height. */
-export function monthGrid(year: number, month: number): (string | null)[] {
-  const lead = new Date(Date.UTC(year, month, 1)).getUTCDay();
-  const days = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-  const cells: (string | null)[] = Array.from({ length: 42 }, () => null);
-  for (let date = 1; date <= days; date++) {
-    cells[lead + date - 1] = new Date(Date.UTC(year, month, date)).toISOString().slice(0, 10);
-  }
-  return cells;
-}
-
-/** Whether a day is a working day: it has hours that weekday and is not a day off. */
-export function isWorkingDay(week: WeekHours, daysOff: readonly string[], day: string): boolean {
-  const weekday = weekdayOf(day);
-  if (weekday < 0 || daysOff.includes(day)) return false;
-  return week[weekday] !== null;
-}
-
 export type AvailabilityInput = { timezone: string; slotMinutes: number; hours: WeekHours };
 
-/** Validates what the editor sent: a real timezone name, a slot 10-240 minutes, a parsed week. */
+/** Validates the hours sent in: a real timezone name, a slot 10-240 minutes, a parsed week. */
 export function normalizeAvailability(input: unknown): AvailabilityInput {
   const raw = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
   const timezone =

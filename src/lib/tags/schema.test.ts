@@ -1,14 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyTagInput, normalizeTagInput, tagInputSchema, tagToInput, type Tag } from "./schema";
-
-const row: Tag = {
-  id: "t1",
-  name: "Next.js",
-  color: "#c7d8f5",
-  sort_order: 0,
-  created_at: "2026-01-01T00:00:00Z",
-  updated_at: "2026-01-01T00:00:00Z",
-};
+import { normalizeTagInput, tagInputSchema } from "./schema";
 
 describe("tags schema", () => {
   it("accepts a name and a six-digit hex color", () => {
@@ -17,7 +8,7 @@ describe("tags schema", () => {
   });
 
   it("rejects an empty name", () => {
-    const result = tagInputSchema.safeParse({ ...emptyTagInput, name: "   " });
+    const result = tagInputSchema.safeParse({ name: "   ", color: "#cdff41" });
     expect(result.success).toBe(false);
     if (!result.success) expect(result.error.issues[0].message).toBe("Give the tag a name");
   });
@@ -33,9 +24,5 @@ describe("tags schema", () => {
       name: "Next.js",
       color: "#c7d8f5",
     });
-  });
-
-  it("maps a row back to the form's input", () => {
-    expect(tagToInput(row)).toEqual({ name: "Next.js", color: "#c7d8f5" });
   });
 });

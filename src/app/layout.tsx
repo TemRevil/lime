@@ -19,7 +19,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${interTight.variable} ${spaceGrotesk.variable}`}>
       {/* Browser extensions (e.g. Grammarly) add data-* attributes to <body> before hydration. */}
       <body suppressHydrationWarning>
-        {/* usePathname inside SkipLink is unknown only on dynamic routes (e.g. dashboard edit): stream it there, prerender it elsewhere. */}
+        {/* usePathname inside SkipLink is unknown only on dynamic routes (e.g. a project page): stream it there, prerender it elsewhere. */}
         <Suspense fallback={null}>
           <SkipLink />
         </Suspense>

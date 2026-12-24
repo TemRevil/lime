@@ -16,7 +16,7 @@ export type Booking = {
 const COLUMNS = "id, name, email, note, starts_at, ends_at, status, created_at";
 
 /**
- * Bookings from `from` on, soonest first, for the dashboard list.
+ * Bookings from `from` on, soonest first.
  *
  * `bookings` has no policy for the public keys, so this read needs the
  * server-only secret key; names and emails never reach the public site.

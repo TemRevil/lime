@@ -18,8 +18,8 @@ const MAX_WAITING_PER_EMAIL = 3;
  * Public and unauthenticated, so it trusts nothing: the form is validated
  * (`normalizeBookingRequest`, honeypot included), and the slot must be one of
  * the free slots the page would show right now - recomputed here, so a stale or
- * forged time is refused. The booking lands as `pending`; the dashboard
- * confirms it.
+ * forged time is refused. The booking lands as `pending`; the
+ * owner confirms it through the MCP tools (docs/mcp.md).
  */
 export async function requestBooking(input: unknown): Promise<BookingResult> {
   try {
@@ -65,7 +65,6 @@ export async function requestBooking(input: unknown): Promise<BookingResult> {
     }
 
     revalidatePath("/book");
-    revalidatePath("/dashboard/calendar");
     return { ok: true };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "Could not send the request" };

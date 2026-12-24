@@ -9,8 +9,8 @@ import { createMcpServer } from "@/lib/mcp/server";
  * Locked by a bearer token: set MCP_TOKEN in the deployment's environment
  * (Vercel → Settings → Environment Variables) to a long random string, and
  * present it as `Authorization: Bearer <token>` (or `x-mcp-token`). With no
- * token configured the endpoint fails closed (503) rather than exposing the
- * dashboard's secret Supabase key to whoever finds the URL. See docs/mcp.md.
+ * token configured the endpoint fails closed (503) rather than exposing what
+ * the secret Supabase key can do to whoever finds the URL. See docs/mcp.md.
  *
  * `GET /api/mcp?health=1` answers without a token so the setup can be probed
  * from a browser; it reveals nothing but the service name.

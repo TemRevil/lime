@@ -12,7 +12,7 @@ function isAudience(path: string): boolean {
 }
 
 /**
- * Counts one visit per page and tab session, for the dashboard's audience
+ * Counts one visit per page and tab session, for the audience
  * numbers. Renders nothing; failures are ignored (a counter never breaks a page).
  *
  * It sends only what the plan allows: the path, the viewport size and the

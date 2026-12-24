@@ -4,7 +4,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { countBy, bucketViewport, sectionTime } from "@/lib/analytics/audience";
-import { getAudienceRows, getProjectViewRows, getVisitDayRows } from "@/lib/analytics/queries";
+import { getAudienceRows, getProjectViewRows, getVisitDayRows, rollupVisits } from "@/lib/analytics/queries";
 import { countVisitsByDay, sumViewsByDay } from "@/lib/analytics/visits";
 import { getBookings, type Booking } from "@/lib/bookings/queries";
 import { hoursToRecord, normalizeAvailability, parseHours, weekdayOf } from "@/lib/calendar/availability";
@@ -30,12 +30,11 @@ import { normalizeTagInput, type TagInput } from "@/lib/tags/schema";
 import { groupClients, projectInputFromCreate, projectInputFromPatch } from "./helpers";
 
 /**
- * The Lime dashboard as MCP tools, served at `/api/mcp` (see
+ * The portfolio's content as MCP tools, served at `/api/mcp` (see
  * `src/app/api/mcp/route.ts` and `docs/mcp.md`).
  *
- * Everything runs with the server-only Supabase secret key, exactly like the
- * dashboard's server actions, and writes go through the same zod schemas and
- * normalizers, so what Claude saves here is what `/dashboard` would save.
+ * Everything runs with the server-only Supabase secret key, and writes go through
+ * the zod schemas and normalizers in `lib/`.
  * Edits are patches: send only the fields that change. Deletes and bulk
  * deletes require `confirm: true`, so a stray tool call cannot remove work.
  */
@@ -53,7 +52,7 @@ function json(data: unknown): JsonResult {
 function failure(error: unknown): JsonResult {
   const message = error instanceof Error ? error.message : "Something went wrong";
   const hint = /does not exist|42P01|schema cache/i.test(message)
-    ? " A table may be missing: apply the migrations in supabase/migrations (see docs/dashboard-*.md), then retry."
+    ? " A table may be missing: apply the migrations in supabase/migrations (see docs/projects.md, docs/visits.md, docs/bookings.md), then retry."
     : "";
   return { content: [{ type: "text", text: `Error: ${message}.${hint}` }], isError: true };
 }
@@ -187,7 +186,7 @@ export function createMcpServer(): McpServer {
     { name: "lime-portfolio", version: "1.0.0" },
     {
       instructions:
-        "Manage the Lime portfolio dashboard: projects (add/edit/remove/publish/reorder), " +
+        "Manage the Lime portfolio: projects (add/edit/remove/publish/reorder), " +
         "booking clients (list, confirm, cancel), tags, calendar availability, images and analytics. " +
         "Project edits are patches - send only changed fields, identifying the project by `id` or `current_slug`. " +
         "Publishing a project requires a cover_url. Deletes require confirm:true. " +
@@ -215,7 +214,7 @@ export function createMcpServer(): McpServer {
 
   // ---- Overview -----------------------------------------------------------
 
-  tool("get_overview", "Dashboard summary: project counts, total views, pending/upcoming bookings, tags, recent visits.", undefined, readOnly, async () => {
+  tool("get_overview", "Summary: project counts, total views, pending/upcoming bookings, tags, recent visits.", undefined, readOnly, async () => {
     const now = new Date();
     const [projects, views, tags, bookings, visitRows] = await Promise.all([
       getAllProjects(),
@@ -279,7 +278,7 @@ export function createMcpServer(): McpServer {
 
   tool(
     "create_project",
-    "Add a project. Only title, tagline and one tech tag are required; slug is derived from the title, everything else has a dashboard default. Set published:true only with a cover_url (use list_project_images or upload_project_image first).",
+    "Add a project. Only title, tagline and one tech tag are required; slug is derived from the title, everything else has a default. Set published:true only with a cover_url (use list_project_images or upload_project_image first).",
     {
       ...projectFields,
       title: z.string().trim().min(2).max(120),
@@ -298,7 +297,7 @@ export function createMcpServer(): McpServer {
         .select("*")
         .single();
       if (error) throw new Error(error.message);
-      invalidate("/dashboard/projects", "/");
+      invalidate("/");
       return { created: row, url: `/projects/${(row as Project).slug}` };
     },
   );
@@ -319,7 +318,7 @@ export function createMcpServer(): McpServer {
         .select("*")
         .single();
       if (error) throw new Error(error.message);
-      invalidate("/dashboard/projects", "/", `/projects/${existing.slug}`);
+      invalidate("/", `/projects/${existing.slug}`);
       return { updated: row };
     },
   );
@@ -332,7 +331,7 @@ export function createMcpServer(): McpServer {
     const existing = await findProject(sel);
     const { error } = await supabaseDashboard().from("projects").delete().eq("id", existing.id);
     if (error) throw new Error(error.message);
-    invalidate("/dashboard/projects", "/");
+    invalidate("/");
     return { deleted: { id: existing.id, slug: existing.slug, title: existing.title } };
   });
 
@@ -355,7 +354,7 @@ export function createMcpServer(): McpServer {
       .select("*")
       .single();
     if (error) throw new Error(error.message);
-    invalidate("/dashboard/projects", "/");
+    invalidate("/");
     return { duplicated: row };
   });
 
@@ -369,7 +368,7 @@ export function createMcpServer(): McpServer {
     }
     const { error } = await supabaseDashboard().from("projects").update({ published }).eq("id", existing.id);
     if (error) throw new Error(error.message);
-    invalidate("/dashboard/projects", "/", `/projects/${existing.slug}`);
+    invalidate("/", `/projects/${existing.slug}`);
     return { slug: existing.slug, published };
   });
 
@@ -386,7 +385,7 @@ export function createMcpServer(): McpServer {
       .update({ published })
       .in("id", rows.map((p) => p.id));
     if (error) throw new Error(error.message);
-    invalidate("/dashboard/projects", "/");
+    invalidate("/");
     return { updated: rows.map((p) => p.slug), published };
   });
 
@@ -402,7 +401,7 @@ export function createMcpServer(): McpServer {
       .delete()
       .in("id", rows.map((p) => p.id));
     if (error) throw new Error(error.message);
-    invalidate("/dashboard/projects", "/");
+    invalidate("/");
     return { deleted: rows.map((p) => p.slug) };
   });
 
@@ -416,7 +415,7 @@ export function createMcpServer(): McpServer {
       const { error } = await db.from("projects").update({ sort_order: index }).eq("id", project.id);
       if (error) throw new Error(error.message);
     }
-    invalidate("/dashboard/projects", "/");
+    invalidate("/");
     return { order: rows.map((p) => p.slug) };
   });
 
@@ -530,7 +529,7 @@ export function createMcpServer(): McpServer {
       .select("*")
       .single();
     if (updateError) throw new Error(updateError.message);
-    invalidate("/dashboard/calendar", "/book");
+    invalidate("/book");
     return { booking: row, client: { name: (row as Booking).name, email: (row as Booking).email } };
   };
 
@@ -549,7 +548,7 @@ export function createMcpServer(): McpServer {
 
   // ---- Tags ---------------------------------------------------------------
 
-  tool("list_tags", "List dashboard tags (name + hex color), in display order.", undefined, readOnly, async () => {
+  tool("list_tags", "List tags (name + hex color), in display order.", undefined, readOnly, async () => {
     return { tags: await getAllTags() };
   });
 
@@ -576,7 +575,6 @@ export function createMcpServer(): McpServer {
     const { count } = await db.from("tags").select("id", { count: "exact", head: true });
     const { data: row, error } = await db.from("tags").insert({ ...data, sort_order: count ?? 0 }).select("*").single();
     if (error) throw new Error(error.code === "23505" ? "That name is already used by another tag." : error.message);
-    invalidate("/dashboard/tags");
     return { tag: row };
   });
 
@@ -589,7 +587,6 @@ export function createMcpServer(): McpServer {
     const data: TagInput = normalizeTagInput(args);
     const { data: row, error } = await supabaseDashboard().from("tags").update(data).eq("id", existing.id).select("*").single();
     if (error) throw new Error(error.code === "23505" ? "That name is already used by another tag." : error.message);
-    invalidate("/dashboard/tags");
     return { tag: row };
   });
 
@@ -602,13 +599,12 @@ export function createMcpServer(): McpServer {
     const existing = await findTag(sel);
     const { error } = await supabaseDashboard().from("tags").delete().eq("id", existing.id);
     if (error) throw new Error(error.message);
-    invalidate("/dashboard/tags");
     return { deleted: existing };
   });
 
   // ---- Calendar / availability ---------------------------------------------
 
-  tool("get_availability", "Working hours, timezone, slot length and days off, as saved in /dashboard/calendar.", undefined, readOnly, async () => {
+  tool("get_availability", "Working hours, timezone, slot length and days off, as /book offers them.", undefined, readOnly, async () => {
     return getAvailability();
   });
 
@@ -644,7 +640,7 @@ export function createMcpServer(): McpServer {
       .from("availability")
       .upsert({ id: 1, timezone: input.timezone, slot_minutes: input.slotMinutes, hours: hoursToRecord(input.hours) }, { onConflict: "id" });
     if (error) throw new Error(error.message);
-    invalidate("/dashboard/calendar", "/book");
+    invalidate("/book");
     return getAvailability();
   });
 
@@ -661,7 +657,7 @@ export function createMcpServer(): McpServer {
       : current.filter((day) => day !== date);
     const { error } = await db.from("availability").upsert({ id: 1, days_off: next }, { onConflict: "id" });
     if (error) throw new Error(error.message);
-    invalidate("/dashboard/calendar", "/book");
+    invalidate("/book");
     return { date, off: next.includes(date), days_off: next };
   });
 
@@ -692,7 +688,10 @@ export function createMcpServer(): McpServer {
 
   tool("get_audience", "Who visits: counts by page, language, country and device, and time spent per section, for the last N days (default 30).", {
     days: z.number().int().min(1).max(365).optional(),
-  }, readOnly, async ({ days }) => {
+  }, write, async ({ days }) => {
+    // Raw events are kept 90 days: this folds older ones into the daily totals and deletes them.
+    // It fails only when its migration is not applied, which the read below reports.
+    await rollupVisits().catch(() => undefined);
     const rows = await getAudienceRows(days ?? 30).catch(() => null);
     if (!rows) return { available: false, note: "visitor_events table missing or unreadable." };
     return {

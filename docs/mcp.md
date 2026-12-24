@@ -1,6 +1,6 @@
 # MCP — manage the portfolio from Claude
 
-The whole dashboard is also exposed as an MCP server at **`/api/mcp`**
+The portfolio's content is managed through an MCP server at **`/api/mcp`**
 (Streamable HTTP), so you can ask Claude things like:
 
 - “Add a project called … with tech X and Y, as a draft”
@@ -9,9 +9,8 @@ The whole dashboard is also exposed as an MCP server at **`/api/mcp`**
 - “Show my clients” / “How many views did each project get this month?”
 - “Make Friday a day off” / “Add a tag called Astro coloured #a855f7”
 
-It runs with the same server-only Supabase secret key as `/dashboard`, and
-writes go through the same validation — nothing here can save a row the
-dashboard would reject. The site itself is unchanged.
+It runs with the server-only Supabase secret key, and every write is validated
+first.
 
 ## 1. Set the token (once)
 
@@ -26,12 +25,6 @@ stays closed — there is no mode where the MCP is open to the internet.
 3. Check it works: open `https://<your-site>/api/mcp?health=1` — you should get
    `{"ok": true, "service": "lime-portfolio-mcp", ...}`. A plain
    `GET /api/mcp` without the token answers `401`.
-
-> **In the dashboard:** `/dashboard/settings` → **MCP tab** has all of this in
-> one panel — this deployment's endpoint URL with a live health check, the
-> token (Reveal & copy, or generate a new one to rotate), copy-ready snippets
-> for Claude.ai / Claude Desktop / Claude Code, and the tool catalogue.
-> The token is only sent to the browser when you click Reveal there.
 
 ## 2. Connect Claude
 
@@ -117,7 +110,7 @@ Guardrails worth knowing:
 - **`401`**: the token Claude sends does not match `MCP_TOKEN` exactly
   (check for a trailing space or quotes in the value).
 - **“table does not exist”**: apply the missing migration from
-  `supabase/migrations/` (see `docs/dashboard-*.md`); the error says which.
+  `supabase/migrations/` (see `docs/projects.md`, `docs/visits.md` and `docs/bookings.md`); the error says which.
 - **Tools list empty in Claude**: the connector URL must be exactly
   `https://<your-site>/api/mcp` (no trailing path), and Claude must reach it
   over https — `localhost` URLs only work for the desktop app on this PC.

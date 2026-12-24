@@ -6,7 +6,7 @@ import { supabaseDashboard } from "@/lib/supabase/dashboard";
  * The project page pings this once per tab session (`ViewPing`); the database
  * function ignores every slug that is not a published project. The counter is
  * private: `project_views` has no policy for the public keys, so only the
- * dashboard's secret key can read it back.
+ * server's secret key can read it back.
  */
 export async function POST(request: Request) {
   let slug = "";

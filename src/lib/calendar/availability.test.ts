@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   hoursToRecord,
-  isWorkingDay,
-  monthGrid,
   normalizeAvailability,
   parseHours,
   slotsForDay,
@@ -45,33 +43,11 @@ describe("slotsForDay", () => {
   });
 });
 
-describe("monthGrid", () => {
-  it("starts on Sunday, pads with empty cells and always has six weeks", () => {
-    const grid = monthGrid(2026, 11); // December 2026
-    expect(grid).toHaveLength(42);
-    expect(grid[0]).toBeNull();
-    expect(grid[1]).toBeNull();
-    expect(grid[2]).toBe("2026-12-01");
-    expect(grid[32]).toBe("2026-12-31");
-  });
-});
-
 describe("weekdayOf", () => {
   it("counts from Sunday", () => {
     expect(weekdayOf("2026-12-23")).toBe(3); // Wednesday
     expect(weekdayOf("2026-12-20")).toBe(0); // Sunday
     expect(weekdayOf("nope")).toBe(-1);
-  });
-});
-
-describe("isWorkingDay", () => {
-  const week = parseHours({ "3": { start: "09:00", end: "17:00" } });
-
-  it("is true only on a day with hours and no day off", () => {
-    expect(isWorkingDay(week, [], "2026-12-23")).toBe(true);
-    expect(isWorkingDay(week, ["2026-12-23"], "2026-12-23")).toBe(false);
-    expect(isWorkingDay(week, [], "2026-12-22")).toBe(false);
-    expect(isWorkingDay(week, [], "nope")).toBe(false);
   });
 });
 

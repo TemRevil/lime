@@ -160,11 +160,10 @@ test.describe("the stack section", () => {
   });
 });
 
-test("the dashboard sits on the site background and says what to set up", async ({ page }) => {
+test("the dashboard is a clean page on the site background", async ({ page }) => {
   await page.goto("/dashboard");
   await expect(page).toHaveTitle("Dashboard");
-  // No auth env vars in the e2e environment: the setup notice, not a blank page.
-  await expect(page.getByRole("heading", { name: "Dashboard not set up yet" })).toBeVisible();
+  await expect(page.locator("main")).toBeEmpty();
   expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(235, 238, 224)");
   await expect(page.locator('head meta[name="robots"]')).toHaveAttribute("content", /noindex/);
 });
@@ -249,11 +248,7 @@ test.describe("the dashboard aside", () => {
     await page.goto("/dashboard");
     const aside = page.getByRole("complementary", { name: "Dashboard" });
     const nav = aside.getByRole("navigation", { name: "Dashboard sections" });
-    // Projects, Tags and Settings have pages behind them, so they are links; the rest are section buttons.
-    await expect(nav.getByRole("button")).toHaveText(["Sections", "Calendar"]);
-    await expect(nav.getByRole("link", { name: "Projects" })).toHaveAttribute("href", "/dashboard/projects");
-    await expect(nav.getByRole("link", { name: "Tags" })).toHaveAttribute("href", "/dashboard/tags");
-    await expect(nav.getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/dashboard/settings");
+    await expect(nav.getByRole("button")).toHaveText(["Sections", "Projects", "Tags", "Calendar", "Settings"]);
     await expect(aside.locator("> div").last().getByRole("button").last()).toHaveAttribute("aria-label", "Log out");
 
     const b = await panelBox(page);
@@ -274,7 +269,7 @@ test.describe("the dashboard aside", () => {
     const open = await width();
     await handleOf(page).click();
     await expect.poll(width, { timeout: 45_000 }).toBeLessThan(open / 2);
-    await expect(nav.getByRole("link", { name: "Projects" })).toBeVisible();
+    await expect(nav.getByRole("button", { name: "Projects" })).toBeVisible();
     await expect(handleOf(page)).toHaveAttribute("aria-expanded", "false");
     // The panel folded out from under the pointer: the nub stays in view a moment, riding the edge to its new place.
     await expect.poll(() => opacity(page), { timeout: 45_000 }).toBeGreaterThan(0.5);
@@ -287,9 +282,8 @@ test.describe("the dashboard aside", () => {
     await page.goto("/dashboard");
     const nav = page.getByRole("navigation", { name: "Dashboard sections" });
     await expect(nav.getByRole("button", { name: "Sections" })).toHaveAttribute("aria-current", "page");
-    await nav.getByRole("link", { name: "Tags" }).click();
-    await expect(page).toHaveURL(/\/dashboard\/tags$/);
-    await expect(nav.getByRole("link", { name: "Tags" })).toHaveAttribute("aria-current", "page");
+    await nav.getByRole("button", { name: "Tags" }).click();
+    await expect(nav.getByRole("button", { name: "Tags" })).toHaveAttribute("aria-current", "page");
     await expect(nav.getByRole("button", { name: "Sections" })).not.toHaveAttribute("aria-current", "page");
   });
 

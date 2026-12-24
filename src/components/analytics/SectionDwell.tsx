@@ -8,7 +8,7 @@ import { tabSessionId } from "@/lib/analytics/session";
 const MIN_DWELL_MS = 250;
 
 /**
- * Records how long each deck section stays on screen, for the dashboard's
+ * Records how long each deck section stays on screen, for the
  * "which section holds people" numbers. Renders nothing.
  *
  * The deck passes the section on screen (`null` while the loader is up, so the

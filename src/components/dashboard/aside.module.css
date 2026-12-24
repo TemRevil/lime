@@ -128,7 +128,6 @@
   font-weight: 500;
   text-align: start;
   white-space: nowrap;
-  text-decoration: none;
   cursor: pointer;
   transition: background 0.2s, color 0.2s;
 }
@@ -141,6 +140,10 @@
 .item[aria-current="page"] {
   background: var(--accent);
   color: var(--ink);
+}
+
+.logout {
+  flex: none;
 }
 
 .icon {

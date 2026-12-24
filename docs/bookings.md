@@ -1,8 +1,9 @@
-# Dashboard bookings
+# Bookings
 
-Visitors ask for a time on `/book`, and you accept or drop it from the
-dashboard's calendar. The slots they can pick come from the working hours set in
-`/dashboard/calendar` (`docs/dashboard-calendar.md`).
+Visitors ask for a time on `/book`, and you accept or drop it with the MCP tools
+`confirm_booking` and `cancel_booking` (`docs/mcp.md`). The slots they can pick come
+from the working hours in the one row of `public.availability`, set with
+`set_availability` and `set_day_off`.
 
 ## The flow
 
@@ -13,9 +14,7 @@ dashboard's calendar. The slots they can pick come from the working hours set in
    is validated, the slot must still be in the freshly computed free list, and
    one email may have at most 3 requests waiting per day - then inserts it as
    `pending`.
-4. `/dashboard/calendar` lists the bookings under the month grid (**Confirm** or
-   **Cancel**), and a booked day carries a dot.
-5. A confirmed booking keeps holding its slot; a cancelled one frees it on
+4. A confirmed booking keeps holding its slot; a cancelled one frees it on
    `/book` again.
 
 ## The data
@@ -45,8 +44,8 @@ Apply, in order:
 
 ## What is not here yet
 
-- No email is sent: confirm the booking yourself (the email is a `mailto:` link
-  in the dashboard). An email provider would be a later step.
+- No email is sent: confirm the booking yourself (`list_bookings` shows the
+  email). An email provider would be a later step.
 - No link to `/book` on the portfolio itself yet - share the URL directly.
 - Slots are shown in your saved timezone; the visitor's own zone is not
   converted for them.
@@ -57,4 +56,4 @@ Apply, in order:
   days off; a whole week of days off means no slots.
 - **"That time is no longer free"**: someone booked it in between, or the slot
   was forged - reload `/book`.
-- **"The bookings table is missing"** in the dashboard: apply the migration.
+- **"relation bookings does not exist"**: apply the migrations.
