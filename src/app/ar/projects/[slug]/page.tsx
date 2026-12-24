@@ -54,7 +54,14 @@ function Project({ slug }: { slug: string }) {
   const neighbor = (at: number) => {
     const other = projects[at];
     if (!other) return null;
-    return { slug: contentProjectSlug(other, at), title: other.title, coverUrl: other.image ?? null };
+    return {
+      slug: contentProjectSlug(other, at),
+      title: other.title,
+      coverUrl: other.image ?? null,
+      tagline: other.summary,
+      category: null,
+      position: at + 1,
+    };
   };
   // The slugs agree across languages, so the English page is at the same slug.
   return (

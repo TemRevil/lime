@@ -33,8 +33,6 @@ export type UiStrings = {
       problem: string;
       solution: string;
       features: string;
-      result: string;
-      learnings: string;
       live: string;
       repo: string;
       gallery: string;
@@ -42,8 +40,9 @@ export type UiStrings = {
       onThisPage: string;
       counter: (position: number, total: number) => string;
       problemHeading: string;
+      problemImageAlt: (title: string) => string;
       solutionHeading: string;
-      learningsHeading: string;
+      solutionImageAlt: (title: string) => string;
       stackHeading: string;
       stackCount: (count: number) => string;
       mobile: string;
@@ -60,6 +59,7 @@ export type UiStrings = {
       backToPortfolio: string;
       previous: string;
       next: string;
+      nextCaseStudy: string;
       moreProjects: string;
     };
   };
@@ -97,8 +97,6 @@ export const UI: Record<Locale, UiStrings> = {
         problem: "The problem",
         solution: "The solution",
         features: "Key features",
-        result: "The result",
-        learnings: "What I learned",
         live: "Live site",
         repo: "Source code",
         gallery: "Screens",
@@ -106,8 +104,9 @@ export const UI: Record<Locale, UiStrings> = {
         onThisPage: "On this page",
         counter: (position, total) => `Project ${position} of ${total}`,
         problemHeading: "What wasn't working",
+        problemImageAlt: (title) => `${title}: the problem, in the product`,
         solutionHeading: "What I built",
-        learningsHeading: "What I took away",
+        solutionImageAlt: (title) => `${title}: the solution, in the product`,
         stackHeading: "Under the hood",
         stackCount: (count) => `${count} ${count === 1 ? "tool" : "tools"}`,
         mobile: "Mobile app",
@@ -124,6 +123,7 @@ export const UI: Record<Locale, UiStrings> = {
         backToPortfolio: "Back to the portfolio",
         previous: "Previous project",
         next: "Next project",
+        nextCaseStudy: "Next case study",
         moreProjects: "More projects",
       },
     },
@@ -159,8 +159,6 @@ export const UI: Record<Locale, UiStrings> = {
         problem: "المشكلة",
         solution: "الحل",
         features: "أبرز المزايا",
-        result: "النتيجة",
-        learnings: "ما تعلّمته",
         live: "الموقع المباشر",
         repo: "الشيفرة المصدرية",
         gallery: "الشاشات",
@@ -168,8 +166,9 @@ export const UI: Record<Locale, UiStrings> = {
         onThisPage: "في هذه الصفحة",
         counter: (position, total) => `المشروع ${position} من ${total}`,
         problemHeading: "ما الذي لم يكن يعمل",
+        problemImageAlt: (title) => `${title}: المشكلة داخل المنتج`,
         solutionHeading: "ما الذي بنيته",
-        learningsHeading: "ما الذي أخذته معي",
+        solutionImageAlt: (title) => `${title}: الحل داخل المنتج`,
         stackHeading: "تحت الغطاء",
         stackCount: (count) => (count === 1 ? "أداة واحدة" : `${count} أدوات`),
         mobile: "تطبيق الهاتف",
@@ -186,6 +185,7 @@ export const UI: Record<Locale, UiStrings> = {
         backToPortfolio: "العودة إلى المحفظة",
         previous: "المشروع السابق",
         next: "المشروع التالي",
+        nextCaseStudy: "دراسة الحالة التالية",
         moreProjects: "مشاريع أخرى",
       },
     },

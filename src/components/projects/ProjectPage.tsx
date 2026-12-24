@@ -66,6 +66,18 @@ export function ProjectPageSkeleton({ locale = "en" }: { locale?: Locale }) {
   );
 }
 
+/** A chapter's own screenshot, shown at its natural size under the text. */
+function ChapterImage({ url, alt }: { url: string; alt: string }) {
+  return (
+    <figure className={styles.chapterFigure}>
+      <div className={styles.chapterFrame}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- remote dashboard uploads */}
+        <img src={url} alt={alt} loading="lazy" />
+      </div>
+    </figure>
+  );
+}
+
 type Chapter = {
   key: string;
   label: string;
@@ -117,7 +129,6 @@ export function ProjectPage({
     solution: details.solution,
     features: details.features,
     result: details.result,
-    learnings: details.learnings,
     tech: project.tech,
     mobileScreens: details.mobileScreens,
     gallery: details.gallery,
@@ -138,7 +149,14 @@ export function ProjectPage({
       key: "problem",
       label: chapterLabel(d, "problem"),
       heading: d.problemHeading,
-      body: <p className={styles.text}>{details.problem}</p>,
+      body: (
+        <>
+          <p className={styles.text}>{details.problem}</p>
+          {details.problemImage ? (
+            <ChapterImage url={details.problemImage} alt={d.problemImageAlt(project.title)} />
+          ) : null}
+        </>
+      ),
     });
   }
 
@@ -160,51 +178,12 @@ export function ProjectPage({
               </ul>
             </div>
           ) : null}
+          {details.solutionImage ? (
+            <ChapterImage url={details.solutionImage} alt={d.solutionImageAlt(project.title)} />
+          ) : null}
+          {/* The result closes the solution instead of standing as its own chapter. */}
+          {details.result.trim() ? <p className={styles.result}>{details.result}</p> : null}
         </>
-      ),
-    });
-  }
-
-  if (hasChapter("result", facts)) {
-    chapters.push({
-      key: "result",
-      label: chapterLabel(d, "result"),
-      body: <p className={styles.result}>{details.result}</p>,
-    });
-  }
-
-  if (hasChapter("learnings", facts)) {
-    chapters.push({
-      key: "learnings",
-      label: chapterLabel(d, "learnings"),
-      heading: d.learningsHeading,
-      body: <p className={styles.text}>{details.learnings}</p>,
-    });
-  }
-
-  if (hasChapter("stack", facts)) {
-    chapters.push({
-      key: "stack",
-      label: chapterLabel(d, "stack"),
-      heading: d.stackHeading,
-      count: d.stackCount(project.tech.length),
-      body: (
-        <ul className={styles.stackList}>
-          {project.tech.map((item) => {
-            const mark = stackMark(item);
-            return (
-              <li key={item} className={styles.stackItem}>
-                {mark.kind === "logo" ? (
-                  <span className={styles.stackMark} aria-hidden="true">
-                    {/* eslint-disable-next-line @next/next/no-img-element -- local svg marks */}
-                    <img src={mark.src} alt="" loading="lazy" />
-                  </span>
-                ) : null}
-                <span>{mark.kind === "logo" ? item : mark.text}</span>
-              </li>
-            );
-          })}
-        </ul>
       ),
     });
   }
@@ -240,6 +219,33 @@ export function ProjectPage({
     });
   }
 
+  if (hasChapter("stack", facts)) {
+    chapters.push({
+      key: "stack",
+      label: chapterLabel(d, "stack"),
+      heading: d.stackHeading,
+      count: d.stackCount(project.tech.length),
+      body: (
+        <ul className={styles.stackList}>
+          {project.tech.map((item) => {
+            const mark = stackMark(item);
+            return (
+              <li key={item} className={styles.stackItem}>
+                {mark.kind === "logo" ? (
+                  <span className={styles.stackMark} aria-hidden="true">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- local svg marks */}
+                    <img src={mark.src} alt="" loading="lazy" />
+                  </span>
+                ) : null}
+                <span>{mark.kind === "logo" ? item : mark.text}</span>
+              </li>
+            );
+          })}
+        </ul>
+      ),
+    });
+  }
+
   if (hasChapter("screens", facts)) {
     chapters.push({
       key: "screens",
@@ -248,17 +254,25 @@ export function ProjectPage({
       count: d.screensCount(details.gallery.length),
       body: (
         <ol className={styles.screens}>
-          {details.gallery.map((url, index) => (
-            <li key={`${url}-${index}`}>
-              <figure className={styles.screenFigure}>
-                {/* eslint-disable-next-line @next/next/no-img-element -- remote dashboard uploads */}
-                <img src={url} alt={d.galleryAlt(project.title, index + 1)} loading="lazy" />
-                <figcaption className={styles.captionNum} aria-hidden="true">
-                  {two(index + 1)}
-                </figcaption>
-              </figure>
-            </li>
-          ))}
+          {details.gallery.map((screen, index) => {
+            const caption = screen.caption || d.galleryAlt(project.title, index + 1);
+            return (
+              <li key={`${screen.url}-${index}`}>
+                <figure className={styles.screenFigure}>
+                  <div className={styles.screenFrame}>
+                    {/* eslint-disable-next-line @next/next/no-img-element -- remote dashboard uploads */}
+                    <img src={screen.url} alt={caption} loading="lazy" />
+                  </div>
+                  <figcaption>
+                    <span className={styles.captionNum} aria-hidden="true">
+                      {two(index + 1)}
+                    </span>
+                    {caption}
+                  </figcaption>
+                </figure>
+              </li>
+            );
+          })}
         </ol>
       ),
     });
@@ -379,8 +393,13 @@ export function ProjectPage({
               </span>
             ) : null}
             <span className={styles.nextBody}>
-              <span className={styles.nextMeta}>{d.next}</span>
+              <span className={styles.nextMeta}>
+                {d.nextCaseStudy}
+                {next.position ? ` · ${two(next.position)}` : ""}
+                {next.category ? ` · ${t.projects.category[next.category]}` : ""}
+              </span>
               <strong className={styles.nextTitle}>{next.title}</strong>
+              {next.tagline ? <span className={styles.nextTagline}>{next.tagline}</span> : null}
               <span className={styles.nextCue}>
                 {t.projects.view} <span aria-hidden="true">→</span>
               </span>

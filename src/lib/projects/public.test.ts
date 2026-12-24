@@ -22,6 +22,8 @@ const row: ProjectRecord = {
   created_at: "2026-01-01T00:00:00Z",
   description: "",
   gallery: [],
+  problem_image: null,
+  solution_image: null,
   mobile_screens: [],
   live_url: null,
   repo_url: null,
@@ -103,8 +105,22 @@ describe("getPublishedProject", () => {
     const { client, calls } = fakeClient({ data: [row, second, third], error: null });
     const found = await getPublishedProject("talab", client);
     expect(found?.project.title).toBe("Talab");
-    expect(found?.previous).toEqual({ slug: "lime", title: "Lime", coverUrl: null });
-    expect(found?.next).toEqual({ slug: "mint", title: "Mint", coverUrl: null });
+    expect(found?.previous).toEqual({
+      slug: "lime",
+      title: "Lime",
+      coverUrl: null,
+      tagline: "Calm portfolio",
+      category: "web",
+      position: 1,
+    });
+    expect(found?.next).toEqual({
+      slug: "mint",
+      title: "Mint",
+      coverUrl: null,
+      tagline: "Calm portfolio",
+      category: "web",
+      position: 3,
+    });
     expect(found?.position).toBe(2);
     expect(found?.total).toBe(3);
     expect(calls).toContain(`select:${PUBLIC_PROJECT_COLUMNS}`);

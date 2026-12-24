@@ -40,6 +40,8 @@ const project: Project = {
   description: "",
   cover_url: null,
   gallery: [],
+  problem_image: null,
+  solution_image: null,
   mobile_screens: [],
   category: "web",
   tech: ["Next.js", "React"],

@@ -1,5 +1,12 @@
 import type { Project as ContentProject } from "@/lib/content";
-import type { MobileScreen, Project as ProjectRow, ProjectCategory, ProjectStatus } from "./schema";
+import {
+  normalizeGallery,
+  type GalleryImage,
+  type MobileScreen,
+  type Project as ProjectRow,
+  type ProjectCategory,
+  type ProjectStatus,
+} from "./schema";
 
 /** The summary columns the Projects section renders (see lib/projects/public.ts). */
 export type ProjectSummaryRecord = Pick<
@@ -13,6 +20,8 @@ export type ProjectRecord = ProjectSummaryRecord &
     ProjectRow,
     | "description"
     | "gallery"
+    | "problem_image"
+    | "solution_image"
     | "mobile_screens"
     | "live_url"
     | "repo_url"
@@ -41,7 +50,11 @@ export type ProjectSummary = {
 /** The case study behind a project's page. */
 export type ProjectDetails = {
   description: string;
-  gallery: string[];
+  gallery: GalleryImage[];
+  /** The screenshot inside the problem chapter; null leaves the chapter text-only. */
+  problemImage: string | null;
+  /** The screenshot inside the solution chapter; null leaves the chapter text-only. */
+  solutionImage: string | null;
   mobileScreens: MobileScreen[];
   liveUrl: string | null;
   repoUrl: string | null;
@@ -57,7 +70,15 @@ export type ProjectDetails = {
 export type ProjectPageModel = ProjectSummary & { details: ProjectDetails };
 
 /** The projects either side of one, in the dashboard's order (or the Arabic list's order). */
-export type ProjectNeighbor = { slug: string; title: string; coverUrl: string | null };
+export type ProjectNeighbor = {
+  slug: string;
+  title: string;
+  coverUrl: string | null;
+  tagline?: string;
+  category?: ProjectCategory | null;
+  /** 1-based place in the list, for the next card's "03" in the reference. */
+  position?: number;
+};
 
 const text = (value: string | null | undefined) => (value ?? "").trim();
 const list = (value: string[] | null | undefined) => (value ?? []).map((item) => item.trim()).filter(Boolean);
@@ -83,7 +104,9 @@ export function toProjectPage(row: ProjectRecord): ProjectPageModel {
     ...toProjectSummary(row),
     details: {
       description: row.description ?? "",
-      gallery: list(row.gallery),
+      gallery: normalizeGallery(row.gallery ?? []),
+      problemImage: text(row.problem_image) || null,
+      solutionImage: text(row.solution_image) || null,
       mobileScreens: row.mobile_screens,
       liveUrl: text(row.live_url) || null,
       repoUrl: text(row.repo_url) || null,
@@ -132,7 +155,9 @@ export function staticProjectPage(project: ContentProject, index: number): Proje
     ...contentSummary(project, index),
     details: {
       description: text(details.description),
-      gallery: list(details.gallery),
+      gallery: normalizeGallery(details.gallery ?? []),
+      problemImage: text(details.problemImage) || null,
+      solutionImage: text(details.solutionImage) || null,
       mobileScreens: details.mobileScreens ?? [],
       liveUrl: text(details.liveUrl) || null,
       repoUrl: text(details.repoUrl) || null,

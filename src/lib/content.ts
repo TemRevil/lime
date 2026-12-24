@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import type { MobileScreen } from "./projects/schema";
+import type { GalleryImage, MobileScreen } from "./projects/schema";
 
 export type Kind = "about" | "stack" | "project" | "testimonial";
 
@@ -21,7 +21,9 @@ export type StackGroup = Flagged & { group: string; items: string[] };
  */
 export type ProjectDetailsCopy = {
   description?: string;
-  gallery?: string[];
+  gallery?: GalleryImage[];
+  problemImage?: string;
+  solutionImage?: string;
   mobileScreens?: MobileScreen[];
   liveUrl?: string;
   repoUrl?: string;

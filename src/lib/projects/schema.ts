@@ -11,6 +11,9 @@ export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
 /** One phone screenshot and the line that explains it, for the project page's phone strip. */
 export type MobileScreen = { url: string; caption: string };
 
+/** One desktop screenshot on the project page, with the line that explains it. */
+export type GalleryImage = { url: string; caption: string };
+
 /** A row of the `projects` table (see supabase/migrations/20261219000000_projects.sql). */
 export type Project = {
   id: string;
@@ -19,7 +22,9 @@ export type Project = {
   tagline: string;
   description: string;
   cover_url: string | null;
-  gallery: string[];
+  gallery: GalleryImage[];
+  problem_image: string | null;
+  solution_image: string | null;
   mobile_screens: MobileScreen[];
   category: ProjectCategory;
   tech: string[];
@@ -55,6 +60,12 @@ const mobileScreen = z.object({
   caption: z.string().trim().max(160),
 });
 
+/** A gallery screenshot: the image plus its caption line (caption may be empty). */
+const galleryImage = z.object({
+  url: z.string().trim().url("Upload an image first"),
+  caption: z.string().trim().max(160),
+});
+
 export const projectInputSchema = z
   .object({
     title: z.string().trim().min(2, "Give the project a title").max(120),
@@ -67,7 +78,9 @@ export const projectInputSchema = z
     tagline: z.string().trim().min(1, "Add a one-line tagline").max(180),
     description: z.string().max(20000),
     cover_url: z.string().trim().max(2048),
-    gallery: z.array(z.string().trim().url()).max(MAX_GALLERY_IMAGES),
+    gallery: z.array(galleryImage).max(MAX_GALLERY_IMAGES),
+    problem_image: optionalUrl,
+    solution_image: optionalUrl,
     mobile_screens: z.array(mobileScreen).max(MAX_MOBILE_SCREENS),
     category: z.enum(PROJECT_CATEGORIES),
     tech: stringList.min(1, "Add at least one technology"),
@@ -108,6 +121,8 @@ export const emptyProjectInput: ProjectInput = {
   description: "",
   cover_url: "",
   gallery: [],
+  problem_image: "",
+  solution_image: "",
   mobile_screens: [],
   category: "web",
   tech: [],
@@ -145,7 +160,11 @@ export function normalizeProjectInput(input: ProjectInput) {
     ...input,
     title: input.title.trim(),
     tagline: input.tagline.trim(),
-    gallery: dedupe(input.gallery),
+    gallery: input.gallery
+      .filter((image) => image.url.trim())
+      .map((image) => ({ url: image.url.trim(), caption: image.caption.trim() })),
+    problem_image: blankToNull(input.problem_image),
+    solution_image: blankToNull(input.solution_image),
     mobile_screens: input.mobile_screens
       .filter((screen) => screen.url.trim())
       .map((screen) => ({ url: screen.url.trim(), caption: screen.caption.trim() })),
@@ -157,6 +176,25 @@ export function normalizeProjectInput(input: ProjectInput) {
   };
 }
 
+/**
+ * Gallery rows written before captions existed are plain URL strings; read
+ * those as caption-less images so an un-migrated row still renders.
+ */
+export function normalizeGallery(gallery: readonly unknown[]): GalleryImage[] {
+  const images: GalleryImage[] = [];
+  for (const item of gallery ?? []) {
+    if (typeof item === "string") {
+      if (item.trim()) images.push({ url: item.trim(), caption: "" });
+    } else if (item && typeof item === "object") {
+      const { url, caption } = item as Partial<GalleryImage>;
+      if (typeof url === "string" && url.trim()) {
+        images.push({ url: url.trim(), caption: typeof caption === "string" ? caption.trim() : "" });
+      }
+    }
+  }
+  return images;
+}
+
 export function projectToInput(project: Project): ProjectInput {
   return {
     title: project.title,
@@ -164,7 +202,9 @@ export function projectToInput(project: Project): ProjectInput {
     tagline: project.tagline,
     description: project.description,
     cover_url: project.cover_url ?? "",
-    gallery: project.gallery,
+    gallery: normalizeGallery(project.gallery),
+    problem_image: project.problem_image ?? "",
+    solution_image: project.solution_image ?? "",
     mobile_screens: project.mobile_screens,
     category: project.category,
     tech: project.tech,

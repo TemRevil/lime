@@ -8,7 +8,6 @@ const empty: ChapterFacts = {
   solution: "",
   features: [],
   result: "",
-  learnings: "",
   tech: [],
   mobileScreens: [],
   gallery: [],
@@ -24,10 +23,9 @@ describe("hasChapter", () => {
       solution: "Fixed",
       features: ["One"],
       result: "Better",
-      learnings: "Small steps",
       tech: ["Next.js"],
       mobileScreens: [{ url: "https://example.com/p.webp", caption: "" }],
-      gallery: ["https://example.com/g.webp"],
+      gallery: [{ url: "https://example.com/g.webp", caption: "" }],
     };
     expect(CHAPTER_KEYS.filter((key) => hasChapter(key, full))).toEqual([...CHAPTER_KEYS]);
   });
@@ -46,10 +44,8 @@ describe("chapterLabel", () => {
         details.overview,
         details.problem,
         details.solution,
-        details.result,
-        details.learnings,
-        details.stack,
         details.mobile,
+        details.stack,
         details.gallery,
       ]);
     }

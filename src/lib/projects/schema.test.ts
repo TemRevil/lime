@@ -47,7 +47,10 @@ describe("projectInputSchema", () => {
     expect(projectInputSchema.safeParse({ ...valid, tech: [] }).success).toBe(false);
   });
   it("caps the gallery at its shared limit", () => {
-    const gallery = Array.from({ length: MAX_GALLERY_IMAGES + 1 }, (_, i) => `https://example.com/${i}.webp`);
+    const gallery = Array.from({ length: MAX_GALLERY_IMAGES + 1 }, (_, i) => ({
+      url: `https://example.com/${i}.webp`,
+      caption: `Screen ${i}`,
+    }));
     expect(projectInputSchema.safeParse({ ...valid, gallery: gallery.slice(0, -1) }).success).toBe(true);
     expect(projectInputSchema.safeParse({ ...valid, gallery }).success).toBe(false);
   });

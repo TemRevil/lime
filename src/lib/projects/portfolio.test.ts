@@ -23,7 +23,12 @@ const row: ProjectRecord = {
   sort_order: 0,
   created_at: "2026-01-01T00:00:00Z",
   description: "## What it is\n\nA **calm** portfolio.",
-  gallery: ["https://example.supabase.co/storage/v1/object/public/project-images/a.webp", " "],
+  gallery: [
+    { url: "https://example.supabase.co/storage/v1/object/public/project-images/a.webp", caption: "First" },
+    { url: " ", caption: "" },
+  ],
+  problem_image: "https://example.supabase.co/storage/v1/object/public/project-images/problem.webp",
+  solution_image: null,
   mobile_screens: [
     {
       url: "https://example.supabase.co/storage/v1/object/public/project-images/phone.webp",
@@ -67,6 +72,8 @@ describe("toProjectPage", () => {
       details: {
         description: row.description,
         gallery: [row.gallery[0]],
+        problemImage: row.problem_image,
+        solutionImage: null,
         mobileScreens: row.mobile_screens,
         liveUrl: "https://example.com",
         repoUrl: "https://github.com/example/lime",
@@ -118,6 +125,8 @@ describe("staticProjectPage", () => {
     expect(page.details).toEqual({
       description: "",
       gallery: [],
+      problemImage: null,
+      solutionImage: null,
       mobileScreens: [],
       liveUrl: null,
       repoUrl: null,

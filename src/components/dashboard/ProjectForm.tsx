@@ -161,7 +161,9 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
   const [galleryDrag, setGalleryDrag] = useState<number | null>(null);
   const [galleryDragOver, setGalleryDragOver] = useState<number | null>(null);
   const [submittingAction, setSubmittingAction] = useState<"draft" | "publish" | null>(null);
-  const [libraryFor, setLibraryFor] = useState<"cover" | "gallery" | null>(null);
+  const [libraryFor, setLibraryFor] = useState<"cover" | "gallery" | "problem_image" | "solution_image" | null>(null);
+  const [chapterBusy, setChapterBusy] = useState<"problem_image" | "solution_image" | null>(null);
+  const [chapterError, setChapterError] = useState<string | null>(null);
   const [library, setLibrary] = useState<LibraryImage[] | null>(null);
   const [libraryBusy, setLibraryBusy] = useState(false);
   const [libraryError, setLibraryError] = useState<string | null>(null);
@@ -169,6 +171,8 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
   const coverInput = useRef<HTMLInputElement>(null);
   const galleryInput = useRef<HTMLInputElement>(null);
   const mobileInput = useRef<HTMLInputElement>(null);
+  const problemImageInput = useRef<HTMLInputElement>(null);
+  const solutionImageInput = useRef<HTMLInputElement>(null);
   const coverPicker = useRef<HTMLButtonElement>(null);
   const galleryPicker = useRef<HTMLButtonElement>(null);
   const mobilePicker = useRef<HTMLButtonElement>(null);
@@ -215,7 +219,6 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
     solution: watched.solution ?? "",
     features: featureValues,
     result: watched.result ?? "",
-    learnings: watched.learnings ?? "",
     tech,
     mobileScreens,
     gallery,
@@ -226,7 +229,12 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
     filled: hasChapter(key, pageFacts),
   }));
   const busy =
-    coverBusy || galleryBusy !== null || mobileBusy !== null || isSubmitting || submittingAction !== null;
+    coverBusy ||
+    galleryBusy !== null ||
+    mobileBusy !== null ||
+    chapterBusy !== null ||
+    isSubmitting ||
+    submittingAction !== null;
   const coverMessage = coverError ?? errors.cover_url?.message ?? null;
   const galleryMessage = galleryError ?? errors.gallery?.message ?? null;
   const mobileMessage = mobileError ?? errors.mobile_screens?.message ?? null;
@@ -293,8 +301,41 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
     afterPaint(() => coverPicker.current?.focus());
   }
 
+  /** Upload the one screenshot shown inside the problem or solution chapter. */
+  async function onChapterImage(
+    field: "problem_image" | "solution_image",
+    files: File[] | FileList | null | undefined,
+  ) {
+    const file = files ? Array.from(files)[0] : undefined;
+    if (!file || uploading.current) return;
+    setChapterError(null);
+    if (!isImageFile(file)) {
+      setChapterError(`“${file.name}” is not an image. Choose a JPEG, PNG, WebP, GIF or AVIF file.`);
+      return;
+    }
+    uploading.current = true;
+    setChapterBusy(field);
+    try {
+      const result = await uploadImage(file);
+      if (!result.ok) {
+        setChapterError(`Couldn’t upload “${file.name}”. ${result.error}`);
+        return;
+      }
+      setValue(field, result.url, { shouldValidate: true, shouldDirty: true });
+    } finally {
+      uploading.current = false;
+      setChapterBusy(null);
+    }
+  }
+
+  function removeChapterImage(field: "problem_image" | "solution_image") {
+    if (busy) return;
+    setChapterError(null);
+    setValue(field, "", { shouldValidate: true, shouldDirty: true });
+  }
+
   /** Open the media library for one field; the listing is fetched once per form. */
-  async function openLibrary(target: "cover" | "gallery") {
+  async function openLibrary(target: "cover" | "gallery" | "problem_image" | "solution_image") {
     if (busy) return;
     setLibraryFor(target);
     setLibraryError(null);
@@ -309,7 +350,7 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
     setLibrary(result.images);
   }
 
-  /** Reuse an already-uploaded image: the cover replaces, the gallery appends. */
+  /** Reuse an already-uploaded image: single-image fields replace, the gallery appends. */
   function pickFromLibrary(image: LibraryImage) {
     if (libraryFor === "cover") {
       setValue("cover_url", image.url, { shouldValidate: true, shouldDirty: true });
@@ -317,10 +358,18 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
       afterPaint(() => coverPicker.current?.focus());
       return;
     }
+    if (libraryFor === "problem_image" || libraryFor === "solution_image") {
+      setValue(libraryFor, image.url, { shouldValidate: true, shouldDirty: true });
+      setLibraryFor(null);
+      return;
+    }
     if (libraryFor === "gallery") {
       const current = form.getValues("gallery") ?? [];
-      if (current.length >= MAX_GALLERY_IMAGES || current.includes(image.url)) return;
-      setValue("gallery", [...current, image.url], { shouldValidate: true, shouldDirty: true });
+      if (current.length >= MAX_GALLERY_IMAGES || current.some((screen) => screen.url === image.url)) return;
+      setValue("gallery", [...current, { url: image.url, caption: "" }], {
+        shouldValidate: true,
+        shouldDirty: true,
+      });
     }
   }
 
@@ -394,7 +443,7 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
       list: "the gallery",
       count: () => (form.getValues("gallery") ?? []).length,
       onUploaded: (url) =>
-        setValue("gallery", [...(form.getValues("gallery") ?? []), url], {
+        setValue("gallery", [...(form.getValues("gallery") ?? []), { url, caption: "" }], {
           shouldValidate: true,
           shouldDirty: true,
         }),
@@ -489,6 +538,15 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
     });
   }
 
+  function setGalleryCaption(index: number, caption: string) {
+    const current = form.getValues("gallery") ?? [];
+    setValue(
+      "gallery",
+      current.map((screen, j) => (j === index ? { ...screen, caption } : screen)),
+      { shouldValidate: true, shouldDirty: true },
+    );
+  }
+
   function setMobileCaption(index: number, caption: string) {
     const current = form.getValues("mobile_screens") ?? [];
     setValue(
@@ -538,6 +596,99 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
       submitLock.current = false;
       setSubmittingAction(null);
     }
+  }
+
+  /** One optional chapter screenshot (problem or solution) with upload, library and remove. */
+  function chapterImageBlock(field: "problem_image" | "solution_image", label: string, hint: string) {
+    const url = watched[field] ?? "";
+    const inputRef = field === "problem_image" ? problemImageInput : solutionImageInput;
+    return (
+      <div className={styles.mediaBlock} role="group" aria-labelledby={`${field}-label`}>
+        <span className={styles.mediaLabel} id={`${field}-label`}>
+          {label}
+        </span>
+        <input
+          ref={inputRef}
+          id={field}
+          type="file"
+          accept="image/*"
+          className={styles.fileInput}
+          tabIndex={-1}
+          aria-label={`Choose ${label.toLowerCase()}`}
+          disabled={busy}
+          onChange={(e) => {
+            const file = e.target.files?.[0] ?? null;
+            e.target.value = "";
+            void onChapterImage(field, file ? [file] : null);
+          }}
+        />
+        {url ? (
+          <div className={styles.coverPreview}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              className={styles.coverThumb}
+              src={url}
+              alt={`${label} preview for ${title || "this project"}`}
+              width={320}
+              height={200}
+            />
+            <div className={styles.coverMeta}>
+              <p className={styles.coverName}>Current image</p>
+              <p className={styles.hint}>{hint}</p>
+              <div className={styles.coverActions}>
+                <button
+                  type="button"
+                  className={`${styles.ghost} ${styles.small}`}
+                  disabled={busy}
+                  onClick={() => inputRef.current?.click()}
+                >
+                  Replace…
+                </button>
+                <button
+                  type="button"
+                  className={`${styles.ghost} ${styles.small}`}
+                  disabled={busy}
+                  onClick={() => removeChapterImage(field)}
+                >
+                  Remove image
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            className={styles.coverDrop}
+            disabled={busy}
+            onClick={() => inputRef.current?.click()}
+          >
+            <span className={styles.coverPlus} aria-hidden="true">
+              +
+            </span>
+            <strong>Add {label.toLowerCase()}</strong>
+            <span className={styles.coverDropHint}>{hint}</span>
+          </button>
+        )}
+        {chapterBusy === field ? (
+          <p className={styles.uploadStatus} role="status">
+            Uploading…
+          </p>
+        ) : null}
+        <button
+          type="button"
+          className={`${styles.ghost} ${styles.small}`}
+          disabled={busy}
+          onClick={() => void openLibrary(field)}
+        >
+          Choose from library
+        </button>
+        {errors[field] ? (
+          <p role="alert" className={styles.error}>
+            {errors[field]?.message as string}
+          </p>
+        ) : null}
+      </div>
+    );
   }
 
   const err = (name: keyof ProjectInput) =>
@@ -692,8 +843,8 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
         <section className={styles.section} aria-labelledby="sec-media" aria-describedby="media-hint">
           <h3 id="sec-media">Media</h3>
           <p className={styles.sectionSub} id="media-hint">
-            A cover is required to publish. Gallery images fill the page&apos;s screens grid; phone screenshots fill
-            its phone strip.
+            A cover is required to publish. The problem and solution images sit inside their chapters; gallery
+            images fill the page&apos;s screens list (each with a caption); phone screenshots fill its phone strip.
           </p>
           <div className={styles.mediaStack}>
             <div className={styles.mediaBlock} role="group" aria-labelledby="cover-label">
@@ -817,6 +968,22 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
               ) : null}
             </div>
 
+            {chapterImageBlock(
+              "problem_image",
+              "Problem image",
+              "Shown inside the problem chapter, under its text. Optional.",
+            )}
+            {chapterImageBlock(
+              "solution_image",
+              "Solution image",
+              "Shown inside the solution chapter, under its text. Optional.",
+            )}
+            {chapterError ? (
+              <p role="alert" className={styles.error}>
+                {chapterError}
+              </p>
+            ) : null}
+
             <div className={styles.mediaBlock} role="group" aria-labelledby="gallery-label">
               <div className={styles.mediaHead}>
                 <span className={styles.mediaLabel} id="gallery-label">
@@ -935,9 +1102,9 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
                     if (!busy) void onGallery(e.dataTransfer.files);
                   }}
                 >
-                  {gallery.map((url, i) => (
+                  {gallery.map((screen, i) => (
                     <li
-                      key={url}
+                      key={`${screen.url}-${i}`}
                       className={styles.galleryCard}
                       data-dragging={galleryDrag === i}
                       data-over={galleryDragOver === i && galleryDrag !== i}
@@ -976,7 +1143,7 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
                       <div className={styles.galleryMedia}>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
-                          src={url}
+                          src={screen.url}
                           alt={`Gallery image ${i + 1}`}
                           width={128}
                           height={96}
@@ -988,6 +1155,16 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
                         <span className={styles.galleryGrip} aria-hidden="true" title="Drag to reorder">
                           ⠿
                         </span>
+                      </div>
+                      <div className={styles.screenCaption}>
+                        <input
+                          className={styles.input}
+                          aria-label={`Caption for gallery image ${i + 1}`}
+                          placeholder="Caption (shown under the screenshot)"
+                          maxLength={160}
+                          value={screen.caption}
+                          onChange={(e) => setGalleryCaption(i, e.target.value)}
+                        />
                       </div>
                       <ImageActions
                         busy={busy}
@@ -1209,12 +1386,8 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
               </div>
             </div>
             <div className={styles.field}>
-              <label htmlFor="result">The result</label>
+              <label htmlFor="result">The result (shown at the end of the solution)</label>
               <textarea id="result" className={styles.textarea} {...register("result")} />
-            </div>
-            <div className={styles.field}>
-              <label htmlFor="learnings">What I learned</label>
-              <textarea id="learnings" className={styles.textarea} {...register("learnings")} />
             </div>
           </div>
         </section>

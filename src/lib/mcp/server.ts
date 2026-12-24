@@ -135,7 +135,13 @@ const projectFields = {
   tagline: z.string().trim().max(180).optional(),
   description: z.string().max(20000).optional().describe("Markdown body of the project page"),
   cover_url: url.optional().describe("Cover image URL (required to publish). Use list_project_images/upload_project_image."),
-  gallery: z.array(z.string().trim().url()).max(12).optional(),
+  gallery: z
+    .array(z.object({ url: z.string().trim().url(), caption: z.string().trim().max(160) }))
+    .max(12)
+    .optional()
+    .describe("Desktop screenshots with captions"),
+  problem_image: url.optional().describe("Screenshot inside the problem chapter. Use list_project_images/upload_project_image."),
+  solution_image: url.optional().describe("Screenshot inside the solution chapter. Use list_project_images/upload_project_image."),
   mobile_screens: z
     .array(z.object({ url: z.string().trim().url(), caption: z.string().trim().max(160) }))
     .max(6)

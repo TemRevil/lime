@@ -35,8 +35,6 @@ describe("UI strings", () => {
       ar.projects.details.problem,
       ar.projects.details.solution,
       ar.projects.details.features,
-      ar.projects.details.result,
-      ar.projects.details.learnings,
       ar.projects.details.live,
       ar.projects.details.repo,
       ar.projects.details.gallery,

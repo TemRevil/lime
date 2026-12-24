@@ -7,7 +7,7 @@ export const PROJECT_SUMMARY_COLUMNS =
   "id, slug, title, tagline, cover_url, category, tech, status, year, sort_order, created_at";
 
 /** The summary plus the case study, for one project's page. */
-export const PUBLIC_PROJECT_COLUMNS = `${PROJECT_SUMMARY_COLUMNS}, description, gallery, mobile_screens, live_url, repo_url, role, problem, solution, features, result, learnings`;
+export const PUBLIC_PROJECT_COLUMNS = `${PROJECT_SUMMARY_COLUMNS}, description, gallery, problem_image, solution_image, mobile_screens, live_url, repo_url, role, problem, solution, features, result, learnings`;
 
 type QueryResult = { data: unknown[] | null; error: { message: string } | null };
 
@@ -74,12 +74,21 @@ export async function getPublishedProject(
   const rows = (data ?? []) as ProjectRecord[];
   const index = rows.findIndex((row) => row.slug === slug);
   if (index < 0) return null;
-  const neighbor = (row: ProjectRecord | undefined): ProjectNeighbor | null =>
-    row ? { slug: row.slug, title: row.title, coverUrl: row.cover_url || null } : null;
+  const neighbor = (row: ProjectRecord | undefined, at: number): ProjectNeighbor | null =>
+    row
+      ? {
+          slug: row.slug,
+          title: row.title,
+          coverUrl: row.cover_url || null,
+          tagline: row.tagline ?? "",
+          category: row.category ?? null,
+          position: at + 1,
+        }
+      : null;
   return {
     project: rows[index],
-    previous: neighbor(rows[index - 1]),
-    next: neighbor(rows[index + 1]),
+    previous: neighbor(rows[index - 1], index - 1),
+    next: neighbor(rows[index + 1], index + 1),
     position: index + 1,
     total: rows.length,
   };

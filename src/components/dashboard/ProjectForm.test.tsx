@@ -102,7 +102,11 @@ describe("ProjectForm media", () => {
 
   it("reorders and removes gallery images from visible action buttons and keeps focus in the grid", async () => {
     renderForm({
-      gallery: ["https://cdn.example/1.webp", "https://cdn.example/2.webp", "https://cdn.example/3.webp"],
+      gallery: [
+        { url: "https://cdn.example/1.webp", caption: "" },
+        { url: "https://cdn.example/2.webp", caption: "" },
+        { url: "https://cdn.example/3.webp", caption: "" },
+      ],
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Move image 2 earlier" }));

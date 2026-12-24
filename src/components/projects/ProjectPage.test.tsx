@@ -15,7 +15,12 @@ const project: ProjectPageModel = {
   status: "live",
   details: {
     description: "## Overview\n\nA **calm** desk with [source](https://example.com).",
-    gallery: ["https://example.com/g1.webp", "https://example.com/g2.webp"],
+    gallery: [
+      { url: "https://example.com/g1.webp", caption: "The daily board" },
+      { url: "https://example.com/g2.webp", caption: "" },
+    ],
+    problemImage: "https://example.com/problem.webp",
+    solutionImage: "https://example.com/solution.webp",
     mobileScreens: [{ url: "https://example.com/phone.webp", caption: "The orders list" }],
     liveUrl: "https://example.com",
     repoUrl: "https://github.com/example/talab",
@@ -37,7 +42,14 @@ describe("ProjectPage", () => {
         project={project}
         locale="en"
         previous={{ slug: "lime", title: "Lime", coverUrl: null }}
-        next={{ slug: "mint", title: "Mint", coverUrl: "https://example.com/mint.webp" }}
+        next={{
+          slug: "mint",
+          title: "Mint",
+          coverUrl: "https://example.com/mint.webp",
+          tagline: "A calm app.",
+          category: "mobile",
+          position: 4,
+        }}
         position={3}
         total={15}
       />,
@@ -53,10 +65,7 @@ describe("ProjectPage", () => {
       "One order, one home.",
       "Key features",
       "Paste to capture",
-      "The result",
       "Every order has an id now.",
-      "What I learned",
-      "Design around the habit.",
       "Overview",
     ]) {
       expect(screen.getAllByText(text).length).toBeGreaterThan(0);
@@ -66,9 +75,8 @@ describe("ProjectPage", () => {
     for (const heading of [
       "What wasn't working",
       "What I built",
-      "What I took away",
-      "Under the hood",
       "In your pocket",
+      "Under the hood",
       "From inside the product",
     ]) {
       expect(screen.getByRole("heading", { level: 2, name: heading })).toBeTruthy();
@@ -84,16 +92,41 @@ describe("ProjectPage", () => {
       "https://github.com/example/talab",
     );
 
-    // The anchor list jumps into the same chapters.
+    // The anchor list jumps into the same six chapters, in the reference order.
     const toc = screen.getByRole("navigation", { name: "On this page" });
     expect(within(toc).getByRole("link", { name: /The problem/ }).getAttribute("href")).toBe("#problem");
     expect(within(toc).getByRole("link", { name: /Stack/ }).getAttribute("href")).toBe("#stack");
+    expect(within(toc).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
+      "#overview",
+      "#problem",
+      "#solution",
+      "#mobile",
+      "#stack",
+      "#screens",
+    ]);
+
+    // The result closes the solution; learnings stay in the data but off the page.
+    expect(screen.queryByText("Design around the habit.")).toBeNull();
+    expect(screen.queryByText("What I learned")).toBeNull();
+
+    // Per-chapter screenshots sit inside their chapters.
+    expect(screen.getByRole("img", { name: /the problem, in the product/ }).getAttribute("src")).toBe(
+      "https://example.com/problem.webp",
+    );
+    expect(screen.getByRole("img", { name: /the solution, in the product/ }).getAttribute("src")).toBe(
+      "https://example.com/solution.webp",
+    );
+    expect(screen.getByText(/The daily board/)).toBeTruthy();
+
+    // The next card carries its reference meta line.
+    expect(screen.getByText(/Next case study · 04 · Mobile/)).toBeTruthy();
+    expect(screen.getByText("A calm app.")).toBeTruthy();
 
     // The project bar counts the place and links both neighbours.
     expect(screen.getByText("Project 3 of 15")).toBeTruthy();
     expect(screen.getByText("03 / 15")).toBeTruthy();
     expect(screen.getByRole("link", { name: /Previous project/ }).getAttribute("href")).toBe("/projects/lime");
-    const nextLinks = screen.getAllByRole("link", { name: /Next project/ });
+    const nextLinks = screen.getAllByRole("link", { name: /Next (project|case study)/ });
     expect(nextLinks.map((link) => link.getAttribute("href"))).toEqual(["/projects/mint", "/projects/mint"]);
 
     // Stack, phone strip and screens come from their fields.
@@ -102,8 +135,11 @@ describe("ProjectPage", () => {
       "https://example.com/phone.webp",
     );
     expect(screen.getByText("2 screens")).toBeTruthy();
-    expect(screen.getByRole("img", { name: "Talab, image 1" }).getAttribute("src")).toBe(
+    expect(screen.getByRole("img", { name: "The daily board" }).getAttribute("src")).toBe(
       "https://example.com/g1.webp",
+    );
+    expect(screen.getByRole("img", { name: "Talab, image 2" }).getAttribute("src")).toBe(
+      "https://example.com/g2.webp",
     );
 
     expect(screen.getByRole("link", { name: "Back to the portfolio" }).getAttribute("href")).toBe("/");
@@ -157,6 +193,8 @@ describe("ProjectPage", () => {
     expect(screen.getAllByRole("link", { name: /كل المشاريع/ })[0].getAttribute("href")).toBe("/ar#projects");
     expect(screen.getByRole("link", { name: "English" }).getAttribute("href")).toBe("/");
     expect(screen.getAllByText("المشكلة").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("النتيجة").length).toBeGreaterThan(0);
+    // Six chapters only: no result/learnings chapter headings in Arabic either.
+    expect(screen.queryByText("النتيجة")).toBeNull();
+    expect(screen.queryByText("ما تعلّمته")).toBeNull();
   });
 });
