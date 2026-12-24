@@ -6,8 +6,6 @@ const empty: ChapterFacts = {
   description: "",
   problem: "",
   solution: "",
-  features: [],
-  result: "",
   tech: [],
   mobileScreens: [],
   gallery: [],
@@ -21,8 +19,6 @@ describe("hasChapter", () => {
       description: "About it",
       problem: "It hurt",
       solution: "Fixed",
-      features: ["One"],
-      result: "Better",
       tech: ["Next.js"],
       mobileScreens: [{ url: "https://example.com/p.webp", caption: "" }],
       gallery: [{ url: "https://example.com/g.webp", caption: "" }],
@@ -30,9 +26,9 @@ describe("hasChapter", () => {
     expect(CHAPTER_KEYS.filter((key) => hasChapter(key, full))).toEqual([...CHAPTER_KEYS]);
   });
 
-  it("counts whitespace as empty and features as part of the solution", () => {
+  it("counts whitespace as empty", () => {
     expect(hasChapter("problem", { ...empty, problem: "   \n " })).toBe(false);
-    expect(hasChapter("solution", { ...empty, features: ["Paste to capture"] })).toBe(true);
+    expect(hasChapter("solution", { ...empty, solution: "  " })).toBe(false);
   });
 });
 

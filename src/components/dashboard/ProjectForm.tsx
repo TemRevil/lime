@@ -221,8 +221,6 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
     description: watched.description ?? "",
     problem: watched.problem ?? "",
     solution: watched.solution ?? "",
-    features: featureValues,
-    result: watched.result ?? "",
     tech,
     mobileScreens,
     gallery,

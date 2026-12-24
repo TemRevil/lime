@@ -6,9 +6,10 @@ import styles from "./project-page.module.css";
 export type TocItem = { key: string; label: string };
 
 /**
- * The sticky anchor list: real `#section` links (so keyboard and no-JS still
+ * The sticky chapter pill: real `#section` links (so keyboard and no-JS still
  * work), smooth-scrolled on click unless reduced motion is preferred, with
- * the section currently in view marked active.
+ * the section currently in view marked active and scrolled into the pill's
+ * own overflow when it is too narrow to show every chapter.
  */
 export function ProjectToc({ items, ariaLabel }: { items: TocItem[]; ariaLabel: string }) {
   const [active, setActive] = useState<string | null>(null);
@@ -50,8 +51,8 @@ export function ProjectToc({ items, ariaLabel }: { items: TocItem[]; ariaLabel: 
 
   return (
     <nav ref={navRef} className={styles.toc} aria-label={ariaLabel}>
-      <ol>
-        {items.map((item, index) => (
+      <ol className={styles.tocList}>
+        {items.map((item) => (
           <li key={item.key}>
             <a
               href={`#${item.key}`}
@@ -60,9 +61,6 @@ export function ProjectToc({ items, ariaLabel }: { items: TocItem[]; ariaLabel: 
               aria-current={active === item.key ? "true" : undefined}
               onClick={(event) => onClick(event, item.key)}
             >
-              <span className={styles.tocNum} aria-hidden="true">
-                {String(index + 1).padStart(2, "0")}
-              </span>
               {item.label}
             </a>
           </li>

@@ -61,6 +61,15 @@ export type UiStrings = {
       backToPortfolio: string;
       previous: string;
       next: string;
+      /** Prefix of the zoom button's label, before the picture's caption. A plain
+          string, not a formatter: it crosses into client components. */
+      enlarge: string;
+      previousImage: string;
+      nextImage: string;
+      previousScreen: string;
+      nextScreen: string;
+      screensRegion: string;
+      close: string;
       nextCaseStudy: string;
       moreProjects: string;
     };
@@ -127,6 +136,13 @@ export const UI: Record<Locale, UiStrings> = {
         backToPortfolio: "Back to the portfolio",
         previous: "Previous project",
         next: "Next project",
+        enlarge: "Enlarge:",
+        previousImage: "Previous image",
+        nextImage: "Next image",
+        previousScreen: "Previous screen",
+        nextScreen: "Next screen",
+        screensRegion: "Product screens, scroll horizontally",
+        close: "Close",
         nextCaseStudy: "Next case study",
         moreProjects: "More projects",
       },
@@ -191,6 +207,13 @@ export const UI: Record<Locale, UiStrings> = {
         backToPortfolio: "العودة إلى المحفظة",
         previous: "المشروع السابق",
         next: "المشروع التالي",
+        enlarge: "تكبير:",
+        previousImage: "الصورة السابقة",
+        nextImage: "الصورة التالية",
+        previousScreen: "الشاشة السابقة",
+        nextScreen: "الشاشة التالية",
+        screensRegion: "شاشات المنتج، مرّر أفقيًا",
+        close: "إغلاق",
         nextCaseStudy: "دراسة الحالة التالية",
         moreProjects: "مشاريع أخرى",
       },

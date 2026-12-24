@@ -60,27 +60,32 @@ describe("ProjectPage", () => {
     expect(screen.getByRole("heading", { level: 1, name: /Talab/ })).toBeTruthy();
     for (const text of [
       "A calm desk for WhatsApp orders, from first message to delivery.",
-      "Designer & developer",
       "Challenge",
       "Messages were the database.",
       "Solution",
       "One order, one home.",
-      "Key features",
-      "Paste to capture",
-      "Every order has an id now.",
       "Overview",
     ]) {
       expect(screen.getAllByText(text).length).toBeGreaterThan(0);
     }
-    // The tagline rides inside the <h1> after the project name.
-    expect(screen.getByText(/Orders from WhatsApp to delivery\./)).toBeTruthy();
+    // The tagline rides inside the <h1> after the project name (word by word).
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toContain(
+      "Talab – Orders from WhatsApp to delivery.",
+    );
 
-    // Each chapter's statement is a heading, in the reference page's voice.
+    // Features, the result line, the role kicker and the repo link stay in the
+    // data but no longer render: the page is the reference's six chapters only.
+    for (const text of ["Designer & developer", "Key features", "Paste to capture", "Keyboard flow", "Every order has an id now."]) {
+      expect(screen.queryByText(text)).toBeNull();
+    }
+    expect(screen.queryByRole("link", { name: /Source code/ })).toBeNull();
+
+    // Each chapter's heading is a heading, in the reference page's voice.
     for (const heading of [
       "What wasn't working",
       "What I built",
       "In your pocket",
-      "Under the hood",
+      "Stack",
       "From inside the product",
     ]) {
       expect(screen.getByRole("heading", { level: 2, name: heading })).toBeTruthy();
@@ -91,10 +96,8 @@ describe("ProjectPage", () => {
     expect(screen.getByRole("link", { name: "source" }).getAttribute("href")).toBe("https://example.com");
 
     expect(screen.getByRole("link", { name: /live site/i }).getAttribute("href")).toBe("https://example.com");
+    // The live domain sits in the hero shot's address pill.
     expect(screen.getByText("example.com")).toBeTruthy();
-    expect(screen.getByRole("link", { name: /Source code/ }).getAttribute("href")).toBe(
-      "https://github.com/example/talab",
-    );
 
     // The anchor list jumps into the same six chapters, in the reference order.
     const toc = screen.getByRole("navigation", { name: "On this page" });
@@ -148,6 +151,14 @@ describe("ProjectPage", () => {
     expect(screen.getByRole("img", { name: "Talab, image 2" }).getAttribute("src")).toBe(
       "https://example.com/g2.webp",
     );
+
+    // Screenshots zoom: every split, phone and reel picture is an enlarge button.
+    expect(screen.getAllByRole("button", { name: /Enlarge:/ }).length).toBeGreaterThanOrEqual(4);
+    expect(screen.getByRole("button", { name: /Enlarge: The daily board/ })).toBeTruthy();
+    // The reel carries its region label and prev/next controls.
+    expect(screen.getByRole("region", { name: "Product screens, scroll horizontally" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Previous screen" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Next screen" })).toBeTruthy();
 
     expect(screen.getByRole("link", { name: "Back to the portfolio" }).getAttribute("href")).toBe("/");
   });

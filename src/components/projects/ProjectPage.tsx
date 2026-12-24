@@ -1,17 +1,20 @@
 import Link from "next/link";
-import { ViewTransition, type ReactNode } from "react";
+import { Fragment, ViewTransition, type CSSProperties } from "react";
 import { UI, type Locale } from "@/lib/i18n";
-import { chapterLabel, hasChapter, type ChapterFacts } from "@/lib/projects/chapters";
+import { chapterLabel, hasChapter, CHAPTER_KEYS, type ChapterFacts } from "@/lib/projects/chapters";
 import { renderMarkdown } from "@/lib/projects/markdown";
 import type { ProjectNeighbor, ProjectPageModel } from "@/lib/projects/portfolio";
 import { stackMark } from "@/lib/stackField";
-import { ProjectToc } from "./ProjectToc";
+import { HeroShot } from "./HeroShot";
+import { ZoomImage, type ZoomItem, type ZoomStrings } from "./Lightbox";
+import { ProjectToc, type TocItem } from "./ProjectToc";
+import { ScreensReel } from "./ScreensReel";
 import styles from "./project-page.module.css";
 
 /** Two digits, for counters and chapter numbers. */
 const two = (n: number) => String(n).padStart(2, "0");
 
-/** The host printed beside the live button; empty when the URL is not one. */
+/** The host printed in the hero shot's address pill; empty when the URL is not one. */
 function domainOf(url: string): string {
   try {
     return new URL(url).hostname.replace(/^www\./, "");
@@ -32,7 +35,7 @@ export function ProjectMasthead({ locale, languageHref }: { locale: Locale; lang
   return (
     <header className={styles.masthead}>
       <Link className={styles.back} href={`${home}#projects`}>
-        <span aria-hidden="true">←</span> {t.projects.details.allProjects}
+        <span aria-hidden="true">{locale === "ar" ? "→" : "←"}</span> {t.projects.details.allProjects}
       </Link>
       <Link
         className={styles.lang}
@@ -67,38 +70,20 @@ export function ProjectPageSkeleton({ locale = "en" }: { locale?: Locale }) {
   );
 }
 
-/** A chapter's own screenshot, shown at its natural size under the text. */
-function ChapterImage({ url, alt }: { url: string; alt: string }) {
-  return (
-    <figure className={styles.chapterFigure}>
-      <div className={styles.chapterFrame}>
-        {/* eslint-disable-next-line @next/next/no-img-element -- remote dashboard uploads */}
-        <img src={url} alt={alt} loading="lazy" />
-      </div>
-    </figure>
-  );
-}
-
-type Chapter = {
-  key: string;
-  label: string;
-  /** The display statement above the body, in the reference page's voice. */
-  heading?: string;
-  /** A number on the right of the chapter head ("6 tools", "7 screens"). */
-  count?: string;
-  body: ReactNode;
-};
-
 /**
- * One project's page, in the reference's order: the top row (all projects,
- * the position counter, previous/next), the hero (title and tagline,
- * summary, live button, domain over the cover with one phone screenshot
- * overlapping it), a sticky anchor list, then the story as full-width
- * chapters, and the next project.
+ * One project's page, laid out like the reference case study: a back pill
+ * with the position counter and round neighbour buttons, a hero (title
+ * rising word by word, lead, one live button, the cover in a browser-chrome
+ * frame that flattens as it scrolls into view, a phone overlapping it), a
+ * sticky chapter pill, then the story in six chapters - overview as big
+ * text beside a sticky label, challenge and solution as alternating splits
+ * whose screenshots zoom, a phone row, floating stack tiles, a screens
+ * reel - and a full-bleed next-project band.
  *
  * Shared by the English and Arabic routes (both read database rows, the
  * Arabic one from the `*_ar` fields), so every chapter renders only when
- * its field has something in it.
+ * its field has something in it. Features, the result line, the repo link
+ * and the status kicker are kept in the data but no longer rendered.
  */
 export function ProjectPage({
   project,
@@ -122,6 +107,7 @@ export function ProjectPage({
   const t = UI[locale];
   const d = t.projects.details;
   const details = project.details;
+  const rtl = locale === "ar";
   const home = locale === "ar" ? "/ar" : "/";
   const basePath = locale === "ar" ? "/ar/projects" : "/projects";
   const domain = details.liveUrl ? domainOf(details.liveUrl) : "";
@@ -129,159 +115,42 @@ export function ProjectPage({
     description: details.description,
     problem: details.problem,
     solution: details.solution,
-    features: details.features,
-    result: details.result,
     tech: project.tech,
     mobileScreens: details.mobileScreens,
     gallery: details.gallery,
   };
 
-  const chapters: Chapter[] = [];
+  const tocItems: TocItem[] = CHAPTER_KEYS.filter((key) => hasChapter(key, facts)).map((key) => ({
+    key,
+    label: chapterLabel(d, key),
+  }));
 
-  if (hasChapter("overview", facts)) {
-    chapters.push({
-      key: "overview",
-      label: chapterLabel(d, "overview"),
-      body: <div className={styles.prose}>{renderMarkdown(details.description)}</div>,
-    });
-  }
+  const zoomStrings: ZoomStrings = {
+    enlarge: d.enlarge,
+    close: d.close,
+    previous: d.previousImage,
+    next: d.nextImage,
+  };
 
-  if (hasChapter("problem", facts)) {
-    chapters.push({
-      key: "problem",
-      label: chapterLabel(d, "problem"),
-      heading: d.problemHeading,
-      body: (
-        <>
-          <p className={styles.text}>{details.problem}</p>
-          {details.problemImage ? (
-            <ChapterImage url={details.problemImage} alt={d.problemImageAlt(project.title)} />
-          ) : null}
-        </>
-      ),
-    });
-  }
+  // Direction-aware arrows: "back"/"previous" point toward the reader's start.
+  const backArrow = rtl ? "→" : "←";
+  const nextArrow = rtl ? "←" : "→";
 
-  if (hasChapter("solution", facts)) {
-    chapters.push({
-      key: "solution",
-      label: chapterLabel(d, "solution"),
-      heading: d.solutionHeading,
-      body: (
-        <>
-          {details.solution.trim() ? <p className={styles.text}>{details.solution}</p> : null}
-          {details.features.length > 0 ? (
-            <div className={styles.featureGroup}>
-              <h3 className={styles.minorTitle}>{d.features}</h3>
-              <ul className={styles.features}>
-                {details.features.map((feature) => (
-                  <li key={feature}>{feature}</li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-          {details.solutionImage ? (
-            <ChapterImage url={details.solutionImage} alt={d.solutionImageAlt(project.title)} />
-          ) : null}
-          {/* The result closes the solution instead of standing as its own chapter. */}
-          {details.result.trim() ? <p className={styles.result}>{details.result}</p> : null}
-        </>
-      ),
-    });
-  }
+  const titleText = project.tagline ? `${project.title} – ${project.tagline}` : project.title;
+  const cover = project.coverUrl;
+  const lead = details.summary.trim();
 
-  if (hasChapter("mobile", facts)) {
-    chapters.push({
-      key: "mobile",
-      label: chapterLabel(d, "mobile"),
-      heading: d.mobileHeading,
-      body: (
-        <ul className={styles.phones}>
-          {details.mobileScreens.slice(0, 5).map((screen, index) => {
-            const caption = screen.caption || d.mobileAlt(project.title, index + 1);
-            return (
-              <li key={`${screen.url}-${index}`}>
-                <figure className={styles.phoneFigure}>
-                  <div className={styles.phoneFrame}>
-                    {/* eslint-disable-next-line @next/next/no-img-element -- remote dashboard uploads */}
-                    <img src={screen.url} alt={caption} loading="lazy" />
-                  </div>
-                  <figcaption>
-                    <span className={styles.captionNum} aria-hidden="true">
-                      {two(index + 1)}
-                    </span>
-                    {caption}
-                  </figcaption>
-                </figure>
-              </li>
-            );
-          })}
-        </ul>
-      ),
-    });
-  }
+  const problemAlt = d.problemImageAlt(project.title);
+  const solutionAlt = d.solutionImageAlt(project.title);
 
-  if (hasChapter("stack", facts)) {
-    chapters.push({
-      key: "stack",
-      label: chapterLabel(d, "stack"),
-      heading: d.stackHeading,
-      count: d.stackCount(project.tech.length),
-      body: (
-        <>
-          <p className={styles.text}>{d.stackIntro}</p>
-          <ul className={styles.stackList}>
-          {project.tech.map((item) => {
-            const mark = stackMark(item);
-            return (
-              <li key={item} className={styles.stackItem}>
-                {mark.kind === "logo" ? (
-                  <span className={styles.stackMark} aria-hidden="true">
-                    {/* eslint-disable-next-line @next/next/no-img-element -- local svg marks */}
-                    <img src={mark.src} alt="" loading="lazy" />
-                  </span>
-                ) : null}
-                <span>{mark.kind === "logo" ? item : mark.text}</span>
-              </li>
-            );
-          })}
-          </ul>
-        </>
-      ),
-    });
-  }
-
-  if (hasChapter("screens", facts)) {
-    chapters.push({
-      key: "screens",
-      label: chapterLabel(d, "screens"),
-      heading: d.screensHeading,
-      count: d.screensCount(details.gallery.length),
-      body: (
-        <ol className={styles.screens}>
-          {details.gallery.map((screen, index) => {
-            const caption = screen.caption || d.galleryAlt(project.title, index + 1);
-            return (
-              <li key={`${screen.url}-${index}`}>
-                <figure className={styles.screenFigure}>
-                  <div className={styles.screenFrame}>
-                    {/* eslint-disable-next-line @next/next/no-img-element -- remote dashboard uploads */}
-                    <img src={screen.url} alt={caption} loading="lazy" />
-                  </div>
-                  <figcaption>
-                    <span className={styles.captionNum} aria-hidden="true">
-                      {two(index + 1)}
-                    </span>
-                    {caption}
-                  </figcaption>
-                </figure>
-              </li>
-            );
-          })}
-        </ol>
-      ),
-    });
-  }
+  const mobileItems: ZoomItem[] = details.mobileScreens.slice(0, 5).map((screen, index) => ({
+    url: screen.url,
+    caption: screen.caption || d.mobileAlt(project.title, index + 1),
+  }));
+  const galleryItems: ZoomItem[] = details.gallery.map((screen, index) => ({
+    url: screen.url,
+    caption: screen.caption || d.galleryAlt(project.title, index + 1),
+  }));
 
   const otherHome = locale === "ar" ? "/" : "/ar";
 
@@ -290,136 +159,268 @@ export function ProjectPage({
       <main id="main" className={styles.main}>
         <header className={styles.topRow}>
           <Link className={styles.back} href={`${home}#projects`}>
-            <span aria-hidden="true">←</span> {d.allProjects}
+            <span aria-hidden="true">{backArrow}</span> {d.allProjects}
           </Link>
-          {total > 0 ? (
-            <span className={styles.barCount}>
-              <span aria-hidden="true">
-                {two(position)} / {two(total)}
-              </span>
-              <span className={styles.srOnly}>{d.counter(position, total)}</span>
-            </span>
-          ) : (
-            <span />
-          )}
-          <div className={styles.topSteps}>
+          <div className={styles.pager}>
+            {total > 0 ? (
+              <>
+                <span className={styles.barCount} aria-hidden="true">
+                  {`${two(position)} / ${two(total)}`}
+                </span>
+                <span className={styles.srOnly}>{d.counter(position, total)}</span>
+              </>
+            ) : null}
             {previous ? (
-              <Link className={styles.barStep} href={`${basePath}/${previous.slug}`}>
-                <span aria-hidden="true">←</span> {d.previous}
+              <Link
+                className={styles.pg}
+                href={`${basePath}/${previous.slug}`}
+                aria-label={`${d.previous}: ${previous.title}`}
+              >
+                <span aria-hidden="true">{backArrow}</span>
               </Link>
             ) : null}
             {next ? (
-              <Link className={styles.barStep} href={`${basePath}/${next.slug}`}>
-                {d.next} <span aria-hidden="true">→</span>
+              <Link
+                className={styles.pg}
+                href={`${basePath}/${next.slug}`}
+                aria-label={`${d.next}: ${next.title}`}
+              >
+                <span aria-hidden="true">{nextArrow}</span>
               </Link>
             ) : null}
             <Link
               className={styles.lang}
               href={languageHref ?? otherHome}
-              lang={locale === "ar" ? "en" : "ar"}
-              aria-label={locale === "ar" ? "English" : "العربية"}
-              title={locale === "ar" ? "English" : "العربية"}
+              lang={rtl ? "en" : "ar"}
+              aria-label={rtl ? "English" : "العربية"}
+              title={rtl ? "English" : "العربية"}
             >
-              {locale === "ar" ? "en" : "ع"}
+              {rtl ? "en" : "ع"}
             </Link>
           </div>
         </header>
 
-        <header className={styles.hero}>
-          <p className={styles.kicker}>
-            {project.status ? (
-              <span className={styles.badge} data-status={project.status}>
-                {t.projects.status[project.status]}
-              </span>
+        <section className={styles.hero}>
+          <div className={styles.dglow} aria-hidden="true" />
+          <div className={styles.heroCopy}>
+            <h1 className={styles.title}>
+              {titleText
+                .split(/\s+/)
+                .filter(Boolean)
+                .map((word, index) => (
+                  <Fragment key={index}>
+                    {index > 0 ? " " : null}
+                    <span className={styles.w} aria-hidden="true">
+                      <span style={{ "--d": index } as CSSProperties}>{word}</span>
+                    </span>
+                  </Fragment>
+                ))}
+              <span className={styles.srOnly}>{titleText}</span>
+            </h1>
+            {lead ? (
+              <p className={`${styles.lead} ${styles.rise}`} style={{ "--d": 4 } as CSSProperties}>
+                {lead}
+              </p>
             ) : null}
-            {project.category ? <span>{t.projects.category[project.category]}</span> : null}
-            {project.year ? <span>{project.year}</span> : null}
-            {details.role ? <span>{details.role}</span> : null}
-          </p>
-          <h1 className={styles.title}>
-            {project.title}
-            {project.tagline ? <span className={styles.titleTagline}>{" – "}{project.tagline}</span> : null}
-          </h1>
-          {details.summary.trim() ? <p className={styles.summary}>{details.summary}</p> : null}
-          {details.liveUrl || details.repoUrl ? (
-            <div className={styles.actions}>
-              {details.liveUrl ? (
-                <a className={styles.primary} href={details.liveUrl} target="_blank" rel="noopener noreferrer">
-                  {d.live} <span aria-hidden="true">↗</span>
+            {details.liveUrl ? (
+              <div className={`${styles.cta} ${styles.rise}`} style={{ "--d": 5 } as CSSProperties}>
+                <a className={styles.btn} href={details.liveUrl} target="_blank" rel="noopener noreferrer">
+                  {d.live}{" "}
+                  <span className={styles.btnArrow} aria-hidden="true">
+                    ↗
+                  </span>
                 </a>
+              </div>
+            ) : null}
+          </div>
+
+          {cover || details.heroPhoneImage ? (
+            <div className={`${styles.stage} ${cover ? styles.stagePhone : ""}`}>
+              {cover ? (
+                <HeroShot className={styles.shot}>
+                  <div className={styles.shotBar}>
+                    <i />
+                    <i />
+                    <i />
+                    {domain ? (
+                      <span className={styles.shotUrl} dir="ltr">
+                        {domain}
+                      </span>
+                    ) : null}
+                  </div>
+                  {/* The card's cover carries the same name: one morph from the section into the page. */}
+                  <ViewTransition name="project-cover" share="morph" default="none">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- remote dashboard uploads, eager hero */}
+                    <img src={cover} alt={t.projects.previewAlt(project.title)} fetchPriority="high" />
+                  </ViewTransition>
+                </HeroShot>
               ) : null}
-              {details.repoUrl ? (
-                <a className={styles.secondary} href={details.repoUrl} target="_blank" rel="noopener noreferrer">
-                  {d.repo} <span aria-hidden="true">↗</span>
-                </a>
+              {details.heroPhoneImage ? (
+                <figure className={cover ? styles.phoneHero : styles.phoneStatic}>
+                  <div className={styles.phoneFrame}>
+                    {/* eslint-disable-next-line @next/next/no-img-element -- remote dashboard uploads */}
+                    <img
+                      src={details.heroPhoneImage}
+                      alt={d.heroPhoneAlt(project.title)}
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </div>
+                </figure>
               ) : null}
             </div>
           ) : null}
-        </header>
-
-        {domain ? <p className={styles.domainAbove}>{domain}</p> : null}
-
-        {project.coverUrl || details.heroPhoneImage ? (
-          <div className={styles.heroMedia}>
-            {project.coverUrl ? (
-              <figure className={styles.coverFigure}>
-                {/* The card's cover carries the same name: one morph from the section into the page. */}
-                <ViewTransition name="project-cover" share="morph" default="none">
-                  <div className={styles.coverFrame}>
-                    {/* eslint-disable-next-line @next/next/no-img-element -- remote dashboard uploads */}
-                    <img src={project.coverUrl} alt={t.projects.previewAlt(project.title)} />
-                  </div>
-                </ViewTransition>
-              </figure>
-            ) : null}
-            {details.heroPhoneImage ? (
-              <figure
-                className={`${styles.heroPhoneFigure} ${project.coverUrl ? "" : styles.heroPhoneStatic}`}
-              >
-                <div className={styles.heroPhoneFrame}>
-                  {/* eslint-disable-next-line @next/next/no-img-element -- remote dashboard uploads */}
-                  <img
-                    src={details.heroPhoneImage}
-                    alt={d.heroPhoneAlt(project.title)}
-                    loading="lazy"
-                  />
-                </div>
-              </figure>
-            ) : null}
-          </div>
-        ) : null}
+        </section>
 
         {/* One chapter needs no table of contents. */}
-        {chapters.length > 1 ? (
-          <ProjectToc
-            ariaLabel={d.onThisPage}
-            items={chapters.map((chapter) => ({ key: chapter.key, label: chapter.label }))}
-          />
+        {tocItems.length > 1 ? <ProjectToc ariaLabel={d.onThisPage} items={tocItems} /> : null}
+
+        {hasChapter("overview", facts) ? (
+          <section id="overview" className={styles.chapter}>
+            <div className={styles.chGrid}>
+              <div className={styles.chLabel}>
+                <span className={styles.chBar} aria-hidden="true" />
+                <h2>{d.overview}</h2>
+              </div>
+              <div className={`${styles.prose} ${styles.bigText}`}>{renderMarkdown(details.description)}</div>
+            </div>
+          </section>
         ) : null}
 
-        {chapters.map((chapter, index) => (
-          <section key={chapter.key} id={chapter.key} className={styles.chapter}>
-            <div className={styles.chapterHead}>
-              <p className={styles.eyebrow}>
-                <span className={styles.blockNum}>{two(index + 1)}</span>
-                {chapter.label}
-              </p>
-              {chapter.count ? <p className={styles.count}>{chapter.count}</p> : null}
+        {hasChapter("problem", facts) ? (
+          <section id="problem" className={styles.chapter}>
+            <div className={details.problemImage ? styles.split : styles.splitText}>
+              <div className={styles.splitCopy}>
+                <span className={styles.mono}>{d.problem}</span>
+                <h2 className={styles.splitTitle}>{d.problemHeading}</h2>
+                <p className={styles.splitText2}>{details.problem}</p>
+              </div>
+              {details.problemImage ? (
+                <ZoomImage
+                  items={[{ url: details.problemImage, caption: problemAlt }]}
+                  index={0}
+                  strings={zoomStrings}
+                  rtl={rtl}
+                  buttonClassName={styles.splitMedia}
+                  alt={problemAlt}
+                />
+              ) : null}
             </div>
-            {chapter.heading ? <h2 className={styles.statement}>{chapter.heading}</h2> : null}
-            {chapter.body}
           </section>
-        ))}
+        ) : null}
+
+        {hasChapter("solution", facts) ? (
+          <section id="solution" className={styles.chapter}>
+            <div
+              className={
+                details.solutionImage ? `${styles.split} ${styles.splitFlip}` : styles.splitText
+              }
+            >
+              <div className={styles.splitCopy}>
+                <span className={styles.mono}>{d.solution}</span>
+                <h2 className={styles.splitTitle}>{d.solutionHeading}</h2>
+                <p className={styles.splitText2}>{details.solution}</p>
+              </div>
+              {details.solutionImage ? (
+                <ZoomImage
+                  items={[{ url: details.solutionImage, caption: solutionAlt }]}
+                  index={0}
+                  strings={zoomStrings}
+                  rtl={rtl}
+                  buttonClassName={styles.splitMedia}
+                  alt={solutionAlt}
+                />
+              ) : null}
+            </div>
+          </section>
+        ) : null}
+
+        {hasChapter("mobile", facts) ? (
+          <section id="mobile" className={`${styles.chapter} ${styles.phonesSection}`}>
+            <div className={styles.bleedPad}>
+              <div className={styles.reelHeadSimple}>
+                <span className={styles.mono}>{d.mobile}</span>
+                <h2 className={styles.reelTitle}>{d.mobileHeading}</h2>
+              </div>
+              <ul className={styles.phonesRow}>
+                {mobileItems.map((item, index) => (
+                  <li key={`${item.url}-${index}`} className={styles.phoneFig}>
+                    <figure className={styles.phoneFigure}>
+                      <ZoomImage
+                        items={mobileItems}
+                        index={index}
+                        strings={zoomStrings}
+                        rtl={rtl}
+                        buttonClassName={styles.phoneBtn}
+                        alt={item.caption}
+                      />
+                      <figcaption>{item.caption}</figcaption>
+                    </figure>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+        ) : null}
+
+        {hasChapter("stack", facts) ? (
+          <section id="stack" className={styles.chapter}>
+            <div className={styles.chGrid}>
+              <div className={styles.chLabel}>
+                <span className={styles.chBar} aria-hidden="true" />
+                <h2>{d.stack}</h2>
+                <span className={styles.mono}>{d.stackCount(project.tech.length)}</span>
+              </div>
+              <p className={`${styles.bigText} ${styles.bigTextQuiet}`}>{d.stackIntro}</p>
+            </div>
+            <ul className={styles.techs}>
+              {project.tech.map((item, index) => {
+                const mark = stackMark(item);
+                return (
+                  <li key={item} className={styles.tech} style={{ "--i": index } as CSSProperties}>
+                    {mark.kind === "logo" ? (
+                      <>
+                        <span className={styles.techMark} aria-hidden="true">
+                          {/* eslint-disable-next-line @next/next/no-img-element -- local svg marks */}
+                          <img src={mark.src} alt="" loading="lazy" decoding="async" />
+                        </span>
+                        <span className={styles.techName}>{item}</span>
+                      </>
+                    ) : (
+                      // No logo: the short text mark is the tile's name, shown once.
+                      <span className={`${styles.techMark} ${styles.techMarkText}`}>{mark.text}</span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ) : null}
+
+        {hasChapter("screens", facts) ? (
+          <section id="screens" className={`${styles.chapter} ${styles.reelSection}`}>
+            <ScreensReel
+              items={galleryItems}
+              eyebrow={d.gallery}
+              heading={d.screensHeading}
+              regionLabel={d.screensRegion}
+              previousLabel={d.previousScreen}
+              nextLabel={d.nextScreen}
+              strings={zoomStrings}
+              rtl={rtl}
+            />
+          </section>
+        ) : null}
 
         {next ? (
-          <Link className={styles.nextCard} href={`${basePath}/${next.slug}`}>
+          <Link className={styles.nextBand} href={`${basePath}/${next.slug}`}>
             {next.coverUrl ? (
-              <span className={styles.nextCover}>
+              <span className={styles.nextBg} aria-hidden="true">
                 {/* eslint-disable-next-line @next/next/no-img-element -- remote dashboard uploads */}
-                <img src={next.coverUrl} alt="" loading="lazy" />
+                <img src={next.coverUrl} alt="" loading="lazy" decoding="async" />
               </span>
             ) : null}
-            <span className={styles.nextBody}>
+            <span className={styles.nextIn}>
               <span className={styles.nextMeta}>
                 {d.nextCaseStudy}
                 {next.position ? ` · ${two(next.position)}` : ""}
@@ -427,8 +428,11 @@ export function ProjectPage({
               </span>
               <strong className={styles.nextTitle}>{next.title}</strong>
               {next.tagline ? <span className={styles.nextTagline}>{next.tagline}</span> : null}
-              <span className={styles.nextCue}>
-                {t.projects.view} <span aria-hidden="true">→</span>
+              <span className={styles.nextGo}>
+                {t.projects.view}
+                <span className={styles.nextGoCircle} aria-hidden="true">
+                  {nextArrow}
+                </span>
               </span>
             </span>
           </Link>

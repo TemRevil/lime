@@ -6,9 +6,10 @@ import type { UiStrings } from "@/lib/i18n";
  * dashboard's preview lists them - two copies had already drifted apart.
  *
  * Exactly six, in the reference case-study order: overview, problem,
- * solution, mobile, stack, screens. The result line is not a chapter of its
- * own - it closes the solution - and learnings are kept in the database but
- * no longer shown on the page.
+ * solution, mobile, stack, screens. Features, the result line and learnings
+ * stay in the database but no longer render on the page, so they no longer
+ * open a chapter here either (the dashboard preview must not promise a
+ * chapter the page will not show).
  */
 export const CHAPTER_KEYS = ["overview", "problem", "solution", "mobile", "stack", "screens"] as const;
 
@@ -19,9 +20,6 @@ export type ChapterFacts = {
   description: string;
   problem: string;
   solution: string;
-  features: readonly unknown[];
-  /** Closes the solution chapter, so a result alone can still open it. */
-  result: string;
   tech: readonly unknown[];
   mobileScreens: readonly unknown[];
   gallery: readonly unknown[];
@@ -35,9 +33,7 @@ export function hasChapter(key: ChapterKey, facts: ChapterFacts): boolean {
     case "problem":
       return facts.problem.trim() !== "";
     case "solution":
-      return (
-        facts.solution.trim() !== "" || facts.features.length > 0 || facts.result.trim() !== ""
-      );
+      return facts.solution.trim() !== "";
     case "stack":
       return facts.tech.length > 0;
     case "mobile":
