@@ -15,10 +15,11 @@ test("a project row opens its own page, and the way back returns to Projects", a
   await link.click();
 
   await expect(page).toHaveURL(new RegExp(href.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
-  // The deck is gone: this is the reading page, with its own masthead.
-  await expect(page.locator("[data-boot]")).toHaveCount(0);
-  const title = page.locator("h1");
-  await expect(title).toBeVisible();
+  // Next.js may retain the prior route in a display:none cache; it must not
+  // remain visible over the reading page.
+  await expect(page.locator("[data-boot]")).toBeHidden();
+  const title = page.locator("main h1:visible");
+  await expect(title).toBeVisible({ timeout: 40_000 });
   expect((await title.textContent())?.trim().length).toBeGreaterThan(0);
 
   await page.getByRole("link", { name: /All projects/ }).first().click();

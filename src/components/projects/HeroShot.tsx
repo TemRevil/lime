@@ -18,6 +18,8 @@ export function HeroShot({ children, className }: { children: ReactNode; classNa
     const el = ref.current;
     if (!el || typeof window.matchMedia !== "function") return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    // The 720px tilt breakpoint mirrors the small-screen block in
+    // project-page.module.css; change them together.
     const small = window.matchMedia("(max-width: 720px)");
     let frame = 0;
 
@@ -44,10 +46,16 @@ export function HeroShot({ children, className }: { children: ReactNode; classNa
     update();
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", schedule);
+    // Flipping the OS reduced-motion setting (or resizing past the small
+    // breakpoint) re-tilts at once, not just on the next scroll.
+    reduced.addEventListener("change", schedule);
+    small.addEventListener("change", schedule);
     return () => {
       if (frame) cancelAnimationFrame(frame);
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
+      reduced.removeEventListener("change", schedule);
+      small.removeEventListener("change", schedule);
     };
   }, []);
 

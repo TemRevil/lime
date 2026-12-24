@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { twoDigits } from "@/lib/format";
 import styles from "./project-page.module.css";
 
 export type ZoomItem = { url: string; caption: string };
@@ -14,7 +15,6 @@ export type ZoomStrings = {
   next: string;
 };
 
-const two = (n: number) => String(n).padStart(2, "0");
 
 /**
  * The click-to-zoom overlay (the reference page's lightbox): counter,
@@ -39,25 +39,53 @@ export function ProjectLightbox({
   onSetIndex: (index: number) => void;
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const current = items[index];
   const wrap = (next: number) => ((next % items.length) + items.length) % items.length;
+  // Latest callbacks for the key handler, so stepping between pictures never
+  // has to tear down and rebuild the mount effects below.
+  const handlersRef = useRef({ onClose, onSetIndex });
+  useEffect(() => {
+    handlersRef.current = { onClose, onSetIndex };
+  });
 
+  // Mount/unmount only: lock body scroll, move focus in, restore both on the
+  // way out. Stepping between pictures must not run this (it used to refocus
+  // the opener behind the modal on every arrow press).
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const activeBefore = document.activeElement as HTMLElement | null;
     closeRef.current?.focus();
-    function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") onClose();
-      else if (event.key === "ArrowRight") onSetIndex(wrap(index + (rtl ? -1 : 1)));
-      else if (event.key === "ArrowLeft") onSetIndex(wrap(index + (rtl ? 1 : -1)));
-    }
-    window.addEventListener("keydown", onKey);
     return () => {
-      window.removeEventListener("keydown", onKey);
       document.body.style.overflow = previousOverflow;
       activeBefore?.focus?.();
     };
+  }, []);
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      const { onClose: close, onSetIndex: setIndex } = handlersRef.current;
+      if (event.key === "Escape") close();
+      else if (event.key === "ArrowRight") setIndex(wrap(index + (rtl ? -1 : 1)));
+      else if (event.key === "ArrowLeft") setIndex(wrap(index + (rtl ? 1 : -1)));
+      else if (event.key === "Tab") {
+        // Trap: focus cycles through the dialog's own buttons only.
+        const focusable = dialogRef.current?.querySelectorAll<HTMLElement>("button");
+        if (!focusable || focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
     // Re-subscribes per picture so the arrows always step from the shown one.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index, items.length, rtl]);
@@ -67,6 +95,7 @@ export function ProjectLightbox({
 
   return (
     <div
+      ref={dialogRef}
       className={styles.lightbox}
       role="dialog"
       aria-modal="true"
@@ -76,8 +105,8 @@ export function ProjectLightbox({
       }}
     >
       <div className={styles.lbBar}>
-        <span className={styles.lbCount}>
-          {two(index + 1)} / {two(items.length)}
+        <span className={styles.lbCount} aria-live="polite">
+          {twoDigits(index + 1)} / {twoDigits(items.length)}
         </span>
         <div className={styles.lbNav}>
           {many ? (
@@ -111,7 +140,12 @@ export function ProjectLightbox({
           </button>
         </div>
       </div>
-      <div className={styles.lbStage}>
+      <div
+        className={styles.lbStage}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) onClose();
+        }}
+      >
         {/* eslint-disable-next-line @next/next/no-img-element -- remote dashboard uploads */}
         <img src={current.url} alt={current.caption} />
       </div>

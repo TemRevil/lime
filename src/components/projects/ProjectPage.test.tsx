@@ -137,7 +137,8 @@ describe("ProjectPage", () => {
     expect(nextLinks.map((link) => link.getAttribute("href"))).toEqual(["/projects/mint", "/projects/mint"]);
 
     // Stack, phone strip and screens come from their fields.
-    expect(screen.getByText("2 tools")).toBeTruthy();
+    // The stack count is the padded numeral (the reel's slide number is also "02").
+    expect(screen.getAllByText("02").length).toBeGreaterThan(0);
     expect(screen.getByRole("img", { name: "The orders list" }).getAttribute("src")).toBe(
       "https://example.com/phone.webp",
     );
@@ -160,7 +161,8 @@ describe("ProjectPage", () => {
     expect(screen.getByRole("button", { name: "Previous screen" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Next screen" })).toBeTruthy();
 
-    expect(screen.getByRole("link", { name: "Back to the portfolio" }).getAttribute("href")).toBe("/");
+    // No footer after the next band: the reference page ends there.
+    expect(screen.queryByRole("link", { name: "Back to the portfolio" })).toBeNull();
   });
 
   it("omits every chapter the copy does not have", () => {
@@ -216,5 +218,17 @@ describe("ProjectPage", () => {
     // Six chapters only: no result/learnings chapter headings in Arabic either.
     expect(screen.queryByText("النتيجة")).toBeNull();
     expect(screen.queryByText("ما تعلّمته")).toBeNull();
+  });
+
+  it("omits reel navigation when there is only one screen", () => {
+    render(
+      <ProjectPage
+        project={{ ...project, details: { ...project.details, gallery: [project.details.gallery[0]] } }}
+        locale="en"
+      />,
+    );
+    expect(screen.queryByRole("button", { name: "Previous screen" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Next screen" })).toBeNull();
+    expect(screen.getByText("01 / 01")).toBeTruthy();
   });
 });

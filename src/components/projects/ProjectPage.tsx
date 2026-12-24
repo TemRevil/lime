@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Fragment, ViewTransition, type CSSProperties } from "react";
+import { twoDigits } from "@/lib/format";
 import { UI, type Locale } from "@/lib/i18n";
 import { chapterLabel, hasChapter, CHAPTER_KEYS, type ChapterFacts } from "@/lib/projects/chapters";
 import { renderMarkdown } from "@/lib/projects/markdown";
@@ -10,9 +11,6 @@ import { ZoomImage, type ZoomItem, type ZoomStrings } from "./Lightbox";
 import { ProjectToc, type TocItem } from "./ProjectToc";
 import { ScreensReel } from "./ScreensReel";
 import styles from "./project-page.module.css";
-
-/** Two digits, for counters and chapter numbers. */
-const two = (n: number) => String(n).padStart(2, "0");
 
 /** The host printed in the hero shot's address pill; empty when the URL is not one. */
 function domainOf(url: string): string {
@@ -165,7 +163,7 @@ export function ProjectPage({
             {total > 0 ? (
               <>
                 <span className={styles.barCount} aria-hidden="true">
-                  {`${two(position)} / ${two(total)}`}
+                  {`${twoDigits(position)} / ${twoDigits(total)}`}
                 </span>
                 <span className={styles.srOnly}>{d.counter(position, total)}</span>
               </>
@@ -243,7 +241,7 @@ export function ProjectPage({
                     <i />
                     <i />
                     {domain ? (
-                      <span className={styles.shotUrl} dir="ltr">
+                      <span className={styles.shotUrl} dir="ltr" translate="no">
                         {domain}
                       </span>
                     ) : null}
@@ -384,11 +382,15 @@ export function ProjectPage({
                           {/* eslint-disable-next-line @next/next/no-img-element -- local svg marks */}
                           <img src={mark.src} alt="" loading="lazy" decoding="async" />
                         </span>
-                        <span className={styles.techName}>{item}</span>
+                        <span className={styles.techName} translate="no">
+                          {item}
+                        </span>
                       </>
                     ) : (
                       // No logo: the short text mark is the tile's name, shown once.
-                      <span className={`${styles.techMark} ${styles.techMarkText}`}>{mark.text}</span>
+                      <span className={`${styles.techMark} ${styles.techMarkText}`} translate="no">
+                        {mark.text}
+                      </span>
                     )}
                   </li>
                 );
@@ -423,7 +425,7 @@ export function ProjectPage({
             <span className={styles.nextIn}>
               <span className={styles.nextMeta}>
                 {d.nextCaseStudy}
-                {next.position ? ` · ${two(next.position)}` : ""}
+                {next.position ? ` · ${twoDigits(next.position)}` : ""}
                 {next.category ? ` · ${t.projects.category[next.category]}` : ""}
               </span>
               <strong className={styles.nextTitle}>{next.title}</strong>
@@ -437,10 +439,6 @@ export function ProjectPage({
             </span>
           </Link>
         ) : null}
-
-        <footer className={styles.footer}>
-          <Link href={home}>{d.backToPortfolio}</Link>
-        </footer>
       </main>
     </div>
   );

@@ -6,7 +6,7 @@
    Arabic routes; the Arabic wrapper supplies direction and font. */
 
 .page {
-  --surface: color-mix(in srgb, #ffffff 62%, var(--bg));
+  --surface: color-mix(in srgb, var(--accent) 14%, var(--bg));
   --surface2: color-mix(in srgb, var(--ink) 5%, var(--bg));
   --line2: color-mix(in srgb, var(--ink) 26%, var(--bg));
   --text2: var(--ink-soft);
@@ -17,7 +17,12 @@
   --flip: 1;
   --to-end: to right;
   /* Where a full-bleed band's content starts: aligned with .main's column. */
-  --bleed-pad: max(var(--pad), calc((100vw - 1180px) / 2 + var(--pad)));
+  --bleed-pad: max(
+    var(--pad),
+    calc((100vw - 1180px) / 2 + var(--pad)),
+    env(safe-area-inset-left, 0px),
+    env(safe-area-inset-right, 0px)
+  );
   position: relative;
   min-height: 100svh;
   overflow-x: clip;
@@ -36,6 +41,12 @@
   max-width: 100%;
 }
 
+.page button,
+.page a {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
 .srOnly {
   position: absolute;
   width: 1px;
@@ -46,7 +57,6 @@
 }
 
 .mono {
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   font-size: 12px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -138,7 +148,6 @@
 }
 
 .barCount {
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   font-size: 12px;
   letter-spacing: 0.06em;
   color: var(--muted);
@@ -288,8 +297,8 @@
   border-radius: 999px;
   background: color-mix(in srgb, var(--ink) 6%, var(--bg));
   color: var(--muted);
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -316,10 +325,11 @@
   width: clamp(140px, 22%, 220px);
 }
 
-.phoneFrame {
+.phoneFrame,
+.phoneBtn {
   padding: 7px;
   border-radius: 30px;
-  background: linear-gradient(145deg, color-mix(in srgb, var(--ink) 82%, #ffffff), var(--ink));
+  background: linear-gradient(145deg, color-mix(in srgb, var(--ink) 80%, var(--accent)), var(--ink));
   box-shadow: 0 0 0 1px var(--ink), var(--shadow-lg);
 }
 
@@ -427,28 +437,12 @@
   box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 75%, transparent);
 }
 
-.bigText {
-  margin: 0;
-  font-size: clamp(21px, 2.3vw, 30px);
-  line-height: 1.45;
-  letter-spacing: -0.01em;
-  color: var(--ink);
-}
-
-.bigTextQuiet {
-  color: var(--text2);
-  font-size: clamp(18px, 1.6vw, 21px);
-}
-
-.bigText p:last-child {
-  margin-bottom: 0;
-}
-
 /* markdown prose inside the overview's big text */
 .prose {
   font-size: 17px;
   line-height: 1.65;
   color: color-mix(in srgb, var(--ink) 88%, var(--bg));
+  overflow-wrap: break-word;
 }
 
 .prose > :first-child {
@@ -537,6 +531,25 @@
   border-top: 1px solid var(--line);
 }
 
+/* After .prose on purpose: the overview carries both classes, and at equal
+   specificity the later rule wins — the big-text size must beat prose's 17px. */
+.bigText {
+  margin: 0;
+  font-size: clamp(21px, 2.3vw, 30px);
+  line-height: 1.45;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.bigTextQuiet {
+  color: var(--text2);
+  font-size: clamp(18px, 1.6vw, 21px);
+}
+
+.bigText p:last-child {
+  margin-bottom: 0;
+}
+
 /* ---------- split chapters ---------- */
 
 .split {
@@ -581,6 +594,7 @@
   font-size: clamp(17px, 1.4vw, 19px);
   line-height: 1.72;
   white-space: pre-line;
+  overflow-wrap: break-word;
 }
 
 .splitMedia {
@@ -679,11 +693,7 @@
 .phoneBtn {
   display: block;
   width: 100%;
-  padding: 7px;
   border: 0;
-  border-radius: 30px;
-  background: linear-gradient(145deg, color-mix(in srgb, var(--ink) 82%, #ffffff), var(--ink));
-  box-shadow: 0 0 0 1px var(--ink), var(--shadow-lg);
   cursor: zoom-in;
   transition: transform 0.4s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
@@ -769,6 +779,15 @@
   scale: 1.14;
 }
 
+/* The float loops are decorative and endless: hovering or focusing the field
+   stills them, so they never move under a reader's eye on purpose. */
+.techs:hover .techMark,
+.techs:focus-within .techMark,
+.techs:hover .techMark::after,
+.techs:focus-within .techMark::after {
+  animation-play-state: paused;
+}
+
 .techName {
   font-size: 15px;
   font-weight: 700;
@@ -823,10 +842,6 @@
   padding-inline: var(--bleed-pad);
 }
 
-.reelHeadSimple {
-  margin-bottom: 28px;
-}
-
 .reelCtl {
   display: flex;
   align-items: center;
@@ -836,7 +851,6 @@
 .reelCount {
   min-width: 62px;
   text-align: end;
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   font-size: 13px;
   color: var(--text2);
   font-variant-numeric: tabular-nums;
@@ -934,11 +948,17 @@
 
 .reelProg > span {
   display: block;
+  width: 100%;
   height: 100%;
   border-radius: 2px;
   background: var(--accent-deep);
   box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 80%, transparent);
-  transition: width 0.2s ease;
+  transform-origin: left;
+  transition: transform 0.2s ease;
+}
+
+:global([dir="rtl"]) .reelProg > span {
+  transform-origin: right;
 }
 
 /* ---------- lightbox ---------- */
@@ -957,6 +977,7 @@
     max(16px, env(safe-area-inset-left, 0px));
   background: color-mix(in srgb, var(--ink) 94%, transparent);
   color: var(--bg);
+  overscroll-behavior: contain;
   animation: fadeIn 0.2s ease backwards;
 }
 
@@ -968,7 +989,6 @@
 }
 
 .lbCount {
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   font-size: 12.5px;
   letter-spacing: 0.06em;
   font-variant-numeric: tabular-nums;
@@ -1073,7 +1093,6 @@
 }
 
 .nextMeta {
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   font-size: 12px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -1116,29 +1135,6 @@
 
 .nextBand:hover .nextGoCircle {
   transform: translateX(calc(8px * var(--flip)));
-}
-
-/* ---------- footer ---------- */
-
-.footer {
-  display: flex;
-  justify-content: center;
-  padding: clamp(32px, 4vw, 56px) 0 0;
-}
-
-.footer a {
-  padding-bottom: 2px;
-  border-bottom: 1.5px solid var(--ink);
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  text-decoration: none;
-}
-
-.footer a:hover {
-  background: var(--accent);
 }
 
 /* ---------- loading ---------- */
@@ -1186,7 +1182,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .w > span {
     display: inline-block;
-    animation: wordUp 0.8s cubic-bezier(0.2, 0.75, 0.2, 1) both;
+    animation: wordUp 0.8s cubic-bezier(0.2, 0.75, 0.2, 1) backwards;
     animation-delay: calc(var(--d, 0) * 60ms + 60ms);
   }
 
@@ -1225,6 +1221,32 @@
     animation: none;
   }
 
+  .lightbox {
+    animation: none;
+  }
+
+  /* Hover zooms/lifts/slides are motion too: still, and with no transition. */
+  .splitMedia img,
+  .phoneBtn,
+  .nextBg img,
+  .btn,
+  .nextGoCircle,
+  .techMark {
+    transition: none;
+  }
+
+  .splitMedia:hover img,
+  .phoneBtn:hover,
+  .nextBand:hover .nextBg img,
+  .nextBand:hover .nextGoCircle,
+  .btn:hover {
+    transform: none;
+  }
+
+  .tech:hover .techMark {
+    scale: none;
+  }
+
   .skeletonLine,
   .skeletonTitle,
   .skeletonCover {
@@ -1240,10 +1262,20 @@
 .page[data-locale="ar"] .barCount,
 .page[data-locale="ar"] .reelCount,
 .page[data-locale="ar"] .lbCount,
-.page[data-locale="ar"] .nextMeta,
-.page[data-locale="ar"] .footer a {
+.page[data-locale="ar"] .nextMeta {
   letter-spacing: normal;
   text-transform: none;
+}
+
+.page[data-locale="ar"] .prose h1,
+.page[data-locale="ar"] .prose h2,
+.page[data-locale="ar"] .prose h3,
+.page[data-locale="ar"] .prose h4,
+.page[data-locale="ar"] .prose h5,
+.page[data-locale="ar"] .prose h6,
+.page[data-locale="ar"] .techMarkText {
+  letter-spacing: normal;
+  line-height: 1.3;
 }
 
 .page[data-locale="ar"] .title {

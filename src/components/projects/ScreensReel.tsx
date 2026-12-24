@@ -1,10 +1,10 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ProjectLightbox, type ZoomItem, type ZoomStrings } from "./Lightbox";
+import { twoDigits } from "@/lib/format";
 import styles from "./project-page.module.css";
 
-const two = (n: number) => String(n).padStart(2, "0");
 
 /**
  * The screens reel: a horizontal scroll-snap row that bleeds past the
@@ -35,16 +35,37 @@ export function ScreensReel({
   rtl: boolean;
 }) {
   const reelRef = useRef<HTMLDivElement>(null);
+  const frameRef = useRef(0);
+  const stepRef = useRef(0);
   const [active, setActive] = useState(0);
   const [progress, setProgress] = useState(0);
   const [open, setOpen] = useState<number | null>(null);
 
+  // One slide's worth of scroll: the first slide's width plus the reel's own
+  // column gap (read from the computed style, so the CSS stays the one source
+  // for the gap). Measured once and cached; a resize invalidates the cache
+  // instead of re-reading layout on every scroll event.
   const step = () => {
+    if (stepRef.current > 0) return stepRef.current;
     const el = reelRef.current;
     if (!el) return 0;
     const slide = el.querySelector<HTMLElement>("figure");
-    return slide ? slide.offsetWidth + 20 : el.clientWidth * 0.8;
+    if (!slide) return el.clientWidth * 0.8;
+    const gap = Number.parseFloat(window.getComputedStyle(el).columnGap) || 0;
+    stepRef.current = slide.offsetWidth + gap;
+    return stepRef.current;
   };
+
+  useEffect(() => {
+    const invalidate = () => {
+      stepRef.current = 0;
+    };
+    window.addEventListener("resize", invalidate);
+    return () => {
+      window.removeEventListener("resize", invalidate);
+      if (frameRef.current) cancelAnimationFrame(frameRef.current);
+    };
+  }, []);
 
   const go = (direction: 1 | -1) => {
     const el = reelRef.current;
@@ -57,15 +78,17 @@ export function ScreensReel({
   };
 
   const onScroll = () => {
-    const el = reelRef.current;
-    if (!el) return;
-    const max = el.scrollWidth - el.clientWidth;
-    const scrolled = Math.abs(el.scrollLeft);
-    setProgress(max > 0 ? Math.min(1, scrolled / max) : 0);
-    const slideWidth = step();
-    if (slideWidth > 0) {
-      setActive(Math.max(0, Math.min(items.length - 1, Math.round(scrolled / slideWidth))));
-    }
+    if (frameRef.current) return;
+    frameRef.current = requestAnimationFrame(() => {
+      frameRef.current = 0;
+      const el = reelRef.current;
+      if (!el) return;
+      const max = el.scrollWidth - el.clientWidth;
+      const scrolled = Math.abs(el.scrollLeft);
+      const fraction = max > 0 ? Math.min(1, scrolled / max) : 0;
+      setProgress(fraction);
+      setActive(Math.round(fraction * (items.length - 1)));
+    });
   };
 
   return (
@@ -76,20 +99,29 @@ export function ScreensReel({
           <h2 className={styles.reelTitle}>{heading}</h2>
         </div>
         <div className={styles.reelCtl}>
-          <span className={styles.reelCount} aria-hidden="true">
-            {two(active + 1)} / {two(items.length)}
+          <span className={styles.reelCount} aria-live="polite">
+            {twoDigits(active + 1)} / {twoDigits(items.length)}
           </span>
-          <button
-            type="button"
-            className={styles.rbtn}
-            aria-label={previousLabel}
-            onClick={() => go(-1)}
-          >
-            <span aria-hidden="true">{rtl ? "→" : "←"}</span>
-          </button>
-          <button type="button" className={styles.rbtn} aria-label={nextLabel} onClick={() => go(1)}>
-            <span aria-hidden="true">{rtl ? "←" : "→"}</span>
-          </button>
+          {items.length > 1 ? (
+            <>
+              <button
+                type="button"
+                className={styles.rbtn}
+                aria-label={previousLabel}
+                onClick={() => go(-1)}
+              >
+                <span aria-hidden="true">{rtl ? "→" : "←"}</span>
+              </button>
+              <button
+                type="button"
+                className={styles.rbtn}
+                aria-label={nextLabel}
+                onClick={() => go(1)}
+              >
+                <span aria-hidden="true">{rtl ? "←" : "→"}</span>
+              </button>
+            </>
+          ) : null}
         </div>
       </div>
       <div
@@ -113,7 +145,7 @@ export function ScreensReel({
             </button>
             <figcaption>
               <span className={`${styles.mono} ${styles.accentNum}`} aria-hidden="true">
-                {two(index + 1)}
+                {twoDigits(index + 1)}
               </span>
               {item.caption}
             </figcaption>
@@ -121,7 +153,7 @@ export function ScreensReel({
         ))}
       </div>
       <div className={styles.reelProg} aria-hidden="true">
-        <span style={{ width: `${progress * 100}%` }} />
+        <span style={{ transform: `scaleX(${progress})` }} />
       </div>
       {open !== null ? (
         <ProjectLightbox
