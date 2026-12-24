@@ -15,6 +15,8 @@ const row: ProjectRecord = {
   slug: "lime-portfolio",
   title: "Lime Portfolio",
   tagline: "A calm one-page portfolio.",
+  summary: "A calm one-page portfolio, with very few moving parts.",
+  hero_phone_image: "https://example.supabase.co/storage/v1/object/public/project-images/hero-phone.webp",
   cover_url: "https://example.supabase.co/storage/v1/object/public/project-images/cover.webp",
   category: "web",
   tech: ["Next.js", " Supabase ", ""],
@@ -24,7 +26,7 @@ const row: ProjectRecord = {
   created_at: "2026-01-01T00:00:00Z",
   description: "## What it is\n\nA **calm** portfolio.",
   gallery: [
-    { url: "https://example.supabase.co/storage/v1/object/public/project-images/a.webp", caption: "First" },
+    { url: "https://example.supabase.co/storage/v1/object/public/project-images/a.webp", caption: "First", captionAr: "" },
     { url: " ", caption: "" },
   ],
   problem_image: "https://example.supabase.co/storage/v1/object/public/project-images/problem.webp",
@@ -33,6 +35,7 @@ const row: ProjectRecord = {
     {
       url: "https://example.supabase.co/storage/v1/object/public/project-images/phone.webp",
       caption: "The school summary",
+      captionAr: "",
     },
   ],
   live_url: "https://example.com",
@@ -70,6 +73,8 @@ describe("toProjectPage", () => {
     expect(toProjectPage(row)).toEqual({
       ...toProjectSummary(row),
       details: {
+        summary: row.summary,
+        heroPhoneImage: row.hero_phone_image,
         description: row.description,
         gallery: [row.gallery[0]],
         problemImage: row.problem_image,
@@ -85,6 +90,16 @@ describe("toProjectPage", () => {
         learnings: "Ship small.",
       },
     });
+
+    const arabic = toProjectPage(
+      { ...row, title_ar: "محفظة هادئة", problem_ar: "كثير من القوالب.", features_ar: ["لوحة تحكم"] },
+      "ar",
+    );
+    expect(arabic.title).toBe("محفظة هادئة");
+    expect(arabic.details.problem).toBe("كثير من القوالب.");
+    expect(arabic.details.features).toEqual(["لوحة تحكم"]);
+    // A field with no Arabic copy falls back to the English text.
+    expect(arabic.details.solution).toBe(row.solution);
 
     const bare = toProjectPage({ ...row, live_url: null, repo_url: "", gallery: [], features: [] });
     expect(bare.details.liveUrl).toBeNull();
@@ -123,6 +138,8 @@ describe("staticProjectPage", () => {
     const page = staticProjectPage(AR_CONTENT.projects[0], 0);
     expect(page).toMatchObject(staticProjectCards([AR_CONTENT.projects[0]])[0]);
     expect(page.details).toEqual({
+      summary: "",
+      heroPhoneImage: null,
       description: "",
       gallery: [],
       problemImage: null,
@@ -160,6 +177,6 @@ describe("staticProjectPage", () => {
     expect(page.details.description).toBe("About it");
     expect(page.details.features).toEqual(["One"]);
     expect(page.details.liveUrl).toBe("https://example.com");
-    expect(page.details.mobileScreens).toEqual([{ url: "https://example.com/p.webp", caption: "One" }]);
+    expect(page.details.mobileScreens).toEqual([{ url: "https://example.com/p.webp", caption: "One", captionAr: "" }]);
   });
 });

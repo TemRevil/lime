@@ -1,13 +1,17 @@
 import { createClient } from "@supabase/supabase-js";
 import { ContentError } from "@/lib/content";
-import type { ProjectNeighbor, ProjectRecord, ProjectSummaryRecord } from "./portfolio";
+import type { Locale } from "@/lib/i18n";
+import { toProjectNeighbor, type ProjectNeighbor, type ProjectRecord, type ProjectSummaryRecord } from "./portfolio";
 
 /** What a project card renders: no long text and no gallery go to the section. */
 export const PROJECT_SUMMARY_COLUMNS =
   "id, slug, title, tagline, cover_url, category, tech, status, year, sort_order, created_at";
 
+/** The full page before the hero/Arabic migration; retried once if the new columns are not there yet. */
+export const LEGACY_PUBLIC_PROJECT_COLUMNS = `${PROJECT_SUMMARY_COLUMNS}, description, gallery, problem_image, solution_image, mobile_screens, live_url, repo_url, role, problem, solution, features, result, learnings`;
+
 /** The summary plus the case study, for one project's page. */
-export const PUBLIC_PROJECT_COLUMNS = `${PROJECT_SUMMARY_COLUMNS}, description, gallery, problem_image, solution_image, mobile_screens, live_url, repo_url, role, problem, solution, features, result, learnings`;
+export const PUBLIC_PROJECT_COLUMNS = `${LEGACY_PUBLIC_PROJECT_COLUMNS}, summary, hero_phone_image, title_ar, tagline_ar, summary_ar, description_ar, problem_ar, solution_ar, features_ar, result_ar`;
 
 type QueryResult = { data: unknown[] | null; error: { message: string } | null };
 
@@ -68,29 +72,29 @@ export async function getPublishedProjects(
 export async function getPublishedProject(
   slug: string,
   client: PublishedProjectsClient = publicClient(),
+  locale: Locale = "en",
 ): Promise<PublishedProject | null> {
-  const { data, error } = await ordered(client, PUBLIC_PROJECT_COLUMNS);
+  let { data, error } = await ordered(client, PUBLIC_PROJECT_COLUMNS);
+  if (error) {
+    // A deployment that lands before its migration must not take Talab down:
+    // retry without the new columns and let the missing fields read as empty.
+    ({ data, error } = await ordered(client, LEGACY_PUBLIC_PROJECT_COLUMNS));
+  }
   if (error) throw new ContentError(error.message);
   const rows = (data ?? []) as ProjectRecord[];
   const index = rows.findIndex((row) => row.slug === slug);
   if (index < 0) return null;
-  const neighbor = (row: ProjectRecord | undefined, at: number): ProjectNeighbor | null =>
-    row
-      ? {
-          slug: row.slug,
-          title: row.title,
-          coverUrl: row.cover_url || null,
-          tagline: row.tagline ?? "",
-          category: row.category ?? null,
-          position: at + 1,
-        }
-      : null;
+  const total = rows.length;
+  // Neighbours wrap around the published list: the last project's next is the
+  // first (and the first's previous is the last). A lone project has none.
+  const neighbor = (at: number): ProjectNeighbor | null =>
+    total > 1 ? toProjectNeighbor(rows[at], at + 1, locale) : null;
   return {
     project: rows[index],
-    previous: neighbor(rows[index - 1], index - 1),
-    next: neighbor(rows[index + 1], index + 1),
+    previous: neighbor((index - 1 + total) % total),
+    next: neighbor((index + 1) % total),
     position: index + 1,
-    total: rows.length,
+    total,
   };
 }
 

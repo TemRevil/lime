@@ -17,10 +17,14 @@ export type SaveResult =
   | { ok: true; project: Project }
   | { ok: false; error: string; issues?: Record<string, string> };
 
-function invalidate() {
+function invalidate(slug?: string) {
   revalidatePath("/dashboard/projects");
-  // Step 2 will read `projects` on '/', so keep its cache honest from day one.
+  // The homepage and both project routes read `projects`, so keep them honest.
   revalidatePath("/");
+  if (slug) {
+    revalidatePath(`/projects/${slug}`);
+    revalidatePath(`/ar/projects/${slug}`);
+  }
 }
 
 function parse(input: ProjectInput) {
@@ -59,7 +63,7 @@ export async function createProject(input: ProjectInput): Promise<SaveResult> {
       .select("*")
       .single();
     if (error) throw new Error(error.message);
-    invalidate();
+    invalidate(slug);
     return { ok: true, project: row as Project };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "Could not save the project" };
@@ -76,7 +80,8 @@ export async function updateProject(id: string, input: ProjectInput): Promise<Sa
 
     const { data: row, error } = await db.from("projects").update(data).eq("id", id).select("*").single();
     if (error) throw new Error(error.message);
-    invalidate();
+    if (existing?.slug && existing.slug !== data.slug) invalidate(existing.slug);
+    invalidate(data.slug);
     return { ok: true, project: row as Project };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "Could not save the project" };
@@ -85,9 +90,11 @@ export async function updateProject(id: string, input: ProjectInput): Promise<Sa
 
 export async function deleteProject(id: string): Promise<ActionResult> {
   try {
-    const { error } = await supabaseDashboard().from("projects").delete().eq("id", id);
+    const db = supabaseDashboard();
+    const { data: existing } = await db.from("projects").select("slug").eq("id", id).maybeSingle();
+    const { error } = await db.from("projects").delete().eq("id", id);
     if (error) throw new Error(error.message);
-    invalidate();
+    invalidate(existing?.slug);
     return { ok: true };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "Could not delete the project" };

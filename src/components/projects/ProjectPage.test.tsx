@@ -14,6 +14,8 @@ const project: ProjectPageModel = {
   category: "web",
   status: "live",
   details: {
+    summary: "A calm desk for WhatsApp orders, from first message to delivery.",
+    heroPhoneImage: "https://example.com/hero-phone.webp",
     description: "## Overview\n\nA **calm** desk with [source](https://example.com).",
     gallery: [
       { url: "https://example.com/g1.webp", caption: "The daily board" },
@@ -55,13 +57,13 @@ describe("ProjectPage", () => {
       />,
     );
 
-    expect(screen.getByRole("heading", { level: 1, name: "Talab" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: /Talab/ })).toBeTruthy();
     for (const text of [
-      "Orders from WhatsApp to delivery.",
+      "A calm desk for WhatsApp orders, from first message to delivery.",
       "Designer & developer",
-      "The problem",
+      "Challenge",
       "Messages were the database.",
-      "The solution",
+      "Solution",
       "One order, one home.",
       "Key features",
       "Paste to capture",
@@ -70,6 +72,8 @@ describe("ProjectPage", () => {
     ]) {
       expect(screen.getAllByText(text).length).toBeGreaterThan(0);
     }
+    // The tagline rides inside the <h1> after the project name.
+    expect(screen.getByText(/Orders from WhatsApp to delivery\./)).toBeTruthy();
 
     // Each chapter's statement is a heading, in the reference page's voice.
     for (const heading of [
@@ -86,7 +90,7 @@ describe("ProjectPage", () => {
     expect(screen.getByText("calm").tagName).toBe("STRONG");
     expect(screen.getByRole("link", { name: "source" }).getAttribute("href")).toBe("https://example.com");
 
-    expect(screen.getByRole("link", { name: /Live site/ }).getAttribute("href")).toBe("https://example.com");
+    expect(screen.getByRole("link", { name: /live site/i }).getAttribute("href")).toBe("https://example.com");
     expect(screen.getByText("example.com")).toBeTruthy();
     expect(screen.getByRole("link", { name: /Source code/ }).getAttribute("href")).toBe(
       "https://github.com/example/talab",
@@ -94,7 +98,7 @@ describe("ProjectPage", () => {
 
     // The anchor list jumps into the same six chapters, in the reference order.
     const toc = screen.getByRole("navigation", { name: "On this page" });
-    expect(within(toc).getByRole("link", { name: /The problem/ }).getAttribute("href")).toBe("#problem");
+    expect(within(toc).getByRole("link", { name: /Challenge/ }).getAttribute("href")).toBe("#problem");
     expect(within(toc).getByRole("link", { name: /Stack/ }).getAttribute("href")).toBe("#stack");
     expect(within(toc).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
       "#overview",
@@ -134,7 +138,10 @@ describe("ProjectPage", () => {
     expect(screen.getByRole("img", { name: "The orders list" }).getAttribute("src")).toBe(
       "https://example.com/phone.webp",
     );
-    expect(screen.getByText("2 screens")).toBeTruthy();
+    expect(screen.getByText("01 / 02")).toBeTruthy();
+    expect(screen.getByRole("img", { name: /on a phone/ }).getAttribute("src")).toBe(
+      "https://example.com/hero-phone.webp",
+    );
     expect(screen.getByRole("img", { name: "The daily board" }).getAttribute("src")).toBe(
       "https://example.com/g1.webp",
     );
@@ -154,6 +161,8 @@ describe("ProjectPage", () => {
           details: {
             ...project.details,
             description: "",
+            summary: "",
+            heroPhoneImage: null,
             gallery: [],
             mobileScreens: [],
             liveUrl: null,
@@ -170,12 +179,12 @@ describe("ProjectPage", () => {
       />,
     );
     expect(screen.queryByRole("navigation", { name: "On this page" })).toBeNull();
-    expect(screen.queryByText("The problem")).toBeNull();
+    expect(screen.queryByText("Challenge")).toBeNull();
     expect(screen.queryByText("Key features")).toBeNull();
     expect(screen.queryByRole("heading", { name: "From inside the product" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "In your pocket" })).toBeNull();
     expect(screen.queryByRole("img")).toBeNull();
-    expect(screen.queryByRole("link", { name: /Live site/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /live site/i })).toBeNull();
   });
 
   it("keeps the language switch on the same project when a counterpart exists", () => {
@@ -192,7 +201,7 @@ describe("ProjectPage", () => {
     );
     expect(screen.getAllByRole("link", { name: /كل المشاريع/ })[0].getAttribute("href")).toBe("/ar#projects");
     expect(screen.getByRole("link", { name: "English" }).getAttribute("href")).toBe("/");
-    expect(screen.getAllByText("المشكلة").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("التحدي").length).toBeGreaterThan(0);
     // Six chapters only: no result/learnings chapter headings in Arabic either.
     expect(screen.queryByText("النتيجة")).toBeNull();
     expect(screen.queryByText("ما تعلّمته")).toBeNull();

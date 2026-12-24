@@ -20,6 +20,8 @@ export type StackGroup = Flagged & { group: string; items: string[] };
  * missing. The English page reads the database instead.
  */
 export type ProjectDetailsCopy = {
+  summary?: string;
+  heroPhoneImage?: string;
   description?: string;
   gallery?: GalleryImage[];
   problemImage?: string;

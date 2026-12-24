@@ -37,12 +37,22 @@ const project: Project = {
   slug: "sunfall-dash",
   title: "Sunfall Dash",
   tagline: "A dashboard for sunsets",
+  summary: "",
   description: "",
   cover_url: null,
+  hero_phone_image: null,
   gallery: [],
   problem_image: null,
   solution_image: null,
   mobile_screens: [],
+  title_ar: "",
+  tagline_ar: "",
+  summary_ar: "",
+  description_ar: "",
+  problem_ar: "",
+  solution_ar: "",
+  features_ar: [],
+  result_ar: "",
   category: "web",
   tech: ["Next.js", "React"],
   status: "mvp",
@@ -111,7 +121,7 @@ describe("ProjectList dialogs", () => {
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
 
     expect(screen.getByRole("dialog", { name: "Sunfall Dash" }).hasAttribute("open")).toBe(true);
-    expect((screen.getByLabelText(/^Title/) as HTMLInputElement).value).toBe("Sunfall Dash");
+    expect((screen.getByLabelText("Title *") as HTMLInputElement).value).toBe("Sunfall Dash");
     expect((screen.getByLabelText(/^Slug/) as HTMLInputElement).value).toBe("sunfall-dash");
     expect(document.documentElement.style.overflow).toBe("hidden");
   });
@@ -123,7 +133,7 @@ describe("ProjectList dialogs", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
 
-    await waitFor(() => expect(screen.queryByLabelText(/^Title/)).toBeNull());
+    await waitFor(() => expect(screen.queryByLabelText("Title *")).toBeNull());
     expect(document.querySelector("dialog[open]")).toBeNull();
     expect(document.documentElement.style.overflow).toBe("");
   });

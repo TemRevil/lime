@@ -5,6 +5,7 @@ import { chapterLabel, hasChapter, type ChapterFacts } from "@/lib/projects/chap
 import { renderMarkdown } from "@/lib/projects/markdown";
 import type { ProjectNeighbor, ProjectPageModel } from "@/lib/projects/portfolio";
 import { stackMark } from "@/lib/stackField";
+import { ProjectToc } from "./ProjectToc";
 import styles from "./project-page.module.css";
 
 /** Two digits, for counters and chapter numbers. */
@@ -89,14 +90,15 @@ type Chapter = {
 };
 
 /**
- * One project's page, in the reference's order: the project bar, title and
- * links, cover, an anchor list, then the story as full-width chapters, the
- * next project and the way back.
+ * One project's page, in the reference's order: the top row (all projects,
+ * the position counter, previous/next), the hero (title and tagline,
+ * summary, live button, domain over the cover with one phone screenshot
+ * overlapping it), a sticky anchor list, then the story as full-width
+ * chapters, and the next project.
  *
- * Shared by the English route (database rows) and the Arabic one (hand-written
- * copy), so every chapter renders only when its field has something in it: the
- * Arabic page today is the hero, the facts it has, and the way back, and fills
- * in as Arabic case-study copy is written.
+ * Shared by the English and Arabic routes (both read database rows, the
+ * Arabic one from the `*_ar` fields), so every chapter renders only when
+ * its field has something in it.
  */
 export function ProjectPage({
   project,
@@ -195,7 +197,7 @@ export function ProjectPage({
       heading: d.mobileHeading,
       body: (
         <ul className={styles.phones}>
-          {details.mobileScreens.map((screen, index) => {
+          {details.mobileScreens.slice(0, 5).map((screen, index) => {
             const caption = screen.caption || d.mobileAlt(project.title, index + 1);
             return (
               <li key={`${screen.url}-${index}`}>
@@ -226,7 +228,9 @@ export function ProjectPage({
       heading: d.stackHeading,
       count: d.stackCount(project.tech.length),
       body: (
-        <ul className={styles.stackList}>
+        <>
+          <p className={styles.text}>{d.stackIntro}</p>
+          <ul className={styles.stackList}>
           {project.tech.map((item) => {
             const mark = stackMark(item);
             return (
@@ -241,7 +245,8 @@ export function ProjectPage({
               </li>
             );
           })}
-        </ul>
+          </ul>
+        </>
       ),
     });
   }
@@ -278,19 +283,15 @@ export function ProjectPage({
     });
   }
 
+  const otherHome = locale === "ar" ? "/" : "/ar";
+
   return (
     <div className={styles.page} data-locale={locale}>
-      <ProjectMasthead locale={locale} languageHref={languageHref} />
-
       <main id="main" className={styles.main}>
-        <nav className={styles.projectBar} aria-label={d.moreProjects}>
-          {previous ? (
-            <Link className={styles.barStep} href={`${basePath}/${previous.slug}`}>
-              <span aria-hidden="true">←</span> {d.previous}
-            </Link>
-          ) : (
-            <span />
-          )}
+        <header className={styles.topRow}>
+          <Link className={styles.back} href={`${home}#projects`}>
+            <span aria-hidden="true">←</span> {d.allProjects}
+          </Link>
           {total > 0 ? (
             <span className={styles.barCount}>
               <span aria-hidden="true">
@@ -301,14 +302,28 @@ export function ProjectPage({
           ) : (
             <span />
           )}
-          {next ? (
-            <Link className={`${styles.barStep} ${styles.barNext}`} href={`${basePath}/${next.slug}`}>
-              {d.next} <span aria-hidden="true">→</span>
+          <div className={styles.topSteps}>
+            {previous ? (
+              <Link className={styles.barStep} href={`${basePath}/${previous.slug}`}>
+                <span aria-hidden="true">←</span> {d.previous}
+              </Link>
+            ) : null}
+            {next ? (
+              <Link className={styles.barStep} href={`${basePath}/${next.slug}`}>
+                {d.next} <span aria-hidden="true">→</span>
+              </Link>
+            ) : null}
+            <Link
+              className={styles.lang}
+              href={languageHref ?? otherHome}
+              lang={locale === "ar" ? "en" : "ar"}
+              aria-label={locale === "ar" ? "English" : "العربية"}
+              title={locale === "ar" ? "English" : "العربية"}
+            >
+              {locale === "ar" ? "en" : "ع"}
             </Link>
-          ) : (
-            <span />
-          )}
-        </nav>
+          </div>
+        </header>
 
         <header className={styles.hero}>
           <p className={styles.kicker}>
@@ -321,8 +336,11 @@ export function ProjectPage({
             {project.year ? <span>{project.year}</span> : null}
             {details.role ? <span>{details.role}</span> : null}
           </p>
-          <h1 className={styles.title}>{project.title}</h1>
-          {project.tagline ? <p className={styles.tagline}>{project.tagline}</p> : null}
+          <h1 className={styles.title}>
+            {project.title}
+            {project.tagline ? <span className={styles.titleTagline}>{" – "}{project.tagline}</span> : null}
+          </h1>
+          {details.summary.trim() ? <p className={styles.summary}>{details.summary}</p> : null}
           {details.liveUrl || details.repoUrl ? (
             <div className={styles.actions}>
               {details.liveUrl ? (
@@ -330,7 +348,6 @@ export function ProjectPage({
                   {d.live} <span aria-hidden="true">↗</span>
                 </a>
               ) : null}
-              {domain ? <span className={styles.domain}>{domain}</span> : null}
               {details.repoUrl ? (
                 <a className={styles.secondary} href={details.repoUrl} target="_blank" rel="noopener noreferrer">
                   {d.repo} <span aria-hidden="true">↗</span>
@@ -340,34 +357,44 @@ export function ProjectPage({
           ) : null}
         </header>
 
-        {project.coverUrl ? (
-          <figure className={styles.coverFigure}>
-            {/* The card's cover carries the same name: one morph from the section into the page. */}
-            <ViewTransition name="project-cover" share="morph" default="none">
-              <div className={styles.coverFrame}>
-                {/* eslint-disable-next-line @next/next/no-img-element -- remote dashboard uploads */}
-                <img src={project.coverUrl} alt={t.projects.previewAlt(project.title)} />
-              </div>
-            </ViewTransition>
-          </figure>
+        {domain ? <p className={styles.domainAbove}>{domain}</p> : null}
+
+        {project.coverUrl || details.heroPhoneImage ? (
+          <div className={styles.heroMedia}>
+            {project.coverUrl ? (
+              <figure className={styles.coverFigure}>
+                {/* The card's cover carries the same name: one morph from the section into the page. */}
+                <ViewTransition name="project-cover" share="morph" default="none">
+                  <div className={styles.coverFrame}>
+                    {/* eslint-disable-next-line @next/next/no-img-element -- remote dashboard uploads */}
+                    <img src={project.coverUrl} alt={t.projects.previewAlt(project.title)} />
+                  </div>
+                </ViewTransition>
+              </figure>
+            ) : null}
+            {details.heroPhoneImage ? (
+              <figure
+                className={`${styles.heroPhoneFigure} ${project.coverUrl ? "" : styles.heroPhoneStatic}`}
+              >
+                <div className={styles.heroPhoneFrame}>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- remote dashboard uploads */}
+                  <img
+                    src={details.heroPhoneImage}
+                    alt={d.heroPhoneAlt(project.title)}
+                    loading="lazy"
+                  />
+                </div>
+              </figure>
+            ) : null}
+          </div>
         ) : null}
 
         {/* One chapter needs no table of contents. */}
         {chapters.length > 1 ? (
-          <nav className={styles.toc} aria-label={d.onThisPage}>
-            <ol>
-              {chapters.map((chapter, index) => (
-                <li key={chapter.key}>
-                  <a href={`#${chapter.key}`}>
-                    <span className={styles.tocNum} aria-hidden="true">
-                      {two(index + 1)}
-                    </span>
-                    {chapter.label}
-                  </a>
-                </li>
-              ))}
-            </ol>
-          </nav>
+          <ProjectToc
+            ariaLabel={d.onThisPage}
+            items={chapters.map((chapter) => ({ key: chapter.key, label: chapter.label }))}
+          />
         ) : null}
 
         {chapters.map((chapter, index) => (

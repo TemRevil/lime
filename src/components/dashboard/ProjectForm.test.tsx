@@ -126,10 +126,10 @@ describe("ProjectForm media", () => {
     // The page outline in the preview follows the same chapters as the public page.
     const outline = screen.getByRole("list", { name: "Project page chapters" });
     expect(within(outline).getByText("Screens").closest("li")?.getAttribute("data-filled")).toBe("true");
-    expect(within(outline).getByText("Mobile app").closest("li")?.getAttribute("data-filled")).toBe("false");
+    expect(within(outline).getByText("Phone app").closest("li")?.getAttribute("data-filled")).toBe("false");
   });
 
-  it("caps phone screenshots at six and says which list is full", async () => {
+  it("caps phone screenshots at five and says which list is full", async () => {
     renderForm();
     const input = screen.getByLabelText("Choose phone screenshots") as HTMLInputElement;
     const files = Array.from({ length: 8 }, (_, i) => image(`phone-${i + 1}.png`));
@@ -137,11 +137,11 @@ describe("ProjectForm media", () => {
     fireEvent.change(input, { target: { files } });
 
     await waitFor(() => {
-      expect(screen.getAllByRole("button", { name: /^Remove phone screen / })).toHaveLength(6);
+      expect(screen.getAllByRole("button", { name: /^Remove phone screen / })).toHaveLength(5);
     });
-    expect(uploadMock).toHaveBeenCalledTimes(6);
-    expect(screen.getByLabelText("6 of 6 phone screens").textContent).toBe("6 / 6");
-    expect(screen.getByText(/2 images skipped — the phone strip holds up to 6/)).toBeTruthy();
+    expect(uploadMock).toHaveBeenCalledTimes(5);
+    expect(screen.getByLabelText("5 of 5 phone screens").textContent).toBe("5 / 5");
+    expect(screen.getByText(/3 images skipped — the phone strip holds up to 5/)).toBeTruthy();
   });
 
   it("uploads phone screenshots, keeps their captions through a reorder, and removes them", async () => {
@@ -152,7 +152,7 @@ describe("ProjectForm media", () => {
     await waitFor(() => {
       expect(screen.getAllByRole("button", { name: /^Remove phone screen / })).toHaveLength(2);
     });
-    expect(screen.getByLabelText("2 of 6 phone screens").textContent).toBe("2 / 6");
+    expect(screen.getByLabelText("2 of 5 phone screens").textContent).toBe("2 / 5");
 
     fireEvent.change(screen.getByLabelText("Caption for phone screen 1"), { target: { value: "The orders list" } });
     expect((screen.getByLabelText("Caption for phone screen 1") as HTMLInputElement).value).toBe("The orders list");

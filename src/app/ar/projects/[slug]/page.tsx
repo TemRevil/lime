@@ -1,11 +1,18 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
+import { connection } from "next/server";
+import { Suspense, cache } from "react";
+import { ErrorScreen } from "@/components/errors/ErrorScreen";
 import { ProjectPage, ProjectPageSkeleton } from "@/components/projects/ProjectPage";
+import { ContentError } from "@/lib/content";
+import { ERRORS } from "@/lib/errors";
 import { AR_CONTENT } from "@/lib/i18n";
-import { contentProjectSlug, staticProjectPage } from "@/lib/projects/portfolio";
+import { contentProjectSlug, staticProjectPage, toProjectPage } from "@/lib/projects/portfolio";
+import { getPublishedProject } from "@/lib/projects/public";
 
 type Props = PageProps<"/ar/projects/[slug]">;
+
+const bySlug = cache((slug: string) => getPublishedProject(slug, undefined, "ar"));
 
 const projects = AR_CONTENT.projects;
 
@@ -13,15 +20,22 @@ function indexOfSlug(slug: string): number {
   return projects.findIndex((project, index) => contentProjectSlug(project, index) === slug);
 }
 
-/** The hand-written projects are static, so every page can be built ahead of time. */
-export function generateStaticParams() {
-  const slugs = projects.map(contentProjectSlug);
-  // Cache Components needs at least one sample param to validate the route.
-  return (slugs.length > 0 ? slugs : ["project-1"]).map((slug) => ({ slug }));
-}
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
+  try {
+    await connection();
+    const found = await bySlug(slug);
+    if (found) {
+      const project = toProjectPage(found.project, "ar");
+      return {
+        title: `${project.title} | محفظة ${AR_CONTENT.about.name}`,
+        description: project.tagline || undefined,
+        alternates: { canonical: `/ar/projects/${project.slug}` },
+      };
+    }
+  } catch {
+    // Fall through to the hand-written copy; the page itself shows the 503 screen.
+  }
   const index = indexOfSlug(slug);
   if (index < 0) return { title: "404", robots: { index: false, follow: false } };
   const project = staticProjectPage(projects[index], index);
@@ -33,9 +47,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /**
- * The Arabic project page. It reads the hand-written copy in `lib/i18n.ts` -
- * `/ar` never reads the English database rows - and shares the English page's
- * template: sections without copy simply do not render.
+ * The Arabic project page. It reads the same published database row as the
+ * English page, in Arabic (`*_ar` fields, English as fallback), so publishing
+ * a project creates its Arabic page with no code change. A slug that only
+ * exists in the hand-written `AR_CONTENT` copy still renders from that copy.
  */
 export default function ProjectRoute({ params }: Props) {
   return (
@@ -47,20 +62,49 @@ export default function ProjectRoute({ params }: Props) {
   );
 }
 
-function Project({ slug }: { slug: string }) {
+async function Project({ slug }: { slug: string }) {
+  // Content is read per request, so dashboard edits show up without a rebuild.
+  await connection();
+
+  let found;
+  try {
+    found = await bySlug(slug);
+  } catch (e) {
+    const message = e instanceof ContentError ? e.message : "Unexpected error while loading the project";
+    const detail =
+      process.env.NODE_ENV === "development" ? `${message}. Start the local database with "npx supabase start" and reload.` : undefined;
+    return <ErrorScreen info={ERRORS[503]} detail={detail} />;
+  }
+
+  if (found) {
+    return (
+      <ProjectPage
+        project={toProjectPage(found.project, "ar")}
+        locale="ar"
+        previous={found.previous}
+        next={found.next}
+        position={found.position}
+        total={found.total}
+        languageHref={`/projects/${found.project.slug}`}
+      />
+    );
+  }
+
   const index = indexOfSlug(slug);
   if (index < 0) notFound();
   const project = staticProjectPage(projects[index], index);
+  const total = projects.length;
   const neighbor = (at: number) => {
-    const other = projects[at];
-    if (!other) return null;
+    if (total <= 1) return null;
+    const wrapped = projects[(at + total) % total];
+    const wrappedIndex = (at + total) % total;
     return {
-      slug: contentProjectSlug(other, at),
-      title: other.title,
-      coverUrl: other.image ?? null,
-      tagline: other.summary,
+      slug: contentProjectSlug(wrapped, wrappedIndex),
+      title: wrapped.title,
+      coverUrl: wrapped.image ?? null,
+      tagline: wrapped.summary,
       category: null,
-      position: at + 1,
+      position: wrappedIndex + 1,
     };
   };
   // The slugs agree across languages, so the English page is at the same slug.
@@ -71,7 +115,7 @@ function Project({ slug }: { slug: string }) {
       previous={neighbor(index - 1)}
       next={neighbor(index + 1)}
       position={index + 1}
-      total={projects.length}
+      total={total}
       languageHref={`/projects/${project.slug}`}
     />
   );

@@ -3,9 +3,11 @@
 The `projects` tab of the dashboard drives the Projects section of the English homepage (`/`):
 published rows appear in the Projects index in the dashboard's sort order, and clicking a
 project opens its own page at `/projects/<slug>` (cover, gallery, phone screens, links, markdown description,
-case study and result). Drafts never reach the public page. `/ar` keeps its hand-written Arabic
-copy in `src/lib/i18n.ts` and never reads the `projects` table; its cards open
-`/ar/projects/<slug>`.
+case study and result). Drafts never reach the public page. The Arabic project page
+(`/ar/projects/<slug>`) reads the same published row's `*_ar` fields (English text is the
+fallback when an Arabic field is blank), so publishing a project creates its Arabic page
+with no code change; the `/ar` homepage cards still come from the hand-written copy in
+`src/lib/i18n.ts`, with `AR_CONTENT` as a fallback for slugs that exist only there.
 
 ## 1. Environment variables
 
@@ -70,12 +72,12 @@ SQL file into the SQL editor). Together they create:
    upload. Gallery images can be drag-reordered with a mouse or reordered with
    the arrow buttons on each card (keyboard/touch). The gallery holds up to 12
    images; extra files are skipped before upload. Phone screens are a separate
-   list (up to 6): each screenshot takes a caption, and the arrows on its card
-   set its order in the project page's phone strip.
+   list (up to 5): each screenshot takes an English and an Arabic caption, and the
+   arrows on its card set its order in the project page's phone strip. One further
+   phone screenshot can overlap the cover (the hero phone image, in the Media section).
    **Media library:** *Choose cover from library* / *Add gallery images from
-   library* list every image already in the `project-images` bucket, so a cover
-   or gallery image can be reused instead of uploaded again (phone screens keep
-   their upload because each one takes its own caption).
+   library* / *Add phone screenshots from library* list every image already in the
+   `project-images` bucket, so an uploaded image can be reused instead of uploaded again.
 6. The list opens as a **table** (search field; one row per project with its
    category icon, name and tagline, tech marks, total **views** and a ⋮ action
    menu holding View, Edit, Duplicate, View Code, Visit Live and Remove - the
@@ -125,7 +127,12 @@ If the Media section reports `new row violates row-level security policy`:
   English route (`src/app/projects/[slug]/page.tsx`) reads one published row
   with its neighbours and renders the shared `ProjectPage` component; the
   Arabic one (`src/app/ar/projects/[slug]/page.tsx`) renders the same component
-  from the hand-written copy. An unknown slug shows the site's 404 page.
+  from the row's Arabic fields (falling back to the hand-written copy for slugs
+  that only exist there). Neighbours wrap around the published list, so the last
+  project's next card links back to the first. An unknown slug shows the site's
+  404 page. Apply `20261225000000_projects_hero_summary_arabic.sql` for the hero
+  summary, hero phone image and `*_ar` columns; until then the public reads retry
+  with the older column list and those fields simply read as empty.
 - `description` is rendered with a small built-in markdown renderer
   (`src/lib/projects/markdown.tsx`) that returns React nodes — headings,
   paragraphs, line breaks, lists, blockquotes, code, rules, emphasis and

@@ -69,7 +69,7 @@ describe("projectInputSchema", () => {
         { url: "  ", caption: "gone" },
       ],
     });
-    expect(out.mobile_screens).toEqual([{ url: "https://example.com/1.webp", caption: "Keep" }]);
+    expect(out.mobile_screens).toEqual([{ url: "https://example.com/1.webp", caption: "Keep", captionAr: "" }]);
   });
 });
 

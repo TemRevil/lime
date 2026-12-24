@@ -37,6 +37,8 @@ type Props = {
 };
 
 type Notice = { kind: "ok" | "error"; text: string } | null;
+/** The one-screenshot fields, each with its own upload/library/remove block. */
+type SingleImageField = "problem_image" | "solution_image" | "hero_phone_image";
 type UploadOutcome = { ok: true; url: string } | { ok: false; error: string };
 type UploadProgress = { index: number; total: number; name: string };
 
@@ -161,9 +163,9 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
   const [galleryDrag, setGalleryDrag] = useState<number | null>(null);
   const [galleryDragOver, setGalleryDragOver] = useState<number | null>(null);
   const [submittingAction, setSubmittingAction] = useState<"draft" | "publish" | null>(null);
-  const [libraryFor, setLibraryFor] = useState<"cover" | "gallery" | "problem_image" | "solution_image" | null>(null);
-  const [chapterBusy, setChapterBusy] = useState<"problem_image" | "solution_image" | null>(null);
-  const [chapterError, setChapterError] = useState<string | null>(null);
+  const [libraryFor, setLibraryFor] = useState<"cover" | "gallery" | "mobile_screens" | SingleImageField | null>(null);
+  const [chapterBusy, setChapterBusy] = useState<SingleImageField | null>(null);
+  const [chapterError, setChapterError] = useState<{ field: SingleImageField; message: string } | null>(null);
   const [library, setLibrary] = useState<LibraryImage[] | null>(null);
   const [libraryBusy, setLibraryBusy] = useState(false);
   const [libraryError, setLibraryError] = useState<string | null>(null);
@@ -173,6 +175,7 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
   const mobileInput = useRef<HTMLInputElement>(null);
   const problemImageInput = useRef<HTMLInputElement>(null);
   const solutionImageInput = useRef<HTMLInputElement>(null);
+  const heroPhoneImageInput = useRef<HTMLInputElement>(null);
   const coverPicker = useRef<HTMLButtonElement>(null);
   const galleryPicker = useRef<HTMLButtonElement>(null);
   const mobilePicker = useRef<HTMLButtonElement>(null);
@@ -202,6 +205,7 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
   const gallery = watched.gallery ?? [];
   const mobileScreens = watched.mobile_screens ?? [];
   const featureValues = watched.features ?? [];
+  const featureValuesAr = watched.features_ar ?? [];
   const progress = projectProgress({
     title,
     slug: watched.slug ?? "",
@@ -301,16 +305,16 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
     afterPaint(() => coverPicker.current?.focus());
   }
 
-  /** Upload the one screenshot shown inside the problem or solution chapter. */
+  /** Upload the one screenshot shown inside a chapter, or overlapping the hero cover. */
   async function onChapterImage(
-    field: "problem_image" | "solution_image",
+    field: SingleImageField,
     files: File[] | FileList | null | undefined,
   ) {
     const file = files ? Array.from(files)[0] : undefined;
     if (!file || uploading.current) return;
     setChapterError(null);
     if (!isImageFile(file)) {
-      setChapterError(`“${file.name}” is not an image. Choose a JPEG, PNG, WebP, GIF or AVIF file.`);
+      setChapterError({ field, message: `“${file.name}” is not an image. Choose a JPEG, PNG, WebP, GIF or AVIF file.` });
       return;
     }
     uploading.current = true;
@@ -318,7 +322,7 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
     try {
       const result = await uploadImage(file);
       if (!result.ok) {
-        setChapterError(`Couldn’t upload “${file.name}”. ${result.error}`);
+        setChapterError({ field, message: `Couldn’t upload “${file.name}”. ${result.error}` });
         return;
       }
       setValue(field, result.url, { shouldValidate: true, shouldDirty: true });
@@ -328,14 +332,14 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
     }
   }
 
-  function removeChapterImage(field: "problem_image" | "solution_image") {
+  function removeChapterImage(field: SingleImageField) {
     if (busy) return;
     setChapterError(null);
     setValue(field, "", { shouldValidate: true, shouldDirty: true });
   }
 
   /** Open the media library for one field; the listing is fetched once per form. */
-  async function openLibrary(target: "cover" | "gallery" | "problem_image" | "solution_image") {
+  async function openLibrary(target: "cover" | "gallery" | "mobile_screens" | SingleImageField) {
     if (busy) return;
     setLibraryFor(target);
     setLibraryError(null);
@@ -358,7 +362,7 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
       afterPaint(() => coverPicker.current?.focus());
       return;
     }
-    if (libraryFor === "problem_image" || libraryFor === "solution_image") {
+    if (libraryFor === "problem_image" || libraryFor === "solution_image" || libraryFor === "hero_phone_image") {
       setValue(libraryFor, image.url, { shouldValidate: true, shouldDirty: true });
       setLibraryFor(null);
       return;
@@ -366,7 +370,15 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
     if (libraryFor === "gallery") {
       const current = form.getValues("gallery") ?? [];
       if (current.length >= MAX_GALLERY_IMAGES || current.some((screen) => screen.url === image.url)) return;
-      setValue("gallery", [...current, { url: image.url, caption: "" }], {
+      setValue("gallery", [...current, { url: image.url, caption: "", captionAr: "" }], {
+        shouldValidate: true,
+        shouldDirty: true,
+      });
+    }
+    if (libraryFor === "mobile_screens") {
+      const current = form.getValues("mobile_screens") ?? [];
+      if (current.length >= MAX_MOBILE_SCREENS || current.some((screen) => screen.url === image.url)) return;
+      setValue("mobile_screens", [...current, { url: image.url, caption: "", captionAr: "" }], {
         shouldValidate: true,
         shouldDirty: true,
       });
@@ -443,7 +455,7 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
       list: "the gallery",
       count: () => (form.getValues("gallery") ?? []).length,
       onUploaded: (url) =>
-        setValue("gallery", [...(form.getValues("gallery") ?? []), { url, caption: "" }], {
+        setValue("gallery", [...(form.getValues("gallery") ?? []), { url, caption: "", captionAr: "" }], {
           shouldValidate: true,
           shouldDirty: true,
         }),
@@ -459,7 +471,7 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
       list: "the phone strip",
       count: () => (form.getValues("mobile_screens") ?? []).length,
       onUploaded: (url) =>
-        setValue("mobile_screens", [...(form.getValues("mobile_screens") ?? []), { url, caption: "" }], {
+        setValue("mobile_screens", [...(form.getValues("mobile_screens") ?? []), { url, caption: "", captionAr: "" }], {
           shouldValidate: true,
           shouldDirty: true,
         }),
@@ -556,6 +568,24 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
     );
   }
 
+  function setGalleryCaptionAr(index: number, captionAr: string) {
+    const current = form.getValues("gallery") ?? [];
+    setValue(
+      "gallery",
+      current.map((screen, j) => (j === index ? { ...screen, captionAr } : screen)),
+      { shouldValidate: true, shouldDirty: true },
+    );
+  }
+
+  function setMobileCaptionAr(index: number, captionAr: string) {
+    const current = form.getValues("mobile_screens") ?? [];
+    setValue(
+      "mobile_screens",
+      current.map((screen, j) => (j === index ? { ...screen, captionAr } : screen)),
+      { shouldValidate: true, shouldDirty: true },
+    );
+  }
+
   function addTag(raw: string) {
     const tag = raw.trim();
     if (!tag || tech.includes(tag)) return;
@@ -598,10 +628,11 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
     }
   }
 
-  /** One optional chapter screenshot (problem or solution) with upload, library and remove. */
-  function chapterImageBlock(field: "problem_image" | "solution_image", label: string, hint: string) {
+  /** One optional single screenshot (chapter image or hero phone) with upload, library and remove. */
+  function chapterImageBlock(field: SingleImageField, label: string, hint: string) {
     const url = watched[field] ?? "";
-    const inputRef = field === "problem_image" ? problemImageInput : solutionImageInput;
+    const inputRef =
+      field === "problem_image" ? problemImageInput : field === "solution_image" ? solutionImageInput : heroPhoneImageInput;
     return (
       <div className={styles.mediaBlock} role="group" aria-labelledby={`${field}-label`}>
         <span className={styles.mediaLabel} id={`${field}-label`}>
@@ -672,6 +703,11 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
         {chapterBusy === field ? (
           <p className={styles.uploadStatus} role="status">
             Uploading…
+          </p>
+        ) : null}
+        {chapterError?.field === field ? (
+          <p role="alert" className={styles.error}>
+            {chapterError.message}
           </p>
         ) : null}
         <button
@@ -762,12 +798,17 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
         )}
 
         <section className={styles.section} aria-labelledby="sec-basics">
-          <h3 id="sec-basics">Basics</h3>
+          <h3 id="sec-basics">Hero</h3>
           <div className={styles.fields}>
             <div className={styles.field}>
               <label htmlFor="title">Title *</label>
               <input id="title" data-autofocus className={styles.input} {...register("title")} />
               {err("title")}
+            </div>
+            <div className={styles.field}>
+              <label htmlFor="title_ar">Title (Arabic)</label>
+              <input id="title_ar" dir="auto" className={styles.input} {...register("title_ar")} />
+              {err("title_ar")}
             </div>
             <div className={styles.field}>
               <label htmlFor="slug">Slug</label>
@@ -784,6 +825,21 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
               <label htmlFor="tagline">Tagline *</label>
               <input id="tagline" className={styles.input} {...register("tagline")} />
               {err("tagline")}
+            </div>
+            <div className={styles.field}>
+              <label htmlFor="tagline_ar">Tagline (Arabic)</label>
+              <input id="tagline_ar" dir="auto" className={styles.input} {...register("tagline_ar")} />
+              {err("tagline_ar")}
+            </div>
+            <div className={styles.field}>
+              <label htmlFor="summary">Summary (one or two sentences under the title)</label>
+              <textarea id="summary" className={styles.textarea} rows={3} {...register("summary")} />
+              {err("summary")}
+            </div>
+            <div className={styles.field}>
+              <label htmlFor="summary_ar">Summary (Arabic)</label>
+              <textarea id="summary_ar" dir="auto" className={styles.textarea} rows={3} {...register("summary_ar")} />
+              {err("summary_ar")}
             </div>
             <div className={`${styles.fields} ${styles.two}`}>
               <div className={styles.field}>
@@ -821,30 +877,28 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
                 {err("year")}
               </div>
             </div>
-          </div>
-        </section>
-
-        <section className={styles.section} aria-labelledby="sec-links">
-          <h3 id="sec-links">Links</h3>
-          <div className={`${styles.fields} ${styles.two}`}>
-            <div className={styles.field}>
-              <label htmlFor="live_url">Live URL</label>
-              <input id="live_url" className={styles.input} placeholder="https://…" {...register("live_url")} />
-              {err("live_url")}
-            </div>
-            <div className={styles.field}>
-              <label htmlFor="repo_url">GitHub URL</label>
-              <input id="repo_url" className={styles.input} placeholder="https://github.com/…" {...register("repo_url")} />
-              {err("repo_url")}
+            <div className={`${styles.fields} ${styles.two}`}>
+              <div className={styles.field}>
+                <label htmlFor="live_url">Live URL</label>
+                <input id="live_url" className={styles.input} placeholder="https://…" {...register("live_url")} />
+                {err("live_url")}
+              </div>
+              <div className={styles.field}>
+                <label htmlFor="repo_url">GitHub URL</label>
+                <input id="repo_url" className={styles.input} placeholder="https://github.com/…" {...register("repo_url")} />
+                {err("repo_url")}
+              </div>
             </div>
           </div>
         </section>
 
         <section className={styles.section} aria-labelledby="sec-media" aria-describedby="media-hint">
-          <h3 id="sec-media">Media</h3>
+          <h3 id="sec-media">Images by page section</h3>
           <p className={styles.sectionSub} id="media-hint">
-            A cover is required to publish. The problem and solution images sit inside their chapters; gallery
-            images fill the page&apos;s screens list (each with a caption); phone screenshots fill its phone strip.
+            A cover is required to publish, and one phone screenshot can overlap it. The challenge and solution
+            images sit inside their chapters (in the Case study section below); gallery images fill the
+            page&apos;s screens list and phone screenshots its Mobile strip, each with an English and an
+            Arabic caption.
           </p>
           <div className={styles.mediaStack}>
             <div className={styles.mediaBlock} role="group" aria-labelledby="cover-label">
@@ -969,20 +1023,10 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
             </div>
 
             {chapterImageBlock(
-              "problem_image",
-              "Problem image",
-              "Shown inside the problem chapter, under its text. Optional.",
+              "hero_phone_image",
+              "Hero phone image",
+              "One phone screenshot overlapping the cover on the project page. Optional.",
             )}
-            {chapterImageBlock(
-              "solution_image",
-              "Solution image",
-              "Shown inside the solution chapter, under its text. Optional.",
-            )}
-            {chapterError ? (
-              <p role="alert" className={styles.error}>
-                {chapterError}
-              </p>
-            ) : null}
 
             <div className={styles.mediaBlock} role="group" aria-labelledby="gallery-label">
               <div className={styles.mediaHead}>
@@ -997,8 +1041,8 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
                 </span>
               </div>
               <p className={styles.galleryHint} id="gallery-hint">
-                Up to {MAX_GALLERY_IMAGES} images. Drag cards or use the arrows to reorder — the first image appears
-                first in the details modal.
+                Up to {MAX_GALLERY_IMAGES} images for the Screens section. Drag cards or use the arrows to
+                reorder — the first image appears first. Each one takes an English and an Arabic caption.
               </p>
               {galleryFull ? (
                 <p className={styles.galleryFull}>
@@ -1165,6 +1209,15 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
                           value={screen.caption}
                           onChange={(e) => setGalleryCaption(i, e.target.value)}
                         />
+                        <input
+                          className={styles.input}
+                          dir="auto"
+                          aria-label={`Arabic caption for gallery image ${i + 1}`}
+                          placeholder="Arabic caption (optional)"
+                          maxLength={160}
+                          value={screen.captionAr ?? ""}
+                          onChange={(e) => setGalleryCaptionAr(i, e.target.value)}
+                        />
                       </div>
                       <ImageActions
                         busy={busy}
@@ -1240,6 +1293,17 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
                   Uploading {mobileBusy.index} of {mobileBusy.total}: {mobileBusy.name}…
                 </p>
               ) : null}
+              {mobileFull ? null : (
+                <button
+                  type="button"
+                  className={`${styles.ghost} ${styles.small}`}
+                  disabled={busy}
+                  aria-describedby={mobileDescribedBy}
+                  onClick={() => void openLibrary("mobile_screens")}
+                >
+                  Add phone screenshots from library
+                </button>
+              )}
               {mobileMessage ? (
                 <p id="mobile-error" role="alert" className={styles.error}>
                   {mobileMessage}
@@ -1265,6 +1329,15 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
                           maxLength={160}
                           value={screen.caption}
                           onChange={(e) => setMobileCaption(i, e.target.value)}
+                        />
+                        <input
+                          className={styles.input}
+                          dir="auto"
+                          aria-label={`Arabic caption for phone screen ${i + 1}`}
+                          placeholder="Arabic caption (optional)"
+                          maxLength={160}
+                          value={screen.captionAr ?? ""}
+                          onChange={(e) => setMobileCaptionAr(i, e.target.value)}
                         />
                       </div>
                       <ImageActions
@@ -1338,18 +1411,42 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
             <textarea id="description" className={styles.textarea} rows={8} {...register("description")} />
             {err("description")}
           </div>
+          <div className={styles.field}>
+            <label htmlFor="description_ar">Description (Arabic, markdown)</label>
+            <textarea id="description_ar" dir="auto" className={styles.textarea} rows={8} {...register("description_ar")} />
+            {err("description_ar")}
+          </div>
         </section>
 
         <section className={styles.section} aria-labelledby="sec-case">
           <h3 id="sec-case">Case study</h3>
           <div className={styles.fields}>
+            <p className={styles.mediaLabel}>Challenge</p>
             <div className={styles.field}>
-              <label htmlFor="problem">The problem</label>
+              <label htmlFor="problem">Challenge text</label>
               <textarea id="problem" className={styles.textarea} {...register("problem")} />
+              {err("problem")}
             </div>
             <div className={styles.field}>
-              <label htmlFor="solution">The solution</label>
+              <label htmlFor="problem_ar">Challenge text (Arabic)</label>
+              <textarea id="problem_ar" dir="auto" className={styles.textarea} {...register("problem_ar")} />
+              {err("problem_ar")}
+            </div>
+            {chapterImageBlock(
+              "problem_image",
+              "Challenge image",
+              "Shown inside the challenge chapter, under its text. Optional.",
+            )}
+            <p className={styles.mediaLabel}>Solution</p>
+            <div className={styles.field}>
+              <label htmlFor="solution">Solution text</label>
               <textarea id="solution" className={styles.textarea} {...register("solution")} />
+              {err("solution")}
+            </div>
+            <div className={styles.field}>
+              <label htmlFor="solution_ar">Solution text (Arabic)</label>
+              <textarea id="solution_ar" dir="auto" className={styles.textarea} {...register("solution_ar")} />
+              {err("solution_ar")}
             </div>
             <div className={styles.field}>
               <span>Key features</span>
@@ -1386,8 +1483,54 @@ export function ProjectForm({ initial, projectId, usedTags, onSaved, onCancel }:
               </div>
             </div>
             <div className={styles.field}>
+              <span>Key features (Arabic)</span>
+              <div className={styles.fields}>
+                {featureValuesAr.map((value, i) => (
+                  <div key={i} className={styles.featureRow}>
+                    <input
+                      className={styles.input}
+                      dir="auto"
+                      aria-label={`Arabic feature ${i + 1}`}
+                      value={value}
+                      onChange={(e) =>
+                        setValue(
+                          "features_ar",
+                          featureValuesAr.map((f, j) => (j === i ? e.target.value : f)),
+                        )
+                      }
+                    />
+                    <button
+                      type="button"
+                      className={styles.ghost + " " + styles.small}
+                      onClick={() => setValue("features_ar", featureValuesAr.filter((_, j) => j !== i))}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  className={styles.ghost + " " + styles.small}
+                  onClick={() => setValue("features_ar", [...featureValuesAr, ""])}
+                >
+                  Add Arabic feature
+                </button>
+              </div>
+            </div>
+            {chapterImageBlock(
+              "solution_image",
+              "Solution image",
+              "Shown inside the solution chapter, under its text. Optional.",
+            )}
+            <div className={styles.field}>
               <label htmlFor="result">The result (shown at the end of the solution)</label>
               <textarea id="result" className={styles.textarea} {...register("result")} />
+              {err("result")}
+            </div>
+            <div className={styles.field}>
+              <label htmlFor="result_ar">The result (Arabic)</label>
+              <textarea id="result_ar" dir="auto" className={styles.textarea} {...register("result_ar")} />
+              {err("result_ar")}
             </div>
           </div>
         </section>

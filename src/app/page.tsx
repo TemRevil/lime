@@ -41,5 +41,5 @@ async function Portfolio() {
   // A real portrait at public/portrait.webp replaces the visible placeholder automatically.
   const portraitSrc = existsSync(path.join(process.cwd(), "public", "portrait.webp")) ? "/portrait.webp" : null;
 
-  return <Deck content={content} projects={published.map(toProjectSummary)} portraitSrc={portraitSrc} />;
+  return <Deck content={content} projects={published.map((row) => toProjectSummary(row))} portraitSrc={portraitSrc} />;
 }

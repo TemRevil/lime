@@ -133,18 +133,20 @@ const projectFields = {
   title: z.string().trim().min(2).max(120).optional(),
   slug: z.string().trim().min(2).max(100).optional().describe("URL slug; derived from the title when omitted on create"),
   tagline: z.string().trim().max(180).optional(),
+  summary: z.string().trim().max(1000).optional().describe("One or two sentences under the title on the project page"),
   description: z.string().max(20000).optional().describe("Markdown body of the project page"),
   cover_url: url.optional().describe("Cover image URL (required to publish). Use list_project_images/upload_project_image."),
+  hero_phone_image: url.optional().describe("One phone screenshot overlapping the cover. Use list_project_images/upload_project_image."),
   gallery: z
-    .array(z.object({ url: z.string().trim().url(), caption: z.string().trim().max(160) }))
+    .array(z.object({ url: z.string().trim().url(), caption: z.string().trim().max(160), captionAr: z.string().trim().max(160).optional() }))
     .max(12)
     .optional()
-    .describe("Desktop screenshots with captions"),
+    .describe("Desktop screenshots with English and optional Arabic captions"),
   problem_image: url.optional().describe("Screenshot inside the problem chapter. Use list_project_images/upload_project_image."),
   solution_image: url.optional().describe("Screenshot inside the solution chapter. Use list_project_images/upload_project_image."),
   mobile_screens: z
-    .array(z.object({ url: z.string().trim().url(), caption: z.string().trim().max(160) }))
-    .max(6)
+    .array(z.object({ url: z.string().trim().url(), caption: z.string().trim().max(160), captionAr: z.string().trim().max(160).optional() }))
+    .max(5)
     .optional(),
   category: z.enum(PROJECT_CATEGORIES).optional(),
   tech: z.array(z.string().trim().min(1).max(80)).max(40).optional(),
@@ -157,6 +159,14 @@ const projectFields = {
   solution: z.string().max(5000).optional(),
   features: z.array(z.string().trim().min(1).max(80)).max(20).optional(),
   result: z.string().max(5000).optional().describe('The short "what changed" line on the project page'),
+  title_ar: z.string().trim().max(120).optional(),
+  tagline_ar: z.string().trim().max(180).optional(),
+  summary_ar: z.string().trim().max(1000).optional(),
+  description_ar: z.string().max(20000).optional(),
+  problem_ar: z.string().max(5000).optional(),
+  solution_ar: z.string().max(5000).optional(),
+  features_ar: z.array(z.string().trim().min(1).max(80)).max(20).optional(),
+  result_ar: z.string().max(5000).optional(),
   learnings: z.string().max(5000).optional(),
   featured: z.boolean().optional(),
   published: z.boolean().optional(),

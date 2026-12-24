@@ -127,10 +127,17 @@ describe("getPublishedProject", () => {
     expect(calls).toContain("eq:published:true");
   });
 
-  it("has no neighbour at either end", async () => {
+  it("wraps the neighbours around the ends of the published list", async () => {
     const { client } = fakeClient({ data: [row, second], error: null });
-    expect((await getPublishedProject("lime", client))?.previous).toBeNull();
-    expect((await getPublishedProject("talab", client))?.next).toBeNull();
+    expect((await getPublishedProject("lime", client))?.previous?.slug).toBe("talab");
+    expect((await getPublishedProject("talab", client))?.next?.slug).toBe("lime");
+  });
+
+  it("has no neighbour when it is the only published project", async () => {
+    const { client } = fakeClient({ data: [row], error: null });
+    const found = await getPublishedProject("lime", client);
+    expect(found?.previous).toBeNull();
+    expect(found?.next).toBeNull();
   });
 
   it("returns null for a slug no published project has, so the page can 404", async () => {

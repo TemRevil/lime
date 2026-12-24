@@ -44,7 +44,9 @@ export type UiStrings = {
       solutionHeading: string;
       solutionImageAlt: (title: string) => string;
       stackHeading: string;
+      stackIntro: string;
       stackCount: (count: number) => string;
+      heroPhoneAlt: (title: string) => string;
       mobile: string;
       mobileHeading: string;
       mobileAlt: (title: string, index: number) => string;
@@ -94,10 +96,10 @@ export const UI: Record<Locale, UiStrings> = {
       status: { live: "Live", wip: "In progress", mvp: "MVP" },
       details: {
         overview: "Overview",
-        problem: "The problem",
-        solution: "The solution",
+        problem: "Challenge",
+        solution: "Solution",
         features: "Key features",
-        live: "Live site",
+        live: "Visit live site",
         repo: "Source code",
         gallery: "Screens",
         galleryAlt: (title, index) => `${title}, image ${index}`,
@@ -108,12 +110,14 @@ export const UI: Record<Locale, UiStrings> = {
         solutionHeading: "What I built",
         solutionImageAlt: (title) => `${title}: the solution, in the product`,
         stackHeading: "Under the hood",
+        stackIntro: "The tools it is built with, from the screens people touch to the services that store the data and do the thinking.",
         stackCount: (count) => `${count} ${count === 1 ? "tool" : "tools"}`,
-        mobile: "Mobile app",
+        heroPhoneAlt: (title) => `${title} on a phone`,
+        mobile: "Phone app",
         mobileHeading: "In your pocket",
         mobileAlt: (title, index) => `${title}, phone screen ${index}`,
         screensHeading: "From inside the product",
-        screensCount: (count) => `${count} ${count === 1 ? "screen" : "screens"}`,
+        screensCount: (count) => `01 / ${String(count).padStart(2, "0")}`,
         role: "Role",
         year: "Year",
         type: "Type",
@@ -156,10 +160,10 @@ export const UI: Record<Locale, UiStrings> = {
       status: { live: "مباشر", wip: "قيد العمل", mvp: "نسخة أولى" },
       details: {
         overview: "نظرة عامة",
-        problem: "المشكلة",
+        problem: "التحدي",
         solution: "الحل",
         features: "أبرز المزايا",
-        live: "الموقع المباشر",
+        live: "زيارة الموقع المباشر",
         repo: "الشيفرة المصدرية",
         gallery: "الشاشات",
         galleryAlt: (title, index) => `${title}، صورة ${index}`,
@@ -170,12 +174,14 @@ export const UI: Record<Locale, UiStrings> = {
         solutionHeading: "ما الذي بنيته",
         solutionImageAlt: (title) => `${title}: الحل داخل المنتج`,
         stackHeading: "تحت الغطاء",
+        stackIntro: "الأدوات التي بُني بها، من الشاشات التي يستخدمها الناس إلى الخدمات التي تحفظ البيانات وتفكّر.",
         stackCount: (count) => (count === 1 ? "أداة واحدة" : `${count} أدوات`),
+        heroPhoneAlt: (title) => `${title} على الهاتف`,
         mobile: "تطبيق الهاتف",
         mobileHeading: "في جيبك",
         mobileAlt: (title, index) => `${title}، شاشة الهاتف ${index}`,
         screensHeading: "من داخل المنتج",
-        screensCount: (count) => (count === 1 ? "شاشة واحدة" : `${count} شاشات`),
+        screensCount: (count) => `01 / ${String(count).padStart(2, "0")}`,
         role: "الدور",
         year: "السنة",
         type: "النوع",
