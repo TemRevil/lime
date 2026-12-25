@@ -12,7 +12,11 @@ import { SectionDwell } from "./analytics/SectionDwell";
 import { Dock } from "./Dock";
 import { Loader } from "./loader/Loader";
 import { GithubGraph } from "./sections/GithubGraph";
+import { JobTitle } from "./sections/JobTitle";
+import { Palm } from "./sections/Palm";
+import { PortraitIcons } from "./sections/PortraitIcons";
 import { Projects } from "./sections/Projects";
+import { Signature } from "./sections/Signature";
 import { Stack } from "./sections/Stack";
 import styles from "./deck.module.css";
 
@@ -227,14 +231,20 @@ export function Deck({
           }}
           className={s.id === "about" ? `${styles.slide} ${styles.slideHero}` : styles.slide}
           data-active={i === shown}
+          data-leaving={(transitioning && i === from && i === shown) || undefined}
           inert={stepped && i !== shown}
           aria-label={s.nav}
         >
+          {s.id === "about" ? <Palm src="/hero/fan-palm.webp" className={`${styles.palm} ${styles.heroPalm}`} liveClassName={styles.palmLive} /> : null}
           {s.id === "about" ? (
             <div className={styles.portrait}>
               {portraitSrc ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={portraitSrc} alt={t.portraitAlt(about.name)} width={817} height={1379} />
+                <>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={portraitSrc} alt={t.portraitAlt(about.name)} width={817} height={1379} />
+                  <Signature write={leaving} />
+                  <PortraitIcons draw={leaving} />
+                </>
               ) : (
                 <div className={styles.portraitStub} role="img" aria-label={t.portraitPlaceholder}>
                   <span>{t.portraitPlaceholder}</span>
@@ -254,6 +264,7 @@ export function Deck({
             {s.body}
           </div>
           <div className={s.id === "about" ? styles.copy : `${styles.copy} ${styles.copyTop}`}>
+            {s.id === "about" && about.role ? <JobTitle title={about.role} draw={leaving} /> : null}
             <h1
               data-reveal
               className={styles.title}

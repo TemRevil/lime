@@ -1,0 +1,68 @@
+/* A box the size of the picture as it is drawn (`--picture`, see .portrait in deck.module.css). */
+.around {
+  --px: 0;
+  --py: 0;
+  position: absolute;
+  top: 0;
+  left: calc(50% - var(--picture) / 2);
+  width: var(--picture);
+  aspect-ratio: 817 / 1379;
+  color: var(--ink);
+  pointer-events: none;
+}
+
+/* Three layers, one motion each: the place goes with the pointer, the bob rises and falls, the drawing draws itself. */
+.place {
+  position: absolute;
+  width: 9%;
+  aspect-ratio: 1;
+  top: var(--ny);
+  /* Along the reading direction, so the icons mirror on `/ar` as the portrait changes sides. */
+  inset-inline-start: calc(var(--nx) - 4.5%);
+  margin-top: -4.5%;
+  translate: calc(var(--px) * var(--depth)) calc(var(--py) * var(--depth));
+}
+
+.bob {
+  display: block;
+  width: 100%;
+  height: 100%;
+  animation: bob var(--bob) ease-in-out infinite;
+}
+
+/* Nothing moves in a section that is not on screen. */
+[inert] .bob {
+  animation-play-state: paused;
+}
+
+/* Behind the loader the icons are simply drawn; the drawing starts, from its first stroke, as the loader leaves. */
+.around[data-draw="false"] path {
+  animation: none;
+}
+
+@keyframes bob {
+  50% {
+    transform: translateY(-12px) rotate(var(--lean));
+  }
+}
+
+/* The stepped layout: the whole figure shows, standing on the bottom edge, with the icons beside it. */
+@media (pointer: fine) and (min-width: 1024px) {
+  .around {
+    top: auto;
+    bottom: 0;
+  }
+
+  .place {
+    width: 12%;
+    top: var(--y);
+    inset-inline-start: calc(var(--x) - 6%);
+    margin-top: -6%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bob {
+    animation: none;
+  }
+}

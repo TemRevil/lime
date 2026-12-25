@@ -101,7 +101,8 @@ test("the next step is taken soon after the last one, even on the section with t
   await loaded(page);
   await page.waitForTimeout(1200);
   await page.keyboard.press("ArrowDown"); // to the stack: a title and twelve logos
-  await page.waitForTimeout(1900);
+  // About 1.7 s with a graphics card; these tests draw without one, where the hero makes it up to 2.1 s.
+  await page.waitForTimeout(2200);
   await page.keyboard.press("ArrowDown");
   await expect(current(page)).toHaveAttribute("aria-label", "Projects", { timeout: 500 });
 });

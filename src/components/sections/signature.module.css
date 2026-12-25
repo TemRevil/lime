@@ -1,0 +1,79 @@
+/* On the picture as it is drawn (`--picture`, see .portrait in deck.module.css), across the dark sweater: lime cannot be
+   read on the page colour. Not mirrored on `/ar`, as nobody signs backwards. */
+.box {
+  position: absolute;
+  top: 0;
+  left: calc(50% - var(--picture) / 2);
+  width: var(--picture);
+  aspect-ratio: 817 / 1379;
+  pointer-events: none;
+}
+
+.ink {
+  position: absolute;
+  top: 36%;
+  left: 17%;
+  width: 66%;
+  overflow: visible;
+}
+
+.ink path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 11;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  /* Ink is hidden only in the first frame (fill-mode: backwards), so a still render shows the whole signature. */
+  animation: write var(--for) cubic-bezier(0.45, 0, 0.4, 1) var(--at) backwards;
+}
+
+/* Behind the loader it is simply there; the writing starts, from its first stroke, as the loader leaves. */
+.box[data-write="false"] path {
+  animation: none;
+}
+
+/* The dash starts a little before the line, or its round cap would show as a dot before the pen lands. */
+@keyframes write {
+  from {
+    stroke-dasharray: 1 2;
+    stroke-dashoffset: 1.02;
+  }
+  to {
+    stroke-dasharray: 1 2;
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Tablets and the shortest phones: smaller and higher, or it would run into the job title. */
+@media (min-width: 700px), (max-height: 600px) {
+  .ink {
+    top: 35%;
+    left: 22%;
+    width: 56%;
+  }
+}
+
+@media (max-height: 600px) {
+  .ink {
+    top: 32%;
+  }
+}
+
+@media (pointer: fine) and (min-width: 1024px) {
+  .box {
+    top: auto;
+    bottom: 0;
+  }
+
+  .ink {
+    top: 48%;
+    left: 10%;
+    width: 78%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ink path {
+    animation: none;
+  }
+}

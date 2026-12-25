@@ -33,6 +33,10 @@
   width: 100%;
   height: 34svh;
   z-index: 0;
+  /* What is drawn on and around the picture is sized by the picture itself, as wide as it comes out in this frame:
+     it covers the frame here, and stands whole in it on the stepped layout. */
+  container-type: size;
+  --picture: max(100cqw, 100cqh * 817 / 1379);
 }
 
 .portrait img {
@@ -168,6 +172,23 @@
 /* The fronds hang from the corner the title is not in. */
 .deck[data-locale="ar"] .palm {
   transform: scaleX(-1);
+}
+
+/* In the hero the fronds hang from the empty corner over the name, the opposite one, so they are turned the other way.
+   On touch the portrait fills the screen and the icons float there: a faint shadow on the wall behind both. */
+.deck .slideHero .heroPalm {
+  inset-inline: 0 auto;
+  width: 92%;
+  max-width: 620px;
+  transform: scaleX(-1);
+}
+
+.deck[data-locale="ar"] .slideHero .heroPalm {
+  transform: none;
+}
+
+.deck .slideHero .heroPalm:not([data-palm="waiting"], [data-still-palm="replaced"]) {
+  opacity: 0.16;
 }
 
 .logos {
@@ -412,6 +433,11 @@
   }
 
   .slide.slideHero {
+    --frame: min(38vw, 620px);
+    --frame-top: clamp(72px, 9vh, 120px);
+    /* From the page's edge to the sleeve of the person: the sweater starts 6% into the picture, less a little air. */
+    --drawn: min(var(--frame), (100svh - var(--frame-top)) * 817 / 1379);
+    --to-person: calc(100vw - 2 * var(--pad) - var(--frame) / 2 - var(--drawn) / 2 + var(--drawn) * 0.035);
     padding-bottom: var(--pad);
   }
 
@@ -435,12 +461,13 @@
   .portrait {
     position: absolute;
     order: 0;
-    top: clamp(72px, 9vh, 120px);
+    top: var(--frame-top);
     /* Logical, so the portrait mirrors to the other side on `/ar` instead of staying under the title. */
     inset-inline-end: var(--pad);
     bottom: 0;
-    width: min(38vw, 620px);
+    width: var(--frame);
     height: auto;
+    --picture: min(100cqw, 100cqh * 817 / 1379);
   }
 
   .content {
@@ -469,6 +496,15 @@
 
   .palm {
     width: min(52vw, 1000px);
+  }
+
+  .deck .slideHero .heroPalm {
+    width: min(48vw, 920px, 92svh);
+    max-width: none;
+  }
+
+  .deck .slideHero .heroPalm:not([data-palm="waiting"], [data-still-palm="replaced"]) {
+    opacity: 0.9;
   }
 
   .logo {

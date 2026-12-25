@@ -15,7 +15,7 @@ export function Stack({ groups }: { groups: StackGroup[] }) {
   const narrow = fieldSlots(items.length, "narrow");
   return (
     <div className={styles.stackField} style={{ "--rows": Math.ceil(items.length / 3) } as CSSProperties}>
-      <Palm className={styles.palm} liveClassName={styles.palmLive} />
+      <Palm src="/stack/palm-shadow.webp" className={styles.palm} liveClassName={styles.palmLive} />
       <ul role="list" className={styles.logos}>
         {items.map((item, i) => {
           const mark = stackMark(item);

@@ -5,7 +5,7 @@ import { STEPPED_QUERY } from "@/hooks/useSectionNavigator";
 import { WIND, windSway } from "@/lib/wind";
 import { PALM_FRAGMENT, PALM_VERTEX } from "./palmShader";
 
-const SRC = "/stack/palm-shadow.webp";
+/** Every palm picture is ink on transparent at this size, hanging from its top right corner (the point it turns about). */
 const WIDTH = 1600;
 const HEIGHT = 668;
 /** The soft second shadow's offset on the wall, in CSS pixels (down and away from the corner). */
@@ -19,7 +19,7 @@ const MAX_RATIO = 1.5;
  * still picture) it takes over. It draws only while it can be seen: not on a section that is off screen or not the
  * one shown.
  */
-export function Palm({ className, liveClassName }: { className: string; liveClassName: string }) {
+export function Palm({ src, className, liveClassName }: { src: string; className: string; liveClassName: string }) {
   const img = useRef<HTMLImageElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [live, setLive] = useState(false);
@@ -154,7 +154,7 @@ export function Palm({ className, liveClassName }: { className: string; liveClas
       <img
         ref={img}
         className={className}
-        src={SRC}
+        src={src}
         alt=""
         aria-hidden="true"
         width={WIDTH}

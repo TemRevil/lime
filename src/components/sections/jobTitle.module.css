@@ -1,0 +1,104 @@
+/* Sized from the name under it, so the two keep their proportion on every screen. */
+.row {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5em;
+  margin-bottom: 0.35em;
+  font-size: clamp(25px, calc(var(--title) * 0.36), 64px);
+}
+
+.role {
+  margin: 0;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+}
+
+/* The Arabic lines already carry their own air. */
+[dir="rtl"] .row {
+  margin-bottom: 0;
+}
+
+[dir="rtl"] .role {
+  letter-spacing: normal;
+  line-height: 1.5;
+}
+
+/* Behind the loader the paint and the arrow are simply there; they start, from the first stroke, as it leaves. */
+.row[data-draw="false"] path {
+  animation: none;
+}
+
+/* On touch the person is above the title: the arrow goes round and up to them. It takes no height of its own. */
+.arrow {
+  --way: up;
+  position: relative;
+  /* Gives way first: on the smallest phones there is no arrow rather than a title on two lines. */
+  flex: 0 9999 3.4em;
+  min-width: 0;
+  height: 4em;
+  margin-top: -3em;
+  pointer-events: none;
+}
+
+.arrow > svg:first-child {
+  position: absolute;
+  inset-inline-start: 0;
+  bottom: 0;
+  overflow: visible;
+}
+
+.arrow path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: max(2.6px, 0.08em);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  /* Ink is hidden only in the first frame (fill-mode: backwards), so a still render shows the whole arrow. */
+  animation: go var(--for) cubic-bezier(0.55, 0.05, 0.36, 1) var(--at) backwards;
+}
+
+[dir="rtl"] .arrow > svg:first-child {
+  transform: scaleX(-1);
+}
+
+@keyframes go {
+  from {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    visibility: hidden;
+  }
+  1% {
+    visibility: visible;
+  }
+  to {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Beside the person: the row ends at their sleeve (`--to-person`, see .slideHero in deck.module.css) and the arrow takes
+   whatever room the words leave. */
+@media (pointer: fine) and (min-width: 1024px) {
+  .row {
+    align-items: center;
+    width: var(--to-person);
+  }
+
+  .role {
+    flex: none;
+  }
+
+  .arrow {
+    --way: across;
+    flex: 1 1 0;
+    height: 2.2em;
+    margin-block: -0.8em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arrow path {
+    animation: none;
+  }
+}

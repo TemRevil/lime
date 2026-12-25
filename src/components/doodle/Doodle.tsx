@@ -1,8 +1,8 @@
 "use client";
 
-import { useSyncExternalStore, type CSSProperties } from "react";
+import { useEffect, useRef, useSyncExternalStore, type CSSProperties } from "react";
 import { DOODLES, type DoodleName } from "./doodles";
-import styles from "./errors.module.css";
+import styles from "./doodle.module.css";
 
 const BOIL = "doodle-boil";
 const QUERY = "(prefers-reduced-motion: reduce)";
@@ -15,17 +15,41 @@ function subscribe(onChange: () => void) {
 
 /**
  * The filter that makes every doodle line shiver a little, like pencil redrawn each frame: noise displaces the strokes
- * and its seed steps six times a second. Rendered once per screen. Under reduced motion the seed holds still.
+ * and its seed steps six times a second. Rendered once per screen. Under reduced motion the seed holds still, and it
+ * rests while its section is fading out or is not the one shown: every step redraws the filtered lines, which slowed
+ * the change of section on a computer without a graphics card.
  */
-export function DoodleFilter() {
+export function DoodleFilter({
+  id = BOIL,
+  area = { x: -8, y: -8, width: 64, height: 64 },
+}: {
+  id?: string;
+  /** The drawing's own area plus some room for the shiver; ink outside it is cut off. */
+  area?: { x: number; y: number; width: number; height: number };
+}) {
   const still = useSyncExternalStore(
     subscribe,
     () => window.matchMedia(QUERY).matches,
     () => false,
   );
+  const svg = useRef<SVGSVGElement>(null);
+  useEffect(() => {
+    const el = svg.current;
+    const section = el?.closest<HTMLElement>("section[data-active]");
+    if (!el || !section) return;
+    const apply = () => {
+      if (section.dataset.active === "false" || section.dataset.leaving) el.pauseAnimations();
+      else el.unpauseAnimations();
+    };
+    apply();
+    const watch = new MutationObserver(apply);
+    watch.observe(section, { attributes: true, attributeFilter: ["data-active", "data-leaving"] });
+    return () => watch.disconnect();
+  }, []);
+
   return (
-    <svg width="0" height="0" className={styles.defs} aria-hidden="true" focusable="false">
-      <filter id={BOIL} filterUnits="userSpaceOnUse" x="-8" y="-8" width="64" height="64">
+    <svg ref={svg} width="0" height="0" className={styles.defs} aria-hidden="true" focusable="false">
+      <filter id={id} filterUnits="userSpaceOnUse" {...area}>
         <feTurbulence type="fractalNoise" baseFrequency="0.055" numOctaves="2" seed="1" result="noise">
           {still ? null : (
             <animate attributeName="seed" values="1;2;3;4;5;6" dur="0.86s" repeatCount="indefinite" calcMode="discrete" />

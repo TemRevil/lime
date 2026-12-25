@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import type { ErrorInfo } from "@/lib/errors";
-import { BrushFilters, Marked } from "./Brush";
-import { Doodle, DoodleFilter } from "./Doodle";
+import { BrushFilters, Marked } from "@/components/brush/Brush";
+import { Doodle, DoodleFilter } from "@/components/doodle/Doodle";
 import { ScriptedFigure } from "./ScriptedFigure";
 import styles from "./errors.module.css";
 
@@ -58,17 +58,17 @@ export function ErrorScreen({
 
           <div className={styles.actions}>
             <Link href="/" className={styles.primary}>
-              <Doodle name="home" delay={0.2} />
+              <Doodle name="home" className={styles.icon} delay={0.2} />
               Back home
             </Link>
             {info.again ? (
               <button type="button" className={styles.secondary} onClick={() => (retry ? retry() : window.location.reload())}>
-                <Doodle name="refresh-cw" delay={0.35} />
+                <Doodle name="refresh-cw" className={styles.icon} delay={0.35} />
                 {info.again}
               </button>
             ) : (
               <button type="button" className={styles.secondary} onClick={() => window.history.back()}>
-                <Doodle name="arrow-left" delay={0.35} />
+                <Doodle name="arrow-left" className={styles.icon} delay={0.35} />
                 Go back
               </button>
             )}
