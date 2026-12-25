@@ -4,8 +4,7 @@ Thanks for helping. This is a small project with a clear look, so a few notes ke
 
 ## 🧭 Ways to help
 
-- 🐛 **Bugs.** Open an issue with what you did, what you expected and what happened. A browser name and screen size help, since the water depends on both.
-- 🌊 **The water.** Better wave behavior, performance on weaker GPUs, a nicer settle. Real-GPU feedback is especially welcome: most testing so far used software WebGL.
+- 🐛 **Bugs.** Open an issue with what you did, what you expected and what happened. A browser name and screen size help.
 - ♿ **Accessibility and fallbacks.** Anything that makes the page usable for more people.
 - 📱 **Touch layout.** Tablets and small phones.
 - 📝 **Docs.** Clearer README sections, setup fixes.

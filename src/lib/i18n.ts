@@ -16,7 +16,7 @@ export type UiStrings = {
   portraitPlaceholder: string;
   /** Spoken loading status. */
   loading: string;
-  /** The loader's word: drawn glyphs in English, typed text (the canvas copy in `loader/snapshot.ts`) in Arabic. */
+  /** The loader's word: drawn glyphs in English, typed text in Arabic. */
   loaderWord: string;
   projects: {
     previewAlt: (title: string) => string;

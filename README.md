@@ -2,9 +2,9 @@
 
 # 🍋 Lime
 
-**A calm one-page developer portfolio where the page moves like water.**
+**A calm one-page developer portfolio, one scroll gesture per section.**
 
-A portrait, a big name bottom-left, five full-screen sections, and a WebGL ripple that bends the text as you scroll from one section to the next.
+A portrait, a big name bottom-left, and four full-screen sections that blur into one another as you scroll.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-CDFF41?style=flat-square&labelColor=0c0a09)](LICENSE)
 [![Next.js](https://img.shields.io/badge/Next.js-16-0c0a09?style=flat-square&logo=nextdotjs)](https://nextjs.org)
@@ -18,21 +18,19 @@ A portrait, a big name bottom-left, five full-screen sections, and a WebGL rippl
 </div>
 
 <p align="center">
-  <img src="docs/images/projects.png" alt="The projects section: four project cards on the left, a portrait placeholder on the right, a large title bottom-left" width="49%">
-  <img src="docs/images/water.png" alt="A water ripple crossing the page between two sections, bending the text" width="49%">
+  <img src="docs/images/projects.png" alt="The projects section: four project cards on the left, a portrait placeholder on the right, a large title bottom-left" width="80%">
 </p>
 
 ## ✨ Features
 
-- 🌊 **Water between sections.** On desktop one scroll gesture moves exactly one section. One water drop sends a leading wave and a few weaker rings across the screen, bounces them back off the frame, weaker, and the section's text bends and refracts as they pass.
-- ✍️ **A handwritten loader.** "Loading" is written letter by letter in Finger Paint (outlines baked into the page, so no font download and it starts on first paint). When the fonts, portrait and first section are ready, one water drop falls on the word and the site appears through the ripples.
-- 🖱️ **Cursor-aware.** Scrolling down, the wave rises from the bottom edge; scrolling up, it falls from the top. Where it starts along that edge follows your cursor.
-- 📱 **Touch friendly.** Phones and tablets scroll normally, with blur fade-ins and no water.
+- 🎞️ **One gesture, one section.** On desktop one scroll gesture moves exactly one section: the one on screen blurs away and the next one blurs in, title first.
+- ✍️ **A handwritten loader.** "Loading" is written letter by letter in Finger Paint (outlines baked into the page, so no font download and it starts on first paint). When it is written and the fonts and portrait are ready, it fades and the site blurs in.
+- 📱 **Touch friendly.** Phones and tablets scroll normally, with blur fade-ins.
 - 🧱 **Four sections.** About, stack, projects and a GitHub commit graph.
 - 🗄️ **Content in a database.** Everything you edit lives in one Supabase table, so changing text never needs a rebuild.
 - 🎨 **A strict palette.** 60 / 30 / 10: `#ebeee0` background, `#0c0a09` text, `#CDFF41` accent only.
 - ♿ **Accessible by default.** Real DOM text (selectable, searchable), keyboard navigation, `inert` inactive sections, reduced motion respected.
-- 🛟 **Graceful fallbacks.** No WebGL2, reduced motion, or a snapshot not ready yet: a blur crossfade instead. Missing database or GitHub token: a clear message, never fake numbers.
+- 🛟 **Graceful fallbacks.** No WebGL2 or reduced motion: the palm is a still picture, and sections change without animation for reduced motion. Missing database or GitHub token: a clear message, never fake numbers.
 
 ## 🧰 Stack
 
@@ -41,8 +39,7 @@ A portrait, a big name bottom-left, five full-screen sections, and a WebGL rippl
 | 🖥️ Framework | Next.js 16 (App Router, Cache Components), React 19 |
 | 🔷 Language | TypeScript |
 | 🎨 Styling | Hand-written CSS modules, Inter Tight via `next/font` |
-| 🌊 Motion | WebGL2 water shader, Web Animations API for blur fades |
-| 📸 Snapshots | [`html-to-image`](https://github.com/bubkoo/html-to-image) rasterises each section for the water to bend |
+| 🎞️ Motion | Web Animations API for blur fades, a WebGL2 shader for the palm |
 | 🗄️ Data | Supabase (local, Postgres with `jsonb`) |
 | 🧪 Tests | Vitest + Testing Library, Playwright |
 
@@ -80,21 +77,11 @@ src/
   components/     Deck (the whole page) and one component per section
   hooks/          useSectionNavigator: wheel, keys, hash and touch handling
   lib/            content loader, GitHub graph, step gate, blur animations
-  components/loader/  the handwritten loader: glyph paths, writing animation, the canvas copy the drop starts from
-  water/          the shader, snapshots and edge-origin logic
+  components/loader/  the handwritten loader: glyph paths, writing animation
 supabase/         migration and seed for the entries table
-e2e/              Playwright tests (water, navigation, phone)
+e2e/              Playwright tests (navigation, pages, projects, errors)
 docs/             design notes, plan and images
 ```
-
-## 🌊 How the water works
-
-1. After the page loads, every section is rasterised once into a texture while the browser is idle.
-2. On a scroll step, one drop lands on the bottom edge (scrolling down) or the top edge (scrolling up), at the cursor's x.
-3. Each frame one shader pass places a leading crest and a few weaker rings behind it, all at fixed distances from the drop (and from three mirror images of it for the bounce off the far and side edges), and samples the outgoing and incoming snapshots through the crest's surface slope (refraction and blur).  The incoming section is revealed behind the expanding wave front.
-4. When the rings have left the screen, refraction, shading and blur are exactly zero, so the last frame equals the live page and the canvas is dropped with no jump.
-
-The wave depends on elapsed time, not on frame rate, so it looks the same on slow and fast machines.
 
 ## 🧪 Testing
 
@@ -105,7 +92,7 @@ npm run test       # unit tests (Vitest)
 npm run e2e        # builds, serves on :3100 and drives Chromium (Playwright)
 ```
 
-The end-to-end tests check, among other things, that a wheel burst moves exactly one section, that the water frames carry the sections' text rather than blank pages, and that phones scroll normally without sideways overflow.
+The end-to-end tests check, among other things, that a wheel burst moves exactly one section, that nothing on a section is cut when the next one comes in, and that phones scroll normally without sideways overflow.
 
 ## 🤝 Contributing
 

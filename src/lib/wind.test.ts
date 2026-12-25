@@ -40,7 +40,7 @@ describe("windSway", () => {
     expect(Math.max(...s)).toBeGreaterThan(0.7);
   });
 
-  it("is the same at the same moment, so a snapshot and the live frame agree", () => {
+  it("is the same at the same moment", () => {
     expect(windSway(42.5)).toBe(windSway(42.5));
   });
 

@@ -2,7 +2,7 @@
   "name": "lime",
   "version": "0.1.0",
   "private": true,
-  "description": "A calm one-page developer portfolio where the page moves like water: a WebGL ripple bends the text between sections.",
+  "description": "A calm one-page developer portfolio with four full-screen sections, one scroll gesture apart.",
   "license": "MIT",
   "author": "Tem Revil",
   "repository": {
@@ -19,7 +19,6 @@
     "react",
     "typescript",
     "webgl",
-    "water",
     "supabase"
   ],
   "scripts": {
@@ -35,7 +34,6 @@
     "@lucasmarkes/hairline": "^0.5.1",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "@supabase/supabase-js": "^2.120.0",
-    "html-to-image": "^1.11.13",
     "next": "16.5.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -47,14 +45,12 @@
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^24.19.4",
-    "@types/pngjs": "^6.0.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6.3.1",
     "eslint": "^10",
     "eslint-config-next": "16.5.0",
     "jsdom": "^31.0.1",
-    "pngjs": "^7.0.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^5",
     "vitest": "^5.1.2"

@@ -1,6 +1,6 @@
 /**
  * The stack section as a field of floating brand logos: which mark each item gets, where it sits, and how it drifts.
- * Pure, so the layout is the same on the server, in the browser and in the water's snapshot.
+ * Pure, so the layout is the same on the server and in the browser.
  *
  * Logos live in `public/stack/`: devicon (MIT, https://github.com/devicons/devicon) for all but Node.js, whose
  * hexagon mark is Simple Icons' (CC0, https://simpleicons.org) in Node's own green.

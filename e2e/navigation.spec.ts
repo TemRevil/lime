@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 type Page = import("@playwright/test").Page;
 const current = (page: Page) => page.locator('nav a[aria-current="true"]');
 
-/** The loader covers the site (and locks it) until it is ready and its water has settled; every test starts after that. */
+/** The loader covers the site (and locks it) until it is ready; every test starts after that. */
 async function loaded(page: Page) {
   await expect(page.locator('[data-boot="done"]')).toHaveCount(1, { timeout: 40_000 });
   await page.waitForTimeout(300);
@@ -23,7 +23,7 @@ test("stepping up on the first section does nothing", async ({ page }) => {
   await loaded(page);
   await page.keyboard.press("ArrowUp");
   await page.waitForTimeout(400);
-  await expect(page.locator("canvas[data-water]")).toBeHidden();
+  await expect(page.locator("#about")).toHaveAttribute("data-active", "true");
   await expect(current(page)).toHaveAttribute("aria-label", "About");
 });
 
@@ -32,25 +32,85 @@ test("stepping down on the last section does nothing and input stays usable", as
   await loaded(page);
   await page.keyboard.press("ArrowDown");
   await page.waitForTimeout(400);
-  await expect(page.locator("canvas[data-water]")).toBeHidden();
+  await expect(page.locator("#github")).toHaveAttribute("data-active", "true");
   await page.keyboard.press("ArrowUp");
   await page.waitForTimeout(3000);
   await expect(current(page)).toHaveAttribute("aria-label", "Projects");
 });
 
-test("a hash opens that section with no water", async ({ page }) => {
+test("a hash opens that section directly", async ({ page }) => {
   await page.goto("/#projects", { waitUntil: "networkidle" });
   await expect(current(page)).toHaveAttribute("aria-label", "Projects", { timeout: 20_000 });
   await loaded(page);
-  await expect(page.locator("canvas[data-water]")).toBeHidden();
+  await expect(page.locator("#projects")).toHaveAttribute("data-active", "true");
+});
+
+/** Steps down from the first section and records, on every frame, which section is shown and how visible things are. */
+async function recordStep(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { __seen: { leaving: boolean; about: number; title: number; stack: number; at: number }[] };
+    w.__seen = [];
+    const about = document.getElementById("about")!;
+    const stack = document.getElementById("stack")!;
+    const title = about.querySelector("h1")!;
+    const opacity = (el: Element) => Number(getComputedStyle(el).opacity);
+    const start = performance.now();
+    const tick = () => {
+      w.__seen.push({
+        leaving: about.getAttribute("data-active") === "true",
+        about: opacity(about),
+        title: opacity(title),
+        stack: opacity(stack),
+        at: performance.now() - start,
+      });
+      if (performance.now() - start < 3500) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  await page.keyboard.press("ArrowDown");
+  await page.waitForTimeout(3800);
+  return page.evaluate(
+    () => (window as unknown as { __seen: { leaving: boolean; about: number; title: number; stack: number; at: number }[] }).__seen,
+  );
+}
+
+const between = (v: number) => v > 0.05 && v < 0.95;
+
+test("a step fades the whole section out and the next one in: nothing on either is cut", async ({ page }) => {
+  await page.goto("/", { waitUntil: "networkidle" });
+  await loaded(page);
+  const seen = await recordStep(page);
+  // The section itself fades, so the parts with no entrance of their own (the portrait, the palm) go with it.
+  expect(seen.filter((f) => f.leaving && between(f.about)).length, "frames of the leaving section fading").toBeGreaterThan(2);
+  expect(seen.filter((f) => !f.leaving && between(f.stack)).length, "frames of the next section fading in").toBeGreaterThan(2);
+  await expect(page.locator("#stack")).toHaveCSS("opacity", "1");
+});
+
+test("the leaving section's title never pops back to fully shown before it goes", async ({ page }) => {
+  await page.goto("/", { waitUntil: "networkidle" });
+  await loaded(page);
+  await page.waitForTimeout(1200); // past the title's own entrance
+  const seen = await recordStep(page);
+  const faded = seen.findIndex((f) => f.title < 0.3);
+  expect(faded, "the leaving title faded out").toBeGreaterThan(-1);
+  expect(seen.slice(faded).filter((f) => f.leaving && f.title > 0.5)).toHaveLength(0);
+});
+
+test("the next step is taken soon after the last one, even on the section with the most to bring in", async ({ page }) => {
+  await page.goto("/", { waitUntil: "networkidle" });
+  await loaded(page);
+  await page.waitForTimeout(1200);
+  await page.keyboard.press("ArrowDown"); // to the stack: a title and twelve logos
+  await page.waitForTimeout(1900);
+  await page.keyboard.press("ArrowDown");
+  await expect(current(page)).toHaveAttribute("aria-label", "Projects", { timeout: 500 });
 });
 
 test.describe("phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test("scrolls normally through every section with no water and no sideways overflow", async ({ page }) => {
+  test("scrolls normally through every section with no sideways overflow", async ({ page }) => {
     await page.goto("/", { waitUntil: "networkidle" });
-    await expect(page.locator("canvas[data-water]")).toHaveCount(0);
     await loaded(page);
     const before = await page.evaluate(() => window.scrollY);
     await page.mouse.wheel(0, 900);
@@ -119,7 +179,25 @@ test("the loader covers the site, locks it, then gives way to it", async ({ page
   await expect(loader).toHaveCount(0, { timeout: 40_000 });
   await loaded(page);
   await expect(current(page)).toHaveAttribute("aria-label", "About");
-  await expect(page.locator("canvas[data-water]")).toBeHidden();
   await page.keyboard.press("ArrowDown");
   await expect(current(page)).toHaveAttribute("aria-label", "Stack", { timeout: 5000 });
+});
+
+test("the loader finishes writing its word before it leaves, even when the page itself came late", async ({ page }) => {
+  await page.route("**/", async (route) => {
+    await new Promise((r) => setTimeout(r, 1500));
+    await route.continue();
+  });
+  // The last letter's ink at the moment the loader starts to leave.
+  await page.addInitScript(() => {
+    new MutationObserver(() => {
+      const w = window as unknown as { __ink?: number };
+      const loader = document.querySelector('[data-loader][data-leaving="true"]');
+      if (!loader || w.__ink !== undefined) return;
+      w.__ink = Number(getComputedStyle([...loader.querySelectorAll("path")].at(-1)!).fillOpacity);
+    }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-leaving"] });
+  });
+  await page.goto("/", { waitUntil: "load" });
+  await loaded(page);
+  expect(await page.evaluate(() => (window as unknown as { __ink?: number }).__ink)).toBe(1);
 });

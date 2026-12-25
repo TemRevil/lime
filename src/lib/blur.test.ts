@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { blurIn, blurOut, revealTargets } from "./blur";
+import { blurIn, blurOut, fadeIn, fadeOut, revealTargets, stagger } from "./blur";
 
 type Call = { keyframes: Keyframe[]; options: KeyframeAnimationOptions };
 let calls: Call[];
@@ -37,6 +37,39 @@ describe("blurOut", () => {
     const last = calls[0].keyframes.at(-1)!;
     expect(last.filter).toBe("blur(14px)");
     expect(last.opacity).toBe(0);
+  });
+
+  it("leaves from however the element looks now, so a step during an entrance does not jump", () => {
+    blurOut(document.createElement("div"));
+    expect(calls[0].keyframes).toHaveLength(1);
+  });
+});
+
+describe("fadeIn and fadeOut", () => {
+  it("fade a section without ever leaving it hidden by a finished entrance", () => {
+    fadeIn(document.createElement("section"));
+    expect(calls[0].keyframes.map((k) => k.opacity)).toEqual([0, 1]);
+    expect(calls[0].options.fill).toBe("backwards");
+    fadeOut(document.createElement("section"));
+    expect(calls[1].keyframes.at(-1)!.opacity).toBe(0);
+    expect(calls[1].options.fill).toBe("forwards");
+  });
+});
+
+describe("stagger", () => {
+  it("spaces a few things by the gap", () => {
+    expect(stagger(3, 90, 360)).toEqual([0, 90, 180]);
+  });
+
+  it("squeezes many things so the last still starts in time", () => {
+    const delays = stagger(13, 90, 360);
+    expect(delays).toHaveLength(13);
+    expect(delays.at(-1)).toBe(360);
+  });
+
+  it("handles one thing, and none", () => {
+    expect(stagger(1, 90, 360)).toEqual([0]);
+    expect(stagger(0, 90, 360)).toEqual([]);
   });
 });
 

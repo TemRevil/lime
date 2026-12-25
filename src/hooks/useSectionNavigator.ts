@@ -16,7 +16,6 @@ function readClock() {
 
 export type SectionNavigator = {
   index: number;
-  direction: 1 | -1;
   /** The section the current transition started from. */
   from: number;
   /** Increments with every transition, so callers can tell one from the next. */
@@ -24,8 +23,6 @@ export type SectionNavigator = {
   stepped: boolean;
   transitioning: boolean;
   goTo(i: number): void;
-  /** While true, a step in flight can be cut short: input still moves the section, and the transition restarts from where it got to. */
-  setInterruptible(v: boolean): void;
   /** Follow scroll position (touch mode): changes the active section without a transition. */
   setActive(i: number): void;
   endTransition(): void;
@@ -39,7 +36,6 @@ export function useSectionNavigator(ids: readonly string[], locked = false): Sec
     lockedRef.current = locked;
   }, [locked]);
   const [index, setIndexState] = useState(0);
-  const [direction, setDirection] = useState<1 | -1>(1);
   const [from, setFrom] = useState(0);
   const [transitionId, setTransitionId] = useState(0);
   const [stepped, setStepped] = useState(false);
@@ -47,10 +43,6 @@ export function useSectionNavigator(ids: readonly string[], locked = false): Sec
 
   const indexRef = useRef(0);
   const transitioningRef = useRef(false);
-  const interruptibleRef = useRef(false);
-  const setInterruptible = useCallback((v: boolean) => {
-    interruptibleRef.current = v;
-  }, []);
   const steppedRef = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const gate = useRef(
@@ -58,7 +50,6 @@ export function useSectionNavigator(ids: readonly string[], locked = false): Sec
   );
 
   const commit = useCallback((i: number) => {
-    setDirection(i >= indexRef.current ? 1 : -1);
     setFrom(indexRef.current);
     indexRef.current = i;
     setIndexState(i);
@@ -67,7 +58,6 @@ export function useSectionNavigator(ids: readonly string[], locked = false): Sec
   const endTransition = useCallback(() => {
     clearTimeout(timer.current);
     transitioningRef.current = false;
-    interruptibleRef.current = false;
     setTransitioning(false);
     gate.current.unlock();
   }, []);
@@ -75,7 +65,7 @@ export function useSectionNavigator(ids: readonly string[], locked = false): Sec
   const goTo = useCallback(
     (i: number, writeHash = true) => {
       if (lockedRef.current || !Number.isInteger(i) || i < 0 || i >= count) return;
-      if (i === indexRef.current || (transitioningRef.current && !interruptibleRef.current)) return;
+      if (i === indexRef.current || transitioningRef.current) return;
       commit(i);
       transitioningRef.current = true;
       setTransitioning(true);
@@ -148,7 +138,7 @@ export function useSectionNavigator(ids: readonly string[], locked = false): Sec
         stack.scrollTop += e.deltaY;
         return;
       }
-      const dir = gate.current.push(e.deltaY, interruptibleRef.current, e.timeStamp);
+      const dir = gate.current.push(e.deltaY, e.timeStamp);
       if (dir === 0) return;
       const target = nextIndex(indexRef.current, dir, count);
       if (target === indexRef.current) {
@@ -184,5 +174,5 @@ export function useSectionNavigator(ids: readonly string[], locked = false): Sec
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  return { index, direction, from, transitionId, stepped, transitioning, goTo, setInterruptible, setActive, endTransition };
+  return { index, from, transitionId, stepped, transitioning, goTo, setActive, endTransition };
 }

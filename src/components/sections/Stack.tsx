@@ -35,7 +35,7 @@ export function Stack({ groups }: { groups: StackGroup[] }) {
           } as CSSProperties;
           return (
             <li key={`${item}-${i}`} data-reveal className={styles.logo} style={place}>
-              <span data-live-layer className={styles.float} style={drift}>
+              <span className={styles.float} style={drift}>
                 {mark.kind === "logo" ? (
                   // eslint-disable-next-line @next/next/no-img-element -- small static SVGs; next/image adds nothing here
                   <img src={mark.src} alt={item} width={80} height={80} draggable={false} />

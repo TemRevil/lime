@@ -17,7 +17,7 @@ const MAX_RATIO = 1.5;
  * The palm's shadow, moved by the air. The still picture is the first paint, and stays for reduced motion and for
  * browsers without WebGL2; when the canvas has drawn its first frame (the wind starts from rest, so that frame is the
  * still picture) it takes over. It draws only while it can be seen: not on a section that is off screen or not the
- * one shown, and not while the water covers the page.
+ * one shown.
  */
 export function Palm({ className, liveClassName }: { className: string; liveClassName: string }) {
   const img = useRef<HTMLImageElement>(null);
@@ -28,7 +28,7 @@ export function Palm({ className, liveClassName }: { className: string; liveClas
     const el = canvas.current;
     const still = img.current;
     if (!el || !still || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    // The canvas keeps its last frame so the water's snapshot of this section can copy it.
+    // The canvas keeps its last frame, so its pixels can be read back at any time (e2e/pages.spec.ts compares them).
     const gl = el.getContext("webgl2", { premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: false, depth: false, stencil: false });
     if (!gl) return;
 
@@ -81,15 +81,12 @@ export function Palm({ className, liveClassName }: { className: string; liveClas
     let wait: ReturnType<typeof setTimeout> | undefined;
     let alive = true;
     // The wind's own clock: it runs only while the palm is drawn, so a palm seen again carries on from the frame it
-    // left (and from the frame the water's snapshot copied) instead of jumping ahead.
+    // left instead of jumping ahead.
     let elapsed = 0;
     let drawn = false;
     let last = 0;
     const visible = () =>
-      onScreen &&
-      !(stepped.matches && section?.getAttribute("data-active") === "false") &&
-      // The deck holds still while the water draws its picture of the page (Deck.tsx `holdStill`).
-      !el.closest("[data-waving]");
+      onScreen && !(stepped.matches && section?.getAttribute("data-active") === "false");
 
     const render = () => {
       const t = elapsed / 1000;
@@ -131,8 +128,7 @@ export function Palm({ className, liveClassName }: { className: string; liveClas
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       resize();
-      // The palm at rest is drawn at once, seen or not, so the water's picture of this section (which copies the canvas)
-      // shows the same palm that is there when the section opens.
+      // The palm at rest is drawn at once, seen or not, so it is already there when the section opens.
       if (size.w) render();
       draw(performance.now());
     };
@@ -165,9 +161,8 @@ export function Palm({ className, liveClassName }: { className: string; liveClas
         height={HEIGHT}
         decoding="async"
         data-still-palm={live ? "replaced" : undefined}
-        data-live-layer
       />
-      <canvas ref={canvas} className={`${className} ${liveClassName}`} aria-hidden="true" data-palm={live ? "live" : "waiting"} data-live-layer />
+      <canvas ref={canvas} className={`${className} ${liveClassName}`} aria-hidden="true" data-palm={live ? "live" : "waiting"} />
     </>
   );
 }

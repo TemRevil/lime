@@ -56,20 +56,13 @@ describe("useSectionNavigator", () => {
     expect(result.current.index).toBe(1);
   });
 
-  it("lets a flick the other way cancel a step in flight, but only when the transition allows it", () => {
+  it("takes no input at all while a step is in flight, whichever way it goes", () => {
     stubMedia(true);
     const { result } = renderHook(() => useSectionNavigator(ids));
     wheel(300);
-    expect(result.current.index).toBe(1);
-    const first = result.current.transitionId;
-    wheel(-300); // not interruptible yet: ignored
-    expect(result.current.index).toBe(1);
-    act(() => result.current.setInterruptible(true));
     wheel(-300);
-    expect(result.current.index).toBe(0);
-    expect(result.current.from).toBe(1);
-    expect(result.current.transitionId).toBe(first + 1);
-    expect(result.current.transitioning).toBe(true);
+    key("ArrowUp");
+    expect(result.current.index).toBe(1);
   });
 
   it("steps one section on a wheel flick and marks the transition", () => {
@@ -77,7 +70,6 @@ describe("useSectionNavigator", () => {
     const { result } = renderHook(() => useSectionNavigator(ids));
     wheel(300);
     expect(result.current.index).toBe(1);
-    expect(result.current.direction).toBe(1);
     expect(result.current.transitioning).toBe(true);
     act(() => result.current.endTransition());
     expect(result.current.transitioning).toBe(false);

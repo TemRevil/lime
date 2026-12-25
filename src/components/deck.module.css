@@ -15,21 +15,6 @@
   position: relative;
 }
 
-/* ---------- water ---------- */
-
-.water {
-  position: fixed;
-  inset: 0;
-  z-index: 3;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-
-.water[hidden] {
-  display: none;
-}
-
 /* ---------- slides ---------- */
 
 .slide {
@@ -434,11 +419,17 @@
     margin-top: 0;
   }
 
-  /* Opacity, not visibility: a hidden section must still be snapshot-able for the water (see water/snapshot.ts).
-     The slide is also made inert by the script, which removes it from focus order and the accessibility tree. */
+  /* Opacity, so sections can fade. The slide is also made inert by the script, which removes it from focus order and
+     the accessibility tree. */
   .slide[data-active="false"] {
     opacity: 0;
     pointer-events: none;
+  }
+
+  /* Behind the loader the waiting sections are drawn too faintly to see, not skipped: the stack's SVG logos cost the
+     graphics card a third of a second the first time, which froze the first step to them. */
+  .deck[data-boot="loading"] .slide[data-active="false"] {
+    opacity: 0.001;
   }
 
   .portrait {
@@ -485,9 +476,8 @@
     top: var(--y);
   }
 
-  /* Held still where they are while not shown, and while the water draws (it shows them as they are when it starts). */
-  .slide[data-active="false"] .float,
-  .deck[data-waving] .float {
+  /* Held still where they are while not shown. */
+  .slide[data-active="false"] .float {
     animation-play-state: paused;
   }
 }
