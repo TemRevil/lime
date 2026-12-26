@@ -28,11 +28,11 @@ test("stepping up on the first section does nothing", async ({ page }) => {
 });
 
 test("stepping down on the last section does nothing and input stays usable", async ({ page }) => {
-  await page.goto("/#github", { waitUntil: "networkidle" });
+  await page.goto("/#developer", { waitUntil: "networkidle" });
   await loaded(page);
   await page.keyboard.press("ArrowDown");
   await page.waitForTimeout(400);
-  await expect(page.locator("#github")).toHaveAttribute("data-active", "true");
+  await expect(page.locator("#developer")).toHaveAttribute("data-active", "true");
   await page.keyboard.press("ArrowUp");
   await page.waitForTimeout(3000);
   await expect(current(page)).toHaveAttribute("aria-label", "Projects");
@@ -117,7 +117,7 @@ test.describe("phone", () => {
     await page.mouse.wheel(0, 900);
     await page.waitForTimeout(600);
     expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(before);
-    for (const id of ["stack", "projects", "github"]) {
+    for (const id of ["stack", "projects", "developer"]) {
       await page.evaluate((id) => document.getElementById(id)!.scrollIntoView(), id);
       await page.waitForTimeout(500);
       // The projects section is several viewports tall (one scroll step per card), so 15% is plenty.

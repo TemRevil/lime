@@ -9,7 +9,7 @@ import type { ProjectCategory, ProjectStatus } from "./projects/schema";
 export type Locale = "en" | "ar";
 
 export type UiStrings = {
-  nav: { about: string; stack: string; projects: string; github: string };
+  nav: { about: string; stack: string; projects: string; developer: string };
   dockLabel: string;
   skipToContent: string;
   portraitAlt: (name: string) => string;
@@ -74,13 +74,26 @@ export type UiStrings = {
       moreProjects: string;
     };
   };
-  github: {
+  developer: {
+    tagline: string;
+    stars: string;
+    forks: string;
+    repositories: string;
+    followers: string;
+    activity: string;
+    contributions: string;
+    older: string;
+    newer: string;
+    graph: (total: string, year: string) => string;
+    onDate: (count: number, date: string) => string;
+    less: string;
+    more: string;
+    streak: string;
+    days: (n: number) => string;
+    featured: string;
     loading: string;
     unavailable: string;
     retry: string;
-    contributions: (count: string) => string;
-    sample: string;
-    onDate: (count: number, date: string) => string;
     serviceError: (status: number) => string;
     unreachable: string;
   };
@@ -88,7 +101,7 @@ export type UiStrings = {
 
 export const UI: Record<Locale, UiStrings> = {
   en: {
-    nav: { about: "About", stack: "Stack", projects: "Projects", github: "Commits" },
+    nav: { about: "About", stack: "Stack", projects: "Projects", developer: "Developer" },
     dockLabel: "Sections",
     skipToContent: "Skip to content",
     portraitAlt: (name) => `Portrait of ${name}`,
@@ -147,19 +160,32 @@ export const UI: Record<Locale, UiStrings> = {
         moreProjects: "More projects",
       },
     },
-    github: {
-      loading: "Loading commit activity…",
-      unavailable: "Commit activity is unavailable right now.",
-      retry: "Retry",
-      contributions: (count) => `${count} contributions in the last year`,
-      sample: "Sample data",
+    developer: {
+      tagline: "Building, breaking and shipping in public. A live snapshot of the work, the momentum and the projects.",
+      stars: "Stars",
+      forks: "Forks",
+      repositories: "Repositories",
+      followers: "Followers",
+      activity: "Activity",
+      contributions: "contributions",
+      older: "Previous year",
+      newer: "Next year",
+      graph: (total, year) => `${total} contributions in ${year}, day by day`,
       onDate: (count, date) => `${count} on ${date}`,
+      less: "Less",
+      more: "More",
+      streak: "Streak",
+      days: (n) => (n === 1 ? "day so far" : "days in a row"),
+      featured: "Featured projects",
+      loading: "Loading the latest work…",
+      unavailable: "The latest work is unavailable right now.",
+      retry: "Retry",
       serviceError: (status) => `The service answered ${status}.`,
       unreachable: "The service could not be reached.",
     },
   },
   ar: {
-    nav: { about: "من أنا", stack: "المهارات", projects: "المشاريع", github: "المساهمات" },
+    nav: { about: "من أنا", stack: "المهارات", projects: "المشاريع", developer: "المطوّر" },
     dockLabel: "الأقسام",
     skipToContent: "تخط إلى المحتوى",
     portraitAlt: (name) => `صورة ${name}`,
@@ -218,13 +244,26 @@ export const UI: Record<Locale, UiStrings> = {
         moreProjects: "مشاريع أخرى",
       },
     },
-    github: {
-      loading: "جاري تحميل نشاط المساهمات…",
-      unavailable: "نشاط المساهمات غير متاح الآن.",
-      retry: "حاول مرة أخرى",
-      contributions: (count) => `${count} مساهمة في العام الأخير`,
-      sample: "بيانات تجريبية",
+    developer: {
+      tagline: "أبني وأجرّب وأنشر علنًا. لمحة حيّة عن العمل والاستمرارية والمشاريع.",
+      stars: "النجوم",
+      forks: "النسخ",
+      repositories: "المستودعات",
+      followers: "المتابعون",
+      activity: "النشاط",
+      contributions: "مساهمة",
+      older: "العام السابق",
+      newer: "العام التالي",
+      graph: (total, year) => `المساهمات في ${year} يومًا بيوم: ${total}`,
       onDate: (count, date) => `${count} في ${date}`,
+      less: "أقل",
+      more: "أكثر",
+      streak: "الاستمرارية",
+      days: () => "أيام متتالية",
+      featured: "مشاريع مختارة",
+      loading: "جاري تحميل أحدث الأعمال…",
+      unavailable: "أحدث الأعمال غير متاحة الآن.",
+      retry: "حاول مرة أخرى",
       serviceError: (status) => `أجابت الخدمة بالرمز ${status}.`,
       unreachable: "تعذّر الوصول إلى الخدمة.",
     },

@@ -26,11 +26,11 @@ A portrait, a big name bottom-left, and four full-screen sections that blur into
 - 🎞️ **One gesture, one section.** On desktop one scroll gesture moves exactly one section: the one on screen blurs away and the next one blurs in, title first.
 - ✍️ **A handwritten loader.** "Loading" is written letter by letter in Finger Paint (outlines baked into the page, so no font download and it starts on first paint). When it is written and the fonts and portrait are ready, it fades and the site blurs in.
 - 📱 **Touch friendly.** Phones and tablets scroll normally, with blur fade-ins.
-- 🧱 **Four sections.** About, stack, projects and a GitHub commit graph.
+- 🧱 **Four sections.** About, stack, projects and developer: the open-source numbers, each year of work day by day, and the running streak beside a fire drawn in pencil, fifteen drawings a second.
 - 🗄️ **Content in a database.** Everything you edit lives in one Supabase table, so changing text never needs a rebuild.
 - 🎨 **A strict palette.** 60 / 30 / 10: `#ebeee0` background, `#0c0a09` text, `#CDFF41` accent only.
 - ♿ **Accessible by default.** Real DOM text (selectable, searchable), keyboard navigation, `inert` inactive sections, reduced motion respected.
-- 🛟 **Graceful fallbacks.** No WebGL2 or reduced motion: the palm is a still picture, and sections change without animation for reduced motion. Missing database or GitHub token: a clear message, never fake numbers.
+- 🛟 **Graceful fallbacks.** No WebGL2 or reduced motion: the palm is a still picture, and sections change without animation for reduced motion. Missing database, or GitHub out of reach: a clear message, never fake numbers.
 
 ## 🧰 Stack
 
@@ -65,7 +65,7 @@ Stop the database with `npx supabase stop`.
 | :-- | :-- | :-- |
 | `NEXT_PUBLIC_SUPABASE_URL` | `.env.local` | Local Supabase API, normally `http://127.0.0.1:54321` |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `.env.local` | Public read key (`sb_publishable_...`) from `npx supabase status`; the legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY` still works as a fallback |
-| `GITHUB_USERNAME`, `GITHUB_TOKEN` | `.env.local` (server only) | Feeds the commit graph. Without them development shows clearly marked sample data and production shows an error with a Retry button. |
+| `GITHUB_USERNAME`, `GITHUB_TOKEN` | `.env.local` (server only) | Feeds the Developer section. The username is enough; a token (no scopes needed) only raises GitHub's limits. Without a username the section shows an error with a Retry button. |
 
 **Your own content.** Edit the rows in the `entries` table (`kind`: `about`, `stack`, `project`, `testimonial`) and set `sample` to `false`. Drop your portrait at `public/portrait.webp` to replace the placeholder.
 
@@ -76,7 +76,7 @@ src/
   app/            routes, layout, global tokens, the /api/github route
   components/     Deck (the whole page) and one component per section
   hooks/          useSectionNavigator: wheel, keys, hash and touch handling
-  lib/            content loader, GitHub graph, step gate, blur animations
+  lib/            content loader, GitHub data, step gate, blur animations
   components/loader/  the handwritten loader: glyph paths, writing animation
 supabase/         migration and seed for the entries table
 e2e/              Playwright tests (navigation, pages, projects, errors)
@@ -102,7 +102,7 @@ Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) for how to se
 
 [MIT](LICENSE) © 2026 Tem Revil
 
-Stack logos: [devicon](https://github.com/devicons/devicon) (MIT) and the Node.js mark from [Simple Icons](https://simpleicons.org) (CC0). The palm shadow is cut from a licensed Freepik stock photo.
+Stack logos: [devicon](https://github.com/devicons/devicon) (MIT) and the Node.js mark from [Simple Icons](https://simpleicons.org) (CC0). The palm shadow is cut from a licensed Freepik stock photo. The pencil fire is traced from the fire in [Noto Animated Emoji](https://googlefonts.github.io/noto-emoji-animation/) (CC BY 4.0).
 
 ---
 

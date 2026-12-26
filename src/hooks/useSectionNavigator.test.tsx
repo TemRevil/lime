@@ -2,7 +2,7 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useSectionNavigator } from "./useSectionNavigator";
 
-const ids = ["about", "stack", "projects", "github"];
+const ids = ["about", "stack", "projects", "developer"];
 
 function stubMedia(matches: boolean) {
   window.matchMedia = ((query: string) => ({
@@ -104,7 +104,7 @@ describe("useSectionNavigator", () => {
     stubMedia(true);
     const { result } = renderHook(() => useSectionNavigator(ids));
     act(() => result.current.goTo(3));
-    expect(window.location.hash).toBe("#github");
+    expect(window.location.hash).toBe("#developer");
     act(() => result.current.endTransition());
     act(() => {
       window.history.replaceState(null, "", "/#stack");

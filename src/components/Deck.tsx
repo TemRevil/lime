@@ -11,7 +11,7 @@ import { useSectionNavigator } from "@/hooks/useSectionNavigator";
 import { SectionDwell } from "./analytics/SectionDwell";
 import { Dock } from "./Dock";
 import { Loader } from "./loader/Loader";
-import { GithubGraph } from "./sections/GithubGraph";
+import { Developer } from "./sections/Developer";
 import { JobTitle } from "./sections/JobTitle";
 import { Palm } from "./sections/Palm";
 import { PortraitIcons } from "./sections/PortraitIcons";
@@ -36,7 +36,7 @@ type SlideDef = {
 };
 
 /** The sections never change; the navigator can start before the slides that render them. */
-const SLIDE_IDS = ["about", "stack", "projects", "github"] as const;
+const SLIDE_IDS = ["about", "stack", "projects", "developer"] as const;
 const PROJECTS_INDEX = SLIDE_IDS.indexOf("projects");
 
 export function Deck({
@@ -81,10 +81,10 @@ export function Deck({
         body: <Projects projects={projects} contained={stepped} locale={locale} />,
       },
       {
-        id: "github",
-        nav: t.nav.github,
-        title: [t.nav.github],
-        body: <GithubGraph locale={locale} />,
+        id: "developer",
+        nav: t.nav.developer,
+        title: [t.nav.developer],
+        body: <Developer locale={locale} contained={stepped} />,
       },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `t` is `UI[locale]`, a stable module object.
@@ -258,6 +258,8 @@ export function Deck({
                 ? `${styles.content} ${styles.projectContent}`
                 : s.id === "stack"
                   ? `${styles.content} ${styles.stackContent}`
+                  : s.id === "developer"
+                    ? `${styles.content} ${styles.wideContent}`
                   : styles.content
             }
           >

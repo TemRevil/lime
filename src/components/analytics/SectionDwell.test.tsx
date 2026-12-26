@@ -58,11 +58,11 @@ describe("SectionDwell", () => {
   });
 
   it("sends the last section when the page goes away", () => {
-    render(<SectionDwell section="github" />);
+    render(<SectionDwell section="developer" />);
     leave(2000);
     cleanup();
     expect(posted()).toHaveLength(1);
-    expect(posted()[0].body).toEqual(expect.objectContaining({ section: "github", dwellMs: 2000 }));
+    expect(posted()[0].body).toEqual(expect.objectContaining({ section: "developer", dwellMs: 2000 }));
   });
 
   it("ignores a section that only flashed by", () => {

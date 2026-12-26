@@ -5,10 +5,10 @@ const ARABIC = /[\u0600-\u06FF]/;
 
 describe("UI strings", () => {
   it("keeps the English chrome word for word", () => {
-    expect(UI.en.nav).toEqual({ about: "About", stack: "Stack", projects: "Projects", github: "Commits" });
+    expect(UI.en.nav).toEqual({ about: "About", stack: "Stack", projects: "Projects", developer: "Developer" });
     expect(UI.en.skipToContent).toBe("Skip to content");
     expect(UI.en.portraitAlt("Mohand Darwish")).toBe("Portrait of Mohand Darwish");
-    expect(UI.en.github.contributions("12")).toBe("12 contributions in the last year");
+    expect(UI.en.developer.graph("1,204", "2026")).toBe("1,204 contributions in 2026, day by day");
   });
 
   it("speaks Arabic in every Arabic string", () => {
@@ -17,7 +17,7 @@ describe("UI strings", () => {
       ar.nav.about,
       ar.nav.stack,
       ar.nav.projects,
-      ar.nav.github,
+      ar.nav.developer,
       ar.dockLabel,
       ar.skipToContent,
       ar.portraitAlt("مهند درويش"),
@@ -49,14 +49,7 @@ describe("UI strings", () => {
       ar.projects.details.previous,
       ar.projects.details.next,
       ar.projects.details.moreProjects,
-      ar.github.loading,
-      ar.github.unavailable,
-      ar.github.retry,
-      ar.github.contributions("١٢"),
-      ar.github.sample,
-      ar.github.onDate(3, "2026-01-01"),
-      ar.github.serviceError(502),
-      ar.github.unreachable,
+      ...Object.values(ar.developer).map((s) => (typeof s === "function" ? (s as (a: never, b: never) => string)(1 as never, "2026" as never) : s)),
     ];
     for (const s of strings) expect(s).toMatch(ARABIC);
     expect(ar.nav).not.toEqual(UI.en.nav);
