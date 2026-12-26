@@ -216,8 +216,14 @@ export function Deck({
         items={slides.map((s) => ({ id: s.id, label: s.nav }))}
         current={index}
         onGo={(i, e) => {
-          if (!stepped) return;
           e.preventDefault();
+          if (!stepped) {
+            // Touch layout: the sections stack and scroll natively. Scroll to the section ourselves
+            // instead of following the dock link's `#id`, so no section hash reaches the URL.
+            const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            slideEls.current[i]?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+            return;
+          }
           goTo(i);
         }}
       />

@@ -17,16 +17,16 @@ test("the Arabic route is an Arabic document with Arabic content, and English st
   expect(en).toContain("Mohand&#x27;s Portfolio");
 });
 
-test("on /ar the site boots in Arabic: RTL, Lemonada, Arabic dock, and a way back to English", async ({ page }) => {
+test("on /ar the site boots in Arabic: RTL, IBM Plex Sans Arabic, Arabic dock, and a way back to English", async ({ page }) => {
   await page.goto("/ar");
   await expect(page).toHaveTitle("محفظة مهند درويش | مطوّر برمجيات");
   await expect(page.locator('[data-boot="done"]')).toHaveCount(1, { timeout: 40_000 });
 
   const wrapper = page.locator('[lang="ar"]');
   await expect(wrapper).toHaveAttribute("dir", "rtl");
-  // Lemonada reaches the titles: the deck's font stack names it first.
+  // IBM Plex Sans Arabic reaches the titles: the deck's font stack names it first.
   const family = await page.locator("h1").first().evaluate((el) => getComputedStyle(el).fontFamily);
-  expect(family).toContain("Lemonada");
+  expect(family).toContain("IBM Plex Sans Arabic");
 
   await expect(page.locator('nav a[aria-current="true"]')).toHaveAttribute("aria-label", "من أنا");
   await expect(page.getByRole("link", { name: "English" })).toHaveAttribute("href", "/");

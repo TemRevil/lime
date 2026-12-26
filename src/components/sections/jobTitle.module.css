@@ -24,6 +24,11 @@
   line-height: 1.5;
 }
 
+/* The Arabic glyphs sit low in their tall line box, so the paint stroke drops to sit on the word body. */
+[dir="rtl"] .role svg[data-brush] {
+  transform: translateY(0.12em);
+}
+
 /* Behind the loader the paint and the arrow are simply there; they start, from the first stroke, as it leaves. */
 .row[data-draw="false"] path {
   animation: none;

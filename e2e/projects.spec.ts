@@ -23,7 +23,9 @@ test("a project row opens its own page, and the way back returns to Projects", a
   expect((await title.textContent())?.trim().length).toBeGreaterThan(0);
 
   await page.getByRole("link", { name: /All projects/ }).first().click();
-  await expect(page).toHaveURL(/#projects$/);
+  // Back on the home page, on the Projects section — with no section hash left in the URL.
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator("#projects")).toHaveAttribute("data-active", "true", { timeout: 20_000 });
 });
 
 test("an unknown project slug shows the 404 page, never indexed", async ({ page }) => {

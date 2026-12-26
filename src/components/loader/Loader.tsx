@@ -9,7 +9,7 @@ const WORD_WIDTH = "min(60vw, 520px)";
 /**
  * The cover shown until the site is ready: "Loading" written by hand in Finger Paint, letter by letter. The writing is a CSS
  * animation, so it starts on the first paint, before any script. `leaving` fades it out.
- * In Arabic there are no hand-drawn glyphs to write with, so the word is typed in Lemonada instead.
+ * In Arabic there are no hand-drawn glyphs to write with, so the word is typed in IBM Plex Sans Arabic instead.
  */
 export function Loader({ leaving, locale = "en" }: { leaving: boolean; locale?: Locale }) {
   const t = UI[locale];

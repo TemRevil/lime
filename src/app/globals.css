@@ -57,12 +57,16 @@ body {
 
 /*
  * The Arabic route (`/ar`, see `app/ar/layout.tsx`): the one `<html>` is shared with English, so the Arabic
- * document is this wrapper — `lang="ar" dir="rtl"` on it, Lemonada in place of Inter Tight for everything
+ * document is this wrapper — `lang="ar" dir="rtl"` on it, IBM Plex Sans Arabic in place of Inter Tight for everything
  * inside. Latin falls back to Inter Tight, so tech names keep their original shapes.
  */
 .arLocale {
-  --font: var(--font-lemonada), var(--font-inter-tight), "Helvetica Neue", Arial, sans-serif;
+  --font: var(--font-ibm-plex-arabic), var(--font-inter-tight), "Helvetica Neue", Arial, sans-serif;
   font-family: var(--font);
+  /* IBM Plex Sans Arabic's own box is 1.5em tall (ascenders, dots and descenders), so the English 1.45
+     lets neighbouring lines touch. 1.7 gives the glyphs their air; elements with their own line-height
+     override this in their Arabic blocks. */
+  line-height: 1.7;
 }
 
 a {

@@ -62,8 +62,10 @@ export function useSectionNavigator(ids: readonly string[], locked = false): Sec
     gate.current.unlock();
   }, []);
 
+  // The section is never written into the URL (no `#about`/`#developer` while stepping), so steps
+  // add no history entries and Back leaves the page rather than walking the sections.
   const goTo = useCallback(
-    (i: number, writeHash = true) => {
+    (i: number) => {
       if (lockedRef.current || !Number.isInteger(i) || i < 0 || i >= count) return;
       if (i === indexRef.current || transitioningRef.current) return;
       commit(i);
@@ -73,9 +75,8 @@ export function useSectionNavigator(ids: readonly string[], locked = false): Sec
       clearTimeout(timer.current);
       // A transition that never reports back must not trap the visitor.
       timer.current = setTimeout(endTransition, TRANSITION_TIMEOUT_MS);
-      if (writeHash) window.history.pushState(null, "", `#${ids[i]}`);
     },
-    [count, ids, commit, endTransition],
+    [count, commit, endTransition],
   );
 
   const setActive = useCallback(
@@ -101,19 +102,24 @@ export function useSectionNavigator(ids: readonly string[], locked = false): Sec
     return () => mq.removeEventListener("change", apply);
   }, []);
 
-  // Open on the hash's section, with no transition.
+  // Open on the hash's section, with no transition, then take the hash back out of the URL: an
+  // incoming link (or the masthead's way back to Projects) still lands on its section, but the
+  // address bar ends clean, like every other navigation on this page.
   useEffect(() => {
     const i = ids.indexOf(window.location.hash.slice(1));
+    if (i < 0) return;
     if (i > 0) commit(i);
+    window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
   }, [ids, commit]);
 
-  // Back, Forward and edited hashes follow.
+  // Back, Forward and edited hashes follow — and are likewise stripped once followed.
   useEffect(() => {
     const onHash = () => {
       const i = ids.indexOf(window.location.hash.slice(1));
       if (i < 0) return;
-      if (steppedRef.current) goTo(i, false);
+      if (steppedRef.current) goTo(i);
       else setActive(i);
+      window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
     };
     window.addEventListener("hashchange", onHash);
     window.addEventListener("popstate", onHash);
