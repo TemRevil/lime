@@ -90,7 +90,7 @@ export const projectInputSchema = z
       .min(2, "Slug is too short")
       .max(100)
       .regex(SLUG_PATTERN, "Lowercase letters, numbers and single hyphens only"),
-    tagline: z.string().trim().min(1, "Add a one-line tagline").max(180),
+    tagline: z.string().trim().max(180),
     summary: z.string().trim().max(1000),
     description: z.string().max(20000),
     cover_url: z.string().trim().max(2048),
@@ -100,7 +100,7 @@ export const projectInputSchema = z
     solution_image: optionalUrl,
     mobile_screens: z.array(mobileScreen).max(MAX_MOBILE_SCREENS),
     category: z.enum(PROJECT_CATEGORIES),
-    tech: stringList.min(1, "Add at least one technology"),
+    tech: stringList,
     status: z.enum(PROJECT_STATUSES),
     live_url: optionalUrl,
     repo_url: optionalUrl,

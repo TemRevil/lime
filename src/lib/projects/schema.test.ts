@@ -40,11 +40,13 @@ describe("projectInputSchema", () => {
       expect(result.error.issues.map((i) => i.path[0])).toContain("cover_url");
     }
   });
-  it("rejects bad slugs, years, urls and empty tech", () => {
+  it("rejects bad slugs, years and urls", () => {
     expect(projectInputSchema.safeParse({ ...valid, slug: "Not A Slug" }).success).toBe(false);
     expect(projectInputSchema.safeParse({ ...valid, year: "26" }).success).toBe(false);
     expect(projectInputSchema.safeParse({ ...valid, live_url: "ftp://x" }).success).toBe(false);
-    expect(projectInputSchema.safeParse({ ...valid, tech: [] }).success).toBe(false);
+  });
+  it("takes a project with no tagline or tags yet, as the dashboard makes them", () => {
+    expect(projectInputSchema.safeParse({ ...valid, tagline: "", tech: [] }).success).toBe(true);
   });
   it("caps the gallery at its shared limit", () => {
     const gallery = Array.from({ length: MAX_GALLERY_IMAGES + 1 }, (_, i) => ({

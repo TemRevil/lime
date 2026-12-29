@@ -82,7 +82,9 @@ Bookings & clients: `list_bookings`, `list_clients` (everyone grouped by
 email, with counts and next visit), `get_booking`, `confirm_booking`,
 `cancel_booking`, `set_booking_status`.
 
-Tags: `list_tags`, `create_tag`, `update_tag`, `delete_tag` (confirm).
+Tags: `list_tags`, `create_tag`, `update_tag`, `delete_tag` (confirm). Tags
+are the tech stack projects pick from: renaming or removing one also changes
+the projects that use it.
 
 Calendar: `get_availability`, `set_availability` (partial — merges over the
 saved hours), `set_day_off`.

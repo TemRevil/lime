@@ -548,7 +548,7 @@ export function createMcpServer(): McpServer {
 
   // ---- Tags ---------------------------------------------------------------
 
-  tool("list_tags", "List tags (name + hex color), in display order.", undefined, readOnly, async () => {
+  tool("list_tags", "List tags (name + hex color), in display order. They are the tech stack projects pick from: a project's `tech` holds their names.", undefined, readOnly, async () => {
     return { tags: await getAllTags() };
   });
 
@@ -578,7 +578,7 @@ export function createMcpServer(): McpServer {
     return { tag: row };
   });
 
-  tool("update_tag", "Rename/recolour a tag, identified by id or current name.", {
+  tool("update_tag", "Rename/recolour a tag, identified by id or current name. A new name also replaces the old one in every project's `tech`.", {
     id: z.string().optional(),
     current_name: z.string().optional(),
     ...tagInput,
@@ -590,7 +590,7 @@ export function createMcpServer(): McpServer {
     return { tag: row };
   });
 
-  tool("delete_tag", "Remove a tag by id or name. Requires confirm:true.", {
+  tool("delete_tag", "Remove a tag by id or name, and take it out of every project's `tech`. Requires confirm:true.", {
     id: z.string().optional(),
     name: z.string().optional(),
     confirm: z.literal(true),

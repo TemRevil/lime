@@ -23,6 +23,7 @@
   ],
   "scripts": {
     "dev": "next dev",
+    "dev:local": "node scripts/local.ts",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
@@ -33,6 +34,7 @@
   "dependencies": {
     "@lucasmarkes/hairline": "^0.5.1",
     "@modelcontextprotocol/sdk": "^1.32.3",
+    "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
     "next": "16.5.0",
     "react": "19.3.1",

@@ -1,0 +1,1612 @@
+/* The dashboard's sections: one head, one table, one window. Colours and fonts are the site's own (globals.css). */
+
+/* ---------- the page beside the aside ---------- */
+.main {
+  --gap: clamp(12px, 1.6vw, 24px); /* the aside's own */
+  min-height: 100dvh;
+  padding: calc(var(--gap) + 14px) clamp(20px, 3vw, 44px) 56px;
+  /* Room for the panel and for the nub that grows out of it. */
+  padding-left: calc(var(--gap) + 260px + 48px);
+  transition: padding-left 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:global(aside[data-open="false"]) ~ .main {
+  padding-left: calc(var(--gap) + 72px + 48px);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 48px;
+  margin-bottom: 28px;
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0;
+  font-size: clamp(30px, 3.4vw, 42px);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+}
+
+.titleIcon {
+  display: grid;
+}
+
+.titleIcon svg {
+  width: 0.8em;
+  height: 0.8em;
+}
+
+.titleName {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.headActions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+/* ---------- buttons ---------- */
+.primary,
+.secondary,
+.danger {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 22px;
+  border: 1.5px solid var(--ink);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease;
+}
+
+.primary svg {
+  width: 18px;
+  height: 18px;
+  margin-inline-start: -4px;
+}
+
+.primary {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.primary:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--ink);
+}
+
+.secondary {
+  border-color: color-mix(in srgb, var(--ink) 30%, var(--bg));
+}
+
+.secondary:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+
+.danger {
+  --red: #8f1d14;
+  border-color: var(--red);
+  background: var(--red);
+  color: #fff;
+}
+
+.danger:hover:not(:disabled) {
+  background: #6f150e;
+}
+
+.primary:disabled,
+.secondary:disabled,
+.danger:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.iconButton,
+.backButton {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.backButton {
+  margin-inline-start: -10px;
+}
+
+.iconButton:hover,
+.backButton:hover {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+.iconButton svg {
+  width: 20px;
+  height: 20px;
+}
+
+.textLink,
+.textButton {
+  justify-self: start;
+  padding: 10px 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--ink) 35%, transparent);
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.textLink:hover,
+.textButton:hover {
+  text-decoration-color: var(--ink);
+}
+
+/* ---------- the table ---------- */
+.panel {
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: color-mix(in srgb, #fff 42%, var(--bg));
+  overflow: hidden;
+  /* The open or folded aside changes its width as much as the screen does, so the table answers to this, not the screen. */
+  container: panel / inline-size;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+.table th,
+.table td {
+  padding: 0 14px;
+  text-align: start;
+  vertical-align: middle;
+}
+
+.table th:first-child {
+  padding-inline-start: 22px;
+}
+
+.table thead th {
+  height: 48px;
+  color: var(--ink-soft);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.table tbody tr {
+  border-top: 1px solid var(--line);
+  transition: background-color 0.2s ease;
+}
+
+.table tbody tr:hover {
+  background: color-mix(in srgb, #fff 45%, transparent);
+}
+
+.table tbody th,
+.table tbody td {
+  height: 76px;
+  font-weight: 500;
+}
+
+.table .number {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.table .actionsCell {
+  width: 96px;
+  padding-inline-end: 20px;
+  text-align: end;
+}
+
+.actionsCell .iconButton {
+  margin-inline-start: auto;
+}
+
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.identity .name {
+  font-weight: 650;
+}
+
+.name {
+  overflow-wrap: break-word;
+}
+
+a.name {
+  text-decoration: none;
+}
+
+a.name:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+
+.soft {
+  color: var(--ink-soft);
+}
+
+.thumb {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  flex: none;
+  place-items: center;
+  width: 68px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ink) 7%, var(--bg));
+  color: color-mix(in srgb, var(--ink) 45%, var(--bg));
+}
+
+/* Its page is on the way. */
+[data-going] .thumb {
+  animation: breathe 0.7s ease-in-out infinite alternate;
+}
+
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.badge {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--ink) 9%, var(--bg));
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 10px 0;
+  list-style: none;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px 0 7px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.tag:not(:has(.mark)) {
+  padding: 0 10px;
+}
+
+.mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.mark[data-large] {
+  width: 40px;
+  height: 40px;
+  padding: 7px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ink) 6%, var(--bg));
+  font-size: 17px;
+}
+
+.mark img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.people {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.faces {
+  display: flex;
+}
+
+.faces .avatar + .avatar {
+  margin-inline-start: -8px;
+}
+
+.avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  overflow: hidden;
+  border: 2px solid #f4f5ee;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.avatar[data-large] {
+  width: 44px;
+  height: 44px;
+  font-size: 14px;
+}
+
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top; /* a tall photo has the face at the top */
+}
+
+/* ---------- a row's menu: the button itself, grown ---------- */
+.menu {
+  --move: 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+  position: fixed;
+  inset: auto;
+  /* At rest it is its button: same place, same size, same dots. RowMenu.tsx pins it to the button's corner. */
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  overflow: clip;
+  border: 1px solid transparent;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--ink) 8%, #f4f5ee);
+  color: var(--ink);
+  pointer-events: none;
+  /* `display` and `overlay` keep it on top until it has shrunk back. */
+  transition: width var(--move), height var(--move), border-radius var(--move), background-color var(--move), border-color var(--move),
+    box-shadow var(--move), overlay 0.28s allow-discrete, display 0.28s allow-discrete;
+}
+
+.menu:popover-open {
+  --move: 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  width: 224px;
+  height: var(--height, 44px);
+  border-color: var(--line);
+  border-radius: 18px;
+  background: #f8f9f3;
+  box-shadow: 0 14px 36px color-mix(in srgb, var(--ink) 16%, transparent);
+  pointer-events: auto;
+}
+
+.menuDots {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  transition: opacity 0.16s ease 0.12s;
+}
+
+.menuDots svg {
+  width: 20px;
+  height: 20px;
+}
+
+.menu:popover-open .menuDots {
+  opacity: 0;
+  transition-delay: 0s;
+}
+
+.menuList {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 222px;
+  padding: 6px;
+  pointer-events: none;
+}
+
+.menu[data-up] :is(.menuDots, .menuList) {
+  top: auto;
+  bottom: 0;
+}
+
+.menu[data-up] .menuDots {
+  bottom: -1px;
+}
+
+/* The first entry opens under the pointer: it takes no press until a double click is over. */
+.menu:popover-open .menuList {
+  pointer-events: auto;
+  transition: pointer-events 0s 0.25s allow-discrete;
+}
+
+.menu .menuItem {
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.menu:popover-open .menuItem {
+  opacity: 1;
+  transition: opacity 0.3s ease calc(0.08s + var(--i) * 0.035s);
+}
+
+@starting-style {
+  .menu:popover-open {
+    width: 44px;
+    height: 44px;
+    border-color: transparent;
+    border-radius: 22px;
+    background: color-mix(in srgb, var(--ink) 8%, #f4f5ee);
+    box-shadow: 0 0 0 transparent;
+  }
+
+  .menu:popover-open .menuDots {
+    opacity: 1;
+  }
+
+  .menu:popover-open .menuList {
+    pointer-events: none;
+  }
+
+  .menu:popover-open .menuItem {
+    opacity: 0;
+  }
+}
+
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.menuItem:hover,
+.menuItem:focus-visible {
+  outline: none;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+.menuItem[data-danger] {
+  color: #8f1d14;
+}
+
+.menuItem[aria-disabled] {
+  color: var(--ink-soft);
+  cursor: default;
+}
+
+.menuIcon {
+  display: grid;
+  flex: none;
+}
+
+.menuIcon svg {
+  width: 19px;
+  height: 19px;
+}
+
+.why {
+  display: block;
+  font-size: 12.5px;
+}
+
+/* ---------- nothing to show, and loading ---------- */
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: clamp(48px, 11vh, 110px) 24px;
+  border: 1.5px dashed color-mix(in srgb, var(--ink) 22%, var(--bg));
+  border-radius: 24px;
+  text-align: center;
+}
+
+.emptyIcon svg {
+  width: 34px;
+  height: 34px;
+}
+
+.emptyTitle {
+  margin: 0;
+  font-size: 21px;
+  letter-spacing: -0.02em;
+}
+
+.emptyText {
+  max-width: 44ch;
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+.empty .primary {
+  margin-top: 14px;
+}
+
+.skeletonRow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 76px;
+  padding: 0 22px;
+}
+
+.skeletonRow + .skeletonRow {
+  border-top: 1px solid var(--line);
+}
+
+.skeleton {
+  height: 16px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ink) 8%, var(--bg));
+  animation: breathe 1.8s ease-in-out infinite alternate;
+}
+
+@keyframes breathe {
+  to {
+    opacity: 0.45;
+  }
+}
+
+/* ---------- Settings: a card for each part ---------- */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
+  gap: 16px;
+}
+
+.card {
+  display: grid;
+  gap: 6px;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: color-mix(in srgb, #fff 42%, var(--bg));
+  text-decoration: none;
+  transition: border-color 0.25s ease, background-color 0.25s ease;
+}
+
+.card:hover {
+  border-color: color-mix(in srgb, var(--ink) 45%, var(--bg));
+  background: color-mix(in srgb, #fff 62%, var(--bg));
+}
+
+.cardIcon {
+  margin-bottom: 18px;
+}
+
+.cardIcon svg {
+  width: 28px;
+  height: 28px;
+}
+
+.cardTitle {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.cardText {
+  color: var(--ink-soft);
+  font-size: 15px;
+}
+
+/* ---------- one project ---------- */
+.sectionBar {
+  display: flex;
+  gap: 4px;
+  width: fit-content;
+  margin-bottom: 20px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+}
+
+.sectionTab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px 0 14px;
+  border: 0;
+  border-radius: 99px;
+  background: none;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+.sectionTab svg {
+  width: 19px;
+  height: 19px;
+}
+
+.sectionTab:hover {
+  color: var(--ink);
+}
+
+.sectionTab[aria-selected="true"] {
+  background: var(--accent);
+  color: var(--ink);
+}
+
+.count {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.record {
+  container: record / inline-size;
+}
+
+.overview {
+  display: grid;
+  grid-template: auto 1fr / minmax(0, 1fr) 300px;
+  align-items: start;
+  gap: 24px;
+}
+
+.cover {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr); /* a tall picture is cut to the frame, not the frame's row stretched to it */
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--ink) 7%, var(--bg));
+  color: color-mix(in srgb, var(--ink) 45%, var(--bg));
+}
+
+.cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cover svg {
+  width: 44px;
+  height: 44px;
+}
+
+.facts {
+  display: grid;
+  grid-area: 1 / 2 / span 2;
+  padding: 4px 22px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: color-mix(in srgb, #fff 42%, var(--bg));
+}
+
+.fact {
+  display: grid;
+  gap: 10px;
+  padding: 18px 0;
+}
+
+.fact + .fact {
+  border-top: 1px solid var(--line);
+}
+
+.factTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.factTitle svg {
+  width: 18px;
+  height: 18px;
+}
+
+.fact p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.factList {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.factList li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.fact .tags {
+  padding: 0;
+}
+
+.outLink {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 550;
+  text-decoration-color: color-mix(in srgb, var(--ink) 35%, transparent);
+  text-underline-offset: 4px;
+}
+
+.outLink:hover {
+  text-decoration-color: var(--ink);
+}
+
+.about {
+  /* What the public page's prose takes from its own page. */
+  --surface2: color-mix(in srgb, #fff 42%, var(--bg));
+  --text2: var(--ink-soft);
+  --accent-deep: color-mix(in srgb, var(--accent) 42%, var(--ink));
+  min-width: 0;
+  padding: 4px 4px 0;
+}
+
+.aboutTitle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.aboutTitle svg {
+  width: 21px;
+  height: 21px;
+}
+
+.shots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shot {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--ink) 6%, var(--bg));
+  color: var(--ink);
+  font: inherit;
+  cursor: zoom-in;
+  transition: border-color 0.25s ease;
+}
+
+.shot:hover {
+  border-color: var(--ink);
+}
+
+.shot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.shot .badge {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  background: var(--accent);
+}
+
+@container record (max-width: 760px) {
+  .overview {
+    grid-template: none / minmax(0, 1fr);
+  }
+
+  .facts {
+    grid-area: auto;
+  }
+}
+
+/* ---------- windows ---------- */
+:global(html):has(.dialog[open]) {
+  overflow: hidden;
+}
+
+.dialog {
+  width: min(480px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 28px;
+  background: #f4f5ec;
+  color: var(--ink);
+  box-shadow: 0 30px 80px color-mix(in srgb, var(--ink) 26%, transparent);
+}
+
+.dialog[data-size="large"] {
+  width: min(860px, calc(100vw - 24px));
+}
+
+.dialog::backdrop {
+  background: color-mix(in srgb, var(--ink) 38%, transparent);
+  backdrop-filter: blur(5px);
+}
+
+.dialog[open],
+.dialog[open]::backdrop {
+  animation: appear 0.35s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+.dialogBody {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 24px);
+}
+
+.dialogHead {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 16px 12px 28px;
+}
+
+.dialogTitle {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 750;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.dialogText {
+  margin: 0;
+  padding: 0 28px 14px;
+}
+
+.dialogText + .error {
+  padding: 0 28px;
+}
+
+.dialogFoot {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 16px 28px 24px;
+}
+
+.footNote {
+  margin: 0 auto 0 0;
+  font-size: 15px;
+}
+
+.dialogFoot > .error {
+  flex: 1 1 200px;
+}
+
+/* ---------- fields ---------- */
+.form {
+  display: grid;
+  gap: 18px;
+  padding: 4px 28px 0;
+  overflow-y: auto;
+}
+
+.form .dialogFoot {
+  margin: 0 -28px;
+  padding-top: 0;
+}
+
+.field {
+  display: grid;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.input {
+  width: 100%;
+  min-height: 48px;
+  padding: 11px 15px;
+  border: 1.5px solid color-mix(in srgb, var(--ink) 45%, var(--bg));
+  border-radius: 14px;
+  background: color-mix(in srgb, #fff 65%, transparent);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px; /* smaller, and a phone zooms in on the field */
+  font-weight: 500;
+  line-height: 1.5;
+  transition: border-color 0.2s ease;
+}
+
+.input::placeholder {
+  color: var(--ink-soft);
+  font-weight: 400;
+}
+
+textarea.input {
+  resize: vertical;
+}
+
+.input:hover {
+  border-color: var(--ink);
+}
+
+.input:focus-visible {
+  border-color: var(--ink);
+  outline: 3px solid var(--accent);
+  outline-offset: 0;
+}
+
+.field[data-issue] .input {
+  border-color: #8f1d14;
+}
+
+.error {
+  margin: 0;
+  color: #8f1d14;
+  font-size: 14.5px;
+  font-weight: 500;
+}
+
+.error:empty {
+  display: none;
+}
+
+.hint,
+.note {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.single {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.singlePreview {
+  width: 56px;
+  height: 56px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--ink) 6%, var(--bg));
+}
+
+.singlePreview img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.fileButton {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px 0 14px;
+  border: 1.5px solid color-mix(in srgb, var(--ink) 30%, var(--bg));
+  border-radius: 99px;
+  font-size: 14.5px;
+  cursor: pointer;
+}
+
+.fileButton:hover {
+  border-color: var(--ink);
+}
+
+.fileButton svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* The real input covers its button: it takes the click, the drop and the keyboard. */
+.fileButton input,
+.dropzone input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.fileButton:has(:focus-visible),
+.dropzone:has(:focus-visible),
+.option:has(:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.picker {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+  gap: 8px;
+}
+
+.option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px 12px;
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.option:hover {
+  border-color: color-mix(in srgb, var(--ink) 45%, var(--bg));
+}
+
+.option input {
+  position: absolute;
+  opacity: 0;
+}
+
+.option:has(:checked) {
+  border-color: var(--ink);
+  background: var(--accent);
+}
+
+.optionLabel {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tick {
+  display: grid;
+  visibility: hidden;
+}
+
+.tick svg {
+  width: 18px;
+  height: 18px;
+}
+
+.option:has(:checked) .tick {
+  visibility: visible;
+}
+
+.switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin-inline-end: auto;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.switch input {
+  position: absolute;
+  opacity: 0;
+}
+
+.track {
+  width: 44px;
+  height: 26px;
+  border: 1.5px solid color-mix(in srgb, var(--ink) 50%, var(--bg));
+  border-radius: 99px;
+  transition: background-color 0.25s ease, border-color 0.25s ease;
+}
+
+.track::before {
+  content: "";
+  display: block;
+  width: 17px;
+  height: 17px;
+  margin: 3px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ink) 60%, var(--bg));
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease;
+}
+
+.switch :checked + .track {
+  border-color: var(--ink);
+  background: var(--accent);
+}
+
+.switch :checked + .track::before {
+  background: var(--ink);
+  transform: translateX(18px);
+}
+
+.switch :focus-visible + .track {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* ---------- adding a project, step by step ---------- */
+.steps {
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / 208px minmax(0, 1fr);
+  height: min(560px, calc(100dvh - 110px));
+}
+
+.stepList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 6px 8px 0 16px;
+  list-style: none;
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 550;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.step:hover {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+
+.step[data-done] {
+  color: var(--ink);
+}
+
+.step[aria-current] {
+  background: var(--accent);
+  color: var(--ink);
+}
+
+.stepIcon {
+  display: grid;
+}
+
+.stepIcon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.stepPanel {
+  padding: 8px 28px 16px 20px;
+  overflow-y: auto;
+}
+
+.stepTitle {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.stepLead {
+  margin: 4px 0 20px;
+  color: var(--ink-soft);
+  font-size: 15px;
+}
+
+.stepFields {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 4px;
+  border: 0;
+}
+
+.steps .dialogFoot {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--line);
+  padding: 14px 28px 18px;
+}
+
+.dropzone {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 24px;
+  border: 1.5px dashed color-mix(in srgb, var(--ink) 40%, var(--bg));
+  border-radius: 18px;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.dropzone input {
+  height: 100%;
+}
+
+.dropzone:hover,
+.dropzone[data-over] {
+  border-color: var(--ink);
+  background: color-mix(in srgb, var(--accent) 26%, transparent);
+}
+
+.dropIcon {
+  margin-bottom: 4px;
+}
+
+.images {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.image {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--ink) 6%, var(--bg));
+}
+
+.image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.image .badge,
+.imageButton {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+}
+
+.image .badge {
+  background: var(--accent);
+}
+
+.imageButton,
+.imageRemove {
+  border: 0;
+  background: #f4f5ec;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.imageButton {
+  min-height: 30px;
+  padding: 0 11px;
+  border-radius: 99px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.imageRemove {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.imageRemove svg {
+  width: 16px;
+  height: 16px;
+}
+
+.imageButton:hover,
+.imageRemove:hover {
+  background: var(--accent);
+}
+
+/* ---------- a table without the room for its columns: each row stands on its own ---------- */
+@container panel (max-width: 720px) {
+  .table,
+  .table tbody {
+    display: block;
+  }
+
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 2px 12px;
+    padding: 12px 8px 14px 16px;
+  }
+
+  .table tbody tr:first-child {
+    border-top: 0;
+  }
+
+  .table tbody th,
+  .table tbody th:first-child,
+  .table tbody td {
+    height: auto;
+    padding: 0;
+    text-align: start;
+  }
+
+  .table tbody .number {
+    text-align: start;
+  }
+
+  .table .actionsCell {
+    grid-area: 1 / 2;
+    width: auto;
+    padding: 0;
+  }
+
+  .table[data-table="projects"] td[data-label] {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: 104px minmax(0, 1fr);
+    align-items: center;
+    min-height: 40px;
+  }
+
+  .table[data-table="projects"] td[data-label]::before {
+    content: attr(data-label);
+    color: var(--ink-soft);
+    font-size: 14px;
+  }
+
+  /* How many projects use it goes under the name, past its 44px mark. */
+  .table[data-table="items"] tbody td:nth-child(2) {
+    grid-column: 1;
+    padding-inline-start: 58px;
+    font-size: 14px;
+  }
+
+  .tags {
+    padding: 4px 0;
+  }
+}
+
+/* ---------- phones: the aside is a bar along the bottom ---------- */
+@media (max-width: 760px) {
+  .main,
+  :global(aside[data-open="false"]) ~ .main {
+    padding: 22px 16px calc(var(--gap) + 68px + 28px + env(safe-area-inset-bottom));
+  }
+
+  .head {
+    margin-bottom: 18px;
+  }
+
+  .head .primary {
+    padding: 0 18px;
+  }
+
+  /* A project's own name gets a line to itself, under what can be done with it. */
+  .head:has(.titleName) {
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+
+  .title:has(.titleName) {
+    flex: 1 0 100%;
+    order: 1;
+  }
+
+  .title:has(.titleName) .titleIcon {
+    display: none;
+  }
+
+  /* The title beside it already says what is added. */
+  .rest,
+  .stepLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .dialogHead {
+    padding: 14px 10px 8px 20px;
+  }
+
+  .dialogText {
+    padding: 0 20px 6px;
+  }
+
+  .dialogFoot,
+  .steps .dialogFoot {
+    padding: 14px 20px 18px;
+  }
+
+  .form {
+    padding: 4px 20px 0;
+  }
+
+  .form .dialogFoot {
+    margin: 0 -20px;
+  }
+
+  /* The steps become a row of icons; the title under them names the current one. */
+  .steps {
+    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+    height: calc(100dvh - 90px);
+  }
+
+  .stepList {
+    flex-direction: row;
+    justify-content: space-between;
+    padding: 2px 16px 12px;
+  }
+
+  .step {
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 12px;
+  }
+
+  .stepPanel {
+    padding: 4px 20px 16px;
+  }
+
+  .switch {
+    flex: 1 0 100%;
+  }
+
+  .dialogFoot button {
+    flex: 1 1 auto;
+    padding: 0 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .main,
+  .track::before,
+  .menu,
+  .menu * {
+    transition: none !important;
+  }
+
+  .skeleton,
+  [data-going] .thumb,
+  .dialog[open],
+  .dialog[open]::backdrop {
+    animation: none;
+  }
+}

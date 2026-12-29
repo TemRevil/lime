@@ -104,26 +104,27 @@ button {
 }
 
 /* ---------- shared-element morphs (React's <ViewTransition>) ----------
-   A project card's cover and its page carry one view-transition name, so the
-   browser morphs one into the other. These pseudo-elements only exist in the
+   A project's cover in a list and on its page carry one view-transition name
+   and `share="morph"`, on the site and in the dashboard, so the browser morphs
+   one into the other. These pseudo-elements only exist in the
    top layer, which is why the rules are global, not in a CSS module. */
 
 ::view-transition {
   pointer-events: none;
 }
 
-::view-transition-group(project-cover) {
+::view-transition-group(.morph) {
   animation-duration: 420ms;
   animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
-::view-transition-old(project-cover),
-::view-transition-new(project-cover) {
+::view-transition-old(.morph),
+::view-transition-new(.morph) {
   animation-duration: 420ms;
 }
 
 /* Softens the pixel-level interpolation between two different pictures. */
-::view-transition-image-pair(project-cover) {
+::view-transition-image-pair(.morph) {
   animation-name: via-blur;
 }
 

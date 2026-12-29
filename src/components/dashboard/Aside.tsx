@@ -1,11 +1,14 @@
 "use client";
 
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { signOut } from "@/app/dashboard/actions";
 import { DROP, dropTarget, type Box } from "@/lib/drop";
 import { glassOutline } from "@/lib/glass";
 import { INTENT, intent } from "@/lib/intent";
 import { springStep } from "@/lib/glow";
-import { icons } from "./AsideIcons";
+import { icons } from "./icons";
 import styles from "./aside.module.css";
 
 const SETTLED = { dist: 0.05, speed: 0.5 };
@@ -15,11 +18,9 @@ const PIN = 1.4; // how long the nub stays in view after a press, s
 const SMOOTH = 24; // how far the liquid neck reaches where the nub meets the panel, px
 
 const NAV = [
-  { id: "sections", label: "Sections", icon: icons.sections },
-  { id: "projects", label: "Projects", icon: icons.projects },
-  { id: "tags", label: "Tags", icon: icons.tags },
-  { id: "calendar", label: "Calendar", icon: icons.calendar },
-  { id: "settings", label: "Settings", icon: icons.settings },
+  { href: "/dashboard/projects", label: "Projects", icon: icons.projects },
+  { href: "/dashboard/calendar", label: "Calendar", icon: icons.calendar },
+  { href: "/dashboard/settings", label: "Settings", icon: icons.settings },
 ] as const;
 
 const toPoints = (pts: [number, number][]) => pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
@@ -30,10 +31,11 @@ const toPoints = (pts: [number, number][]) => pts.map(([x, y]) => `${x.toFixed(1
  * (`lib/intent.ts`: closing in on the frame, heading for or resting near the edge), then meets the pointer and is held a
  * moment after. The nub is also the fold button: it folds the panel to an icon rail and opens it again. The shape is one polygon from
  * `lib/glass.ts`, used as the glass's clip-path and as the rim and shadow outlines, so all three follow it exactly.
+ * On a phone it is a bar along the bottom instead, always open, with no nub.
  */
 export function Aside() {
   const [open, setOpen] = useState(true);
-  const [current, setCurrent] = useState<(typeof NAV)[number]["id"]>("sections");
+  const pathname = usePathname();
   const panel = useRef<HTMLElement>(null);
   const glass = useRef<HTMLDivElement>(null);
   const handle = useRef<HTMLButtonElement>(null);
@@ -48,6 +50,9 @@ export function Aside() {
     // Touch has no hover to read and reduced motion asks for no choreography: there the nub is simply always shown.
     const always =
       window.matchMedia("(prefers-reduced-motion: reduce)").matches || window.matchMedia("(hover: none)").matches;
+
+    // On a phone the panel is a bar along the bottom with nothing to fold: no nub.
+    const bar = window.matchMedia("(max-width: 760px)");
 
     let pointer: { x: number; y: number } | null = null;
     let vel = { x: 0, y: 0 }; // smoothed pointer velocity, px/s
@@ -74,7 +79,7 @@ export function Aside() {
       // The nub grows out of the panel: its centre travels from inside the edge to its place, its radius from 0 to full.
       const inside = w - DROP.radius;
       const cx = inside + (at.x + offX - inside) * a;
-      const blob = a > 0.02 ? { x: cx, y: at.y + offY, r: DROP.radius * a } : null;
+      const blob = a > 0.02 && !bar.matches ? { x: cx, y: at.y + offY, r: DROP.radius * a } : null;
       const pts = glassOutline(w, h, RADIUS, blob, SMOOTH);
       glassEl.style.clipPath = `polygon(${pts.map(([x, y]) => `${x.toFixed(1)}px ${y.toFixed(1)}px`).join(",")})`;
       const attr = toPoints(pts);
@@ -217,23 +222,24 @@ export function Aside() {
       <div className={styles.content}>
         <nav aria-label="Dashboard sections" className={styles.nav}>
           {NAV.map((n) => (
-            <button
-              key={n.id}
-              type="button"
+            <Link
+              key={n.href}
+              href={n.href}
               className={styles.item}
               aria-label={n.label}
-              aria-current={current === n.id ? "page" : undefined}
-              onClick={() => setCurrent(n.id)}
+              aria-current={pathname === n.href || pathname.startsWith(`${n.href}/`) ? "page" : undefined}
             >
               <span className={styles.icon}>{n.icon}</span>
               <span className={styles.label}>{n.label}</span>
-            </button>
+            </Link>
           ))}
         </nav>
-        <button type="button" className={`${styles.item} ${styles.logout}`} aria-label="Log out">
-          <span className={styles.icon}>{icons.logout}</span>
-          <span className={styles.label}>Log out</span>
-        </button>
+        <form action={signOut} className={styles.logout}>
+          <button type="submit" className={styles.item} aria-label="Log out">
+            <span className={styles.icon}>{icons.logout}</span>
+            <span className={styles.label}>Log out</span>
+          </button>
+        </form>
       </div>
       <button
         ref={handle}

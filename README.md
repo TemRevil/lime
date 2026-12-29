@@ -55,6 +55,7 @@ npm install
 npx supabase start                 # local database, seeded with sample rows
 cp .env.example .env.local         # then paste the publishable key from `npx supabase status`
 npm run dev                        # http://localhost:3000
+npm run dev:local                  # http://localhost:3002 on the local database, with a dashboard login (see .env.example)
 ```
 
 Stop the database with `npx supabase stop`.
