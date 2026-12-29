@@ -63,10 +63,8 @@ body {
 .arLocale {
   --font: var(--font-ibm-plex-arabic), var(--font-inter-tight), "Helvetica Neue", Arial, sans-serif;
   font-family: var(--font);
-  /* IBM Plex Sans Arabic's own box is 1.5em tall (ascenders, dots and descenders), so the English 1.45
-     lets neighbouring lines touch. 1.7 gives the glyphs their air; elements with their own line-height
-     override this in their Arabic blocks. */
-  line-height: 1.7;
+  /* Sizes and line-heights stay exactly the English ones (body inherits 1.45): Arabic differs only in
+     face, no letter-spacing and no uppercase transforms (see the per-module Arabic blocks). */
 }
 
 a {
