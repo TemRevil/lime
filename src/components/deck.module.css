@@ -467,15 +467,17 @@
 /* ---------- Arabic (`/ar`) ----------
    Letter-spacing must go: it breaks the joins between Arabic letters. Uppercase transforms are meaningless
    in Arabic and are dropped with it. The title's tight 0.84 line-height and synthetic 800 weight are cut
-   down for Lemonada's taller glyphs (its heaviest cut is 700). */
+   down for IBM Plex Sans Arabic (its box is 1.5em tall, its heaviest cut is 700): 1.3 keeps the two name
+   lines from touching. Small labels step up a size, as the Arabic glyphs read smaller at the same px. */
 .deck[data-locale="ar"] .title {
   font-weight: 700;
-  line-height: 1.15;
+  line-height: 1.3;
   letter-spacing: normal;
 }
 
 .deck[data-locale="ar"] .label,
 .deck[data-locale="ar"] .portraitStub {
+  font-size: 13px;
   letter-spacing: normal;
   text-transform: none;
 }

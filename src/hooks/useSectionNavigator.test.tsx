@@ -92,25 +92,29 @@ describe("useSectionNavigator", () => {
     expect(result.current.transitioning).toBe(false);
   });
 
-  it("opens the section named in the hash with no transition", () => {
+  it("opens the section named in the hash with no transition, then strips the hash from the URL", () => {
     stubMedia(true);
     window.history.replaceState(null, "", "/#projects");
     const { result } = renderHook(() => useSectionNavigator(ids));
     expect(result.current.index).toBe(2);
     expect(result.current.transitioning).toBe(false);
+    expect(window.location.hash).toBe("");
+    expect(window.location.pathname).toBe("/");
   });
 
-  it("writes the hash on a step and follows it when it changes", () => {
+  it("never writes a section hash on a step, but still follows one that arrives", () => {
     stubMedia(true);
     const { result } = renderHook(() => useSectionNavigator(ids));
     act(() => result.current.goTo(3));
-    expect(window.location.hash).toBe("#developer");
+    expect(window.location.hash).toBe("");
+    expect(window.location.pathname).toBe("/");
     act(() => result.current.endTransition());
     act(() => {
       window.history.replaceState(null, "", "/#stack");
       window.dispatchEvent(new HashChangeEvent("hashchange"));
     });
     expect(result.current.index).toBe(1);
+    expect(window.location.hash).toBe("");
   });
 
   it("moves with arrow keys, Home and End", () => {

@@ -1256,15 +1256,21 @@
 
 /* ---------- Arabic ----------
    No letter-spacing (it breaks joined letters), no uppercase transforms,
-   looser title lines for Lemonada's tall glyphs. */
+   looser title lines for IBM Plex Sans Arabic's 1.5em box, and the small
+   mono labels a step up, in the page font (a mono stack has no Arabic). */
 
 .page[data-locale="ar"] .mono,
 .page[data-locale="ar"] .barCount,
 .page[data-locale="ar"] .reelCount,
 .page[data-locale="ar"] .lbCount,
 .page[data-locale="ar"] .nextMeta {
+  font-size: 13px;
   letter-spacing: normal;
   text-transform: none;
+}
+
+.page[data-locale="ar"] .mono {
+  font-family: var(--font);
 }
 
 .page[data-locale="ar"] .prose h1,
@@ -1275,13 +1281,13 @@
 .page[data-locale="ar"] .prose h6,
 .page[data-locale="ar"] .techMarkText {
   letter-spacing: normal;
-  line-height: 1.3;
+  line-height: 1.45;
 }
 
 .page[data-locale="ar"] .title {
   font-size: clamp(38px, 6.4vw, 92px);
   font-weight: 700;
-  line-height: 1.3;
+  line-height: 1.45;
   letter-spacing: normal;
 }
 
@@ -1294,13 +1300,13 @@
 .page[data-locale="ar"] .nextTitle {
   font-size: clamp(1.7rem, 3.4vw, 2.8rem);
   font-weight: 700;
-  line-height: 1.3;
+  line-height: 1.45;
   letter-spacing: normal;
 }
 
 .page[data-locale="ar"] .chLabel h2 {
   letter-spacing: normal;
-  line-height: 1.3;
+  line-height: 1.45;
 }
 
 .page[data-locale="ar"] .bigText {

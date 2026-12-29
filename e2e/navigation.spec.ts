@@ -38,11 +38,12 @@ test("stepping down on the last section does nothing and input stays usable", as
   await expect(current(page)).toHaveAttribute("aria-label", "Projects");
 });
 
-test("a hash opens that section directly", async ({ page }) => {
+test("a hash opens that section directly, then leaves the URL clean", async ({ page }) => {
   await page.goto("/#projects", { waitUntil: "networkidle" });
   await expect(current(page)).toHaveAttribute("aria-label", "Projects", { timeout: 20_000 });
   await loaded(page);
   await expect(page.locator("#projects")).toHaveAttribute("data-active", "true");
+  await expect(page).not.toHaveURL(/#/, { timeout: 10_000 });
 });
 
 /** Steps down from the first section and records, on every frame, which section is shown and how visible things are. */

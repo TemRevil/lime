@@ -277,7 +277,7 @@ export const UI: Record<Locale, UiStrings> = {
  * what pairs `/projects/<slug>` with `/ar/projects/<slug>` and lets the language
  * switch stay on the same project. The cover URL is copied by hand too, since
  * `/ar` never reads the database. Tech names stay Latin: they are proper nouns,
- * and Lemonada carries Latin too. `sample` stays true until the owner replaces
+ * and IBM Plex Sans Arabic carries Latin too. `sample` stays true until the owner replaces
  * the copy with their own words.
  */
 export const AR_CONTENT: Content = {

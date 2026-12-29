@@ -280,19 +280,32 @@
 }
 
 /* ---------- Arabic ----------
-   Letter-spacing breaks the joins between Arabic letters; titles need the
-   looser line-height Lemonada's glyphs fit in, and the small movements mirror. */
+   Letter-spacing breaks the joins between Arabic letters; titles need a looser line-height for IBM Plex
+   Sans Arabic's 1.5em box, the tagline steps up so its lines clear each other, and the small
+   movements mirror. */
 
 .projects[data-locale="ar"] .meta,
 .projects[data-locale="ar"] .tech {
+  font-size: 12px;
   letter-spacing: normal;
 }
 
 .projects[data-locale="ar"] .title {
   --shift: -8px;
   font-weight: 700;
-  line-height: 1.15;
+  line-height: 1.35;
   letter-spacing: normal;
+}
+
+.projects[data-locale="ar"] .tagline {
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+@media (max-width: 640px) {
+  .projects[data-locale="ar"] .tagline {
+    font-size: 13.5px;
+  }
 }
 
 .projects[data-locale="ar"] .shotInner {
