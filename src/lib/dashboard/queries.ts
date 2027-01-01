@@ -1,16 +1,9 @@
 import "server-only";
-import { redirect } from "next/navigation";
-import { getMember } from "@/lib/auth/session";
+import { supabaseSession } from "@/lib/auth/session";
 import { normalizeGallery } from "@/lib/projects/schema";
-import { supabaseDashboard } from "@/lib/supabase/dashboard";
 import type { Contributor, DashboardProject, Tech } from "./types";
 
-// Every query checks the `.env.local` session before reading through the server-only dashboard client.
-
-async function requireDashboardDb() {
-  if (!(await getMember())) redirect("/dashboard/login");
-  return supabaseDashboard();
-}
+// Everything is read as the signed-in person, so the database's rules decide what comes back.
 
 const COLUMNS =
   "id, slug, title, category, description, problem, solution, cover_url, gallery, live_url, repo_url, download_url, tech, published, project_contributors(position, contributors(id, name, url, avatar_url))";
@@ -28,7 +21,7 @@ const projectOf = ({ project_contributors, ...row }: ProjectRow, views: number):
 
 /** Every project, drafts included, in the site's order. */
 export async function getProjects(): Promise<DashboardProject[]> {
-  const db = await requireDashboardDb();
+  const db = await supabaseSession();
   const [projects, views] = await Promise.all([
     db.from("projects").select(COLUMNS).order("sort_order").order("created_at"),
     db.rpc("project_view_totals"),
@@ -41,7 +34,7 @@ export async function getProjects(): Promise<DashboardProject[]> {
 
 /** One project, draft or not, by its address. */
 export async function getProject(slug: string): Promise<DashboardProject | null> {
-  const db = await requireDashboardDb();
+  const db = await supabaseSession();
   const [project, views] = await Promise.all([
     db.from("projects").select(COLUMNS).eq("slug", slug).maybeSingle(),
     db.rpc("project_view_totals"),
@@ -55,7 +48,7 @@ export async function getProject(slug: string): Promise<DashboardProject | null>
 }
 
 export async function getContributors(): Promise<(Contributor & { used: number })[]> {
-  const db = await requireDashboardDb();
+  const db = await supabaseSession();
   const { data, error } = await db.from("contributors").select("id, name, url, avatar_url, project_contributors(count)").order("name");
   if (error) throw new Error(error.message);
   return (data as unknown as (Contributor & { project_contributors: { count: number }[] })[]).map(
@@ -64,7 +57,7 @@ export async function getContributors(): Promise<(Contributor & { used: number }
 }
 
 export async function getTechStack(): Promise<(Tech & { used: number })[]> {
-  const db = await requireDashboardDb();
+  const db = await supabaseSession();
   const [tags, projects] = await Promise.all([
     db.from("tags").select("id, name, icon_url").order("name"),
     db.from("projects").select("tech"),

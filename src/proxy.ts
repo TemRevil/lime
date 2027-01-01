@@ -1,6 +1,6 @@
+import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { SESSION_COOKIE, SESSION_COOKIE_NAME } from "@/lib/auth/config";
-import { verifySessionToken } from "@/lib/auth/token";
+import { publicKeys, SESSION_COOKIE } from "@/lib/auth/config";
 import { isErrorCode } from "@/lib/errors";
 
 const LOGIN = "/dashboard/login";
@@ -20,18 +20,36 @@ export function proxy(request: NextRequest) {
 }
 
 /**
- * Turns strangers away early using the signed session cookie. It is only the first door: the dashboard's layout,
- * queries, and actions verify the session again on every request.
+ * Keeps the session fresh (a page cannot write cookies itself) and turns strangers away early. It is only the first door:
+ * the dashboard's layout checks the person is an owner, and the database checks it again on every read and write.
  */
-function dashboard(request: NextRequest) {
-  const token = request.cookies.get(SESSION_COOKIE_NAME)?.value;
-  const signedIn = Boolean(verifySessionToken(token));
+async function dashboard(request: NextRequest) {
+  let response = NextResponse.next({ request });
+  let signedIn = false;
+  const keys = publicKeys();
+  if (keys) {
+    const db = createServerClient(keys.url, keys.key, {
+      cookieOptions: SESSION_COOKIE,
+      cookies: {
+        getAll: () => request.cookies.getAll(),
+        setAll: (all, headers) => {
+          for (const { name, value } of all) request.cookies.set(name, value);
+          response = NextResponse.next({ request });
+          for (const { name, value, options } of all) response.cookies.set(name, value, options);
+          for (const [name, value] of Object.entries(headers)) response.headers.set(name, value);
+        },
+      },
+    });
+    const { data } = await db.auth.getClaims();
+    signedIn = Boolean(data?.claims);
+  }
   const { pathname } = request.nextUrl;
-  if (pathname === LOGIN || (signedIn && pathname !== "/dashboard")) return NextResponse.next({ request });
+  if (pathname === LOGIN || (signedIn && pathname !== "/dashboard")) return response;
 
   // The dashboard itself is only its first section's address.
   const away = NextResponse.redirect(new URL(signedIn ? "/dashboard/projects" : LOGIN, request.url));
-  if (!signedIn && token) away.cookies.set(SESSION_COOKIE_NAME, "", { ...SESSION_COOKIE, maxAge: 0 });
+  // Whatever happened to the session (refreshed, or over and cleared) goes with them.
+  for (const cookie of response.cookies.getAll()) away.cookies.set(cookie);
   return away;
 }
 

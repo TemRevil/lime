@@ -99,8 +99,10 @@ async function main() {
     );
   }
   const { LOCAL_OWNER_EMAIL: email, LOCAL_OWNER_PASSWORD: password } = process.env;
-  if (email && password) {
-    if (local) await localAccount(env, email, password, true);
+  if (!local) {
+    console.log("Dashboard login: sign in with an account listed in public.dashboard_members on that database.");
+  } else if (email && password) {
+    await localAccount(env, email, password, true);
     console.log(`Dashboard login: ${email}, with LOCAL_OWNER_PASSWORD from .env.local`);
   } else {
     console.log("No dashboard login: set LOCAL_OWNER_EMAIL and LOCAL_OWNER_PASSWORD in .env.local");

@@ -1,12 +1,9 @@
-/** Credentials configured in `.env.local` (or the deployment environment) for signing into `/dashboard`. */
-export function ownerCredentials(): { email: string; password: string } | null {
-  const email = process.env.LOCAL_OWNER_EMAIL?.trim() ?? "";
-  const password = process.env.LOCAL_OWNER_PASSWORD ?? "";
-  return email && password ? { email, password } : null;
+/** The public address and key of the database, or null when the app has not been set up. */
+export function publicKeys(): { url: string; key: string } | null {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  return url && key ? { url, key } : null;
 }
-
-export const SESSION_COOKIE_NAME = "lime-dashboard-auth-token";
-export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
 
 /** The session cookie: sent only to the dashboard, and never readable by a script in the page. */
 export const SESSION_COOKIE = {
