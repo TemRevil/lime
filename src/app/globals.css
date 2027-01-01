@@ -85,7 +85,8 @@ a {
 .skipLink {
   position: fixed;
   top: 8px;
-  left: 8px;
+  /* Logical: sits at the inline start (left in English, right in Arabic). */
+  inset-inline-start: 8px;
   z-index: 100;
   padding: 10px 16px;
   border: 1.5px solid var(--ink);
@@ -93,6 +94,11 @@ a {
   color: var(--ink);
   font-weight: 600;
   transform: translateY(-160%);
+}
+
+/* The link lives outside the /ar wrapper, so name the Arabic face directly (its variable is global on <html>). */
+.skipLink[lang="ar"] {
+  font-family: var(--font-ibm-plex-arabic), var(--font-inter-tight), "Helvetica Neue", Arial, sans-serif;
 }
 
 .skipLink:focus-visible {

@@ -99,7 +99,7 @@ export function ScreensReel({
           <h2 className={styles.reelTitle}>{heading}</h2>
         </div>
         <div className={styles.reelCtl}>
-          <span className={styles.reelCount} aria-live="polite">
+          <span className={styles.reelCount} aria-live="polite" dir="ltr">
             {twoDigits(active + 1)} / {twoDigits(items.length)}
           </span>
           {items.length > 1 ? (

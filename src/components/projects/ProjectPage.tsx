@@ -162,7 +162,8 @@ export function ProjectPage({
           <div className={styles.pager}>
             {total > 0 ? (
               <>
-                <span className={styles.barCount} aria-hidden="true">
+                {/* Latin numeral ratio kept LTR so RTL bidi never swaps the two numbers. */}
+                <span className={styles.barCount} aria-hidden="true" dir="ltr">
                   {`${twoDigits(position)} / ${twoDigits(total)}`}
                 </span>
                 <span className={styles.srOnly}>{d.counter(position, total)}</span>

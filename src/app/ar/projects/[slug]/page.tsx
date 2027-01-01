@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { Suspense, cache } from "react";
 import { ErrorScreen } from "@/components/errors/ErrorScreen";
 import { ProjectPage, ProjectPageSkeleton } from "@/components/projects/ProjectPage";
+import { ViewPing } from "@/components/projects/ViewPing";
 import { ContentError } from "@/lib/content";
 import { ERRORS } from "@/lib/errors";
 import { AR_CONTENT } from "@/lib/i18n";
@@ -30,7 +31,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       return {
         title: `${project.title} | محفظة ${AR_CONTENT.about.name}`,
         description: project.tagline || undefined,
-        alternates: { canonical: `/ar/projects/${project.slug}` },
+        alternates: {
+          canonical: `/ar/projects/${project.slug}`,
+          languages: {
+            ar: `/ar/projects/${project.slug}`,
+            en: `/projects/${project.slug}`,
+          },
+        },
       };
     }
   } catch {
@@ -73,20 +80,24 @@ async function Project({ slug }: { slug: string }) {
     const message = e instanceof ContentError ? e.message : "Unexpected error while loading the project";
     const detail =
       process.env.NODE_ENV === "development" ? `${message}. Start the local database with "npx supabase start" and reload.` : undefined;
-    return <ErrorScreen info={ERRORS[503]} detail={detail} />;
+    return <ErrorScreen info={ERRORS[503]} detail={detail} homeHref="/ar" />;
   }
 
   if (found) {
     return (
-      <ProjectPage
-        project={toProjectPage(found.project, "ar")}
-        locale="ar"
-        previous={found.previous}
-        next={found.next}
-        position={found.position}
-        total={found.total}
-        languageHref={`/projects/${found.project.slug}`}
-      />
+      <>
+        {/* Same private per-project counter as the English page; the slug is language-independent. */}
+        <ViewPing slug={found.project.slug} />
+        <ProjectPage
+          project={toProjectPage(found.project, "ar")}
+          locale="ar"
+          previous={found.previous}
+          next={found.next}
+          position={found.position}
+          total={found.total}
+          languageHref={`/projects/${found.project.slug}`}
+        />
+      </>
     );
   }
 
@@ -107,7 +118,8 @@ async function Project({ slug }: { slug: string }) {
       position: wrappedIndex + 1,
     };
   };
-  // The slugs agree across languages, so the English page is at the same slug.
+  // No database row backs this hand-written slug, so an English counterpart may not exist:
+  // leave languageHref unset and let the masthead switch return to the English home.
   return (
     <ProjectPage
       project={project}
@@ -116,7 +128,6 @@ async function Project({ slug }: { slug: string }) {
       next={neighbor(index + 1)}
       position={index + 1}
       total={total}
-      languageHref={`/projects/${project.slug}`}
     />
   );
 }

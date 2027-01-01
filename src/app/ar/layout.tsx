@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { ArabicDocument } from "@/components/ArabicDocument";
 import { ibmPlexSansArabic } from "../fonts";
 
 /**
@@ -9,6 +10,7 @@ import { ibmPlexSansArabic } from "../fonts";
 export default function ArLayout({ children }: { children: ReactNode }) {
   return (
     <div lang="ar" dir="rtl" className={`arLocale ${ibmPlexSansArabic.variable}`}>
+      <ArabicDocument />
       {children}
     </div>
   );

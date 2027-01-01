@@ -295,6 +295,12 @@
   letter-spacing: normal;
 }
 
+/* The no-cover fallback print shows the same Arabic title and needs the same tracking/weight reset. */
+.projects[data-locale="ar"] .shotEmpty {
+  font-weight: 700;
+  letter-spacing: normal;
+}
+
 .projects[data-locale="ar"] .shotInner {
   /* The print's shadow hangs on the same side as the text's reading direction. */
   box-shadow:
