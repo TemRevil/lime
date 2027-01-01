@@ -48,7 +48,9 @@ test("a project is added step by step, shown in the table and on the site, edite
   await dialog(page).getByText("E2E Person").click();
   await press(page, "Next");
   await step(page, "Description");
-  await page.getByRole("textbox", { name: "Description" }).fill("What the app does.");
+  await page.getByRole("textbox", { name: "Overview" }).fill("What the app does.");
+  await page.getByRole("textbox", { name: "Challenge" }).fill("The old way was slow.");
+  await page.getByRole("textbox", { name: "Solution" }).fill("A faster way.");
   await press(page, "Next");
 
   await step(page, "Links");
@@ -67,8 +69,8 @@ test("a project is added step by step, shown in the table and on the site, edite
 
   await expect(row(page, "E2E App")).toContainText("E2E Tech");
   await expect(row(page, "E2E App")).toContainText("E2E Person");
-  const saved = await admin.from("projects").select("slug,category,repo_url,download_url,cover_url,gallery,published").eq("title", "E2E App").single();
-  expect(saved.data).toMatchObject({ slug: "e2e-app", category: "mobile", repo_url: "https://github.com/example/app", download_url: "https://example.com/app.apk", published: true });
+  const saved = await admin.from("projects").select("slug,category,repo_url,download_url,cover_url,gallery,published,problem,solution").eq("title", "E2E App").single();
+  expect(saved.data).toMatchObject({ slug: "e2e-app", category: "mobile", repo_url: "https://github.com/example/app", download_url: "https://example.com/app.apk", published: true, problem: "The old way was slow.", solution: "A faster way." });
   expect(saved.data!.gallery).toHaveLength(1);
   expect((await page.request.get(saved.data!.cover_url)).headers()["content-type"]).toBe("image/webp"); // the picture really is there
 
@@ -77,7 +79,7 @@ test("a project is added step by step, shown in the table and on the site, edite
   await expect(page).toHaveURL(/\/dashboard\/projects\/e2e-app$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("E2E App");
   const part = page.getByRole("tabpanel");
-  for (const text of ["What the app does.", "Mobile app", "E2E Person", "E2E Tech"]) await expect(part).toContainText(text);
+  for (const text of ["What the app does.", "The old way was slow.", "A faster way.", "Mobile app", "E2E Person", "E2E Tech"]) await expect(part).toContainText(text);
   await expect(part.getByRole("link", { name: "Download" })).toHaveAttribute("href", "https://example.com/app.apk");
   await page.getByRole("tab", { name: "Images 2" }).click();
   await part.getByRole("button", { name: "Enlarge image 2" }).click();
@@ -89,6 +91,7 @@ test("a project is added step by step, shown in the table and on the site, edite
   await page.keyboard.press("Escape");
   await page.goto("/projects/e2e-app");
   await expect(page.getByRole("heading", { level: 1, name: "E2E App", exact: true })).toBeVisible();
+  for (const text of ["The old way was slow.", "A faster way."]) await expect(page.getByText(text)).toBeVisible(); // the parts feed the site's chapters
   await page.goto("/dashboard/projects");
 
   await menu(page, "E2E App", "Edit");

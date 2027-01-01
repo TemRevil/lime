@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { OWNER } from "./e2e/accounts";
 import { localEnv } from "./scripts/local";
 
 export default defineConfig({
@@ -18,7 +19,7 @@ export default defineConfig({
     command: "npm run build && npm run start -- -p 3100",
     url: "http://localhost:3100",
     // Always the local database, whatever .env.local points at: the tests sign in and write.
-    env: localEnv(),
+    env: { ...localEnv(), LOCAL_OWNER_EMAIL: OWNER.email, LOCAL_OWNER_PASSWORD: OWNER.password },
     reuseExistingServer: false,
     timeout: 240_000,
   },

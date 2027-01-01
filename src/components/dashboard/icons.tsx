@@ -110,6 +110,18 @@ export const icons = {
       <path d="M4 6h16M4 10.7h16M4 15.3h16M4 20h9" />
     </Svg>
   ),
+  alert: (
+    <Svg>
+      <path d="M12 4.5 21 19.5H3z" />
+      <path d="M12 10.2v3.6M12 16.4h.01" />
+    </Svg>
+  ),
+  bulb: (
+    <Svg>
+      <path d="M12 3.5a6 6 0 0 0-3.2 11.1l.7.4v2h5v-2l.7-.4A6 6 0 0 0 12 3.5z" />
+      <path d="M9.5 20.5h5" />
+    </Svg>
+  ),
   link: (
     <Svg>
       <path d="M10 14a4 4 0 0 0 5.7 0l3.1-3.1a4 4 0 0 0-5.7-5.7L12 6.3" />

@@ -4,12 +4,13 @@ import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { getMember, supabaseSession } from "@/lib/auth/session";
+import { getMember } from "@/lib/auth/session";
 import { checkDraft, draftSchema, fullUrl, isWebLink, rowOf, type ProjectDraft } from "@/lib/dashboard/projectForm";
 import type { Saved } from "@/lib/dashboard/types";
 import { slugify } from "@/lib/projects/schema";
+import { supabaseDashboard } from "@/lib/supabase/dashboard";
 
-// Every action asks who is calling, and writes as them: the database checks again (see 20261226000000_dashboard_members.sql).
+// Every action verifies the `.env.local` session before writing with the server-only dashboard client.
 
 const SIGNED_OUT = "You are signed out. Sign in again, then retry.";
 const FAILED = "Could not save. Try again in a moment.";
@@ -21,7 +22,7 @@ async function asMember<T extends { ok: boolean }>(
 ): Promise<T | { ok: false; error: string }> {
   try {
     if (!(await getMember())) return { ok: false, error: SIGNED_OUT };
-    return await work(await supabaseSession());
+    return await work(supabaseDashboard());
   } catch (e) {
     console.error("Dashboard action failed", e);
     return { ok: false, error: FAILED };

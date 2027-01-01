@@ -104,11 +104,24 @@ export function ProjectView({
               <div className={styles.cover}>{project.cover_url ? <img src={project.cover_url} alt={`Cover of ${project.title}`} /> : icons.image}</div>
             </ViewTransition>
             <section className={styles.about}>
-              <h2 className={styles.aboutTitle}>
-                {icons.text}
-                Description
-              </h2>
-              {project.description ? <div className={prose.prose}>{renderMarkdown(project.description)}</div> : <p className={styles.soft}>None yet</p>}
+              {(
+                [
+                  { title: "Overview", icon: icons.text, text: project.description },
+                  { title: "Challenge", icon: icons.alert, text: project.problem },
+                  { title: "Solution", icon: icons.bulb, text: project.solution },
+                ] as const
+              )
+                .filter((part) => part.text.trim() !== "")
+                .map((part) => (
+                  <div key={part.title} className={styles.aboutPart}>
+                    <h2 className={styles.aboutTitle}>
+                      {part.icon}
+                      {part.title}
+                    </h2>
+                    <div className={prose.prose}>{renderMarkdown(part.text)}</div>
+                  </div>
+                ))}
+              {[project.description, project.problem, project.solution].every((text) => text.trim() === "") ? <p className={styles.soft}>None yet</p> : null}
             </section>
             <aside className={styles.facts} aria-label="Details">
               <Fact title="Kind" icon={icons.projects}>

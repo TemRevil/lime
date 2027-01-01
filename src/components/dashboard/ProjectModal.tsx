@@ -27,7 +27,7 @@ const STEPS: Record<StepId, { label: string; icon: ReactNode; lead: string }> = 
   name: { label: "Name", icon: icons.name, lead: "What it is called, and what kind of thing it is." },
   images: { label: "Images", icon: icons.image, lead: "The first image is the cover." },
   contributors: { label: "Contributors", icon: icons.people, lead: "Everyone who worked on it." },
-  description: { label: "Description", icon: icons.text, lead: "What it does and for whom. Markdown works here." },
+  description: { label: "Description", icon: icons.text, lead: "Its story in three parts: what it does, what wasn't working, what you built. Markdown works here." },
   links: { label: "Links", icon: icons.link, lead: "Leave out the ones it does not have." },
   tech: { label: "Tech stack", icon: icons.layers, lead: "What it is built with. These are its tags in the table." },
 };
@@ -202,9 +202,17 @@ export function ProjectModal({
             ) : null}
 
             {step === "description" ? (
-              <Field label="Description" quiet issue={issues.description}>
-                <textarea className={styles.input} rows={10} value={draft.description} onChange={(e) => set({ description: e.target.value })} />
-              </Field>
+              <>
+                <Field label="Overview" hint="What it does, and for whom." issue={issues.description}>
+                  <textarea className={styles.input} rows={6} value={draft.description} onChange={(e) => set({ description: e.target.value })} />
+                </Field>
+                <Field label="Challenge" hint="What wasn't working." issue={issues.problem}>
+                  <textarea className={styles.input} rows={5} value={draft.problem} onChange={(e) => set({ problem: e.target.value })} />
+                </Field>
+                <Field label="Solution" hint="What I built." issue={issues.solution}>
+                  <textarea className={styles.input} rows={5} value={draft.solution} onChange={(e) => set({ solution: e.target.value })} />
+                </Field>
+              </>
             ) : null}
 
             {step === "links" ? (
@@ -278,11 +286,12 @@ export function ProjectModal({
   );
 }
 
-/** `quiet` where the step is this one field, and its title already names it. */
-function Field({ label, quiet, issue, children }: { label: string; quiet?: boolean; issue?: string; children: ReactNode }) {
+/** A labelled input; `hint` is the one-line note under the label. */
+function Field({ label, hint, issue, children }: { label: string; hint?: string; issue?: string; children: ReactNode }) {
   return (
     <label className={styles.field} data-issue={issue ? "" : undefined}>
-      {quiet ? <span className={styles.hidden}>{label}</span> : label}
+      {label}
+      {hint ? <span className={styles.hint}>{hint}</span> : null}
       {children}
       {issue ? (
         <span className={styles.error} role="alert">

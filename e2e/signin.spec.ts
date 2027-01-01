@@ -30,9 +30,9 @@ test("a wrong password says so, keeps the email, and opens nothing", async ({ pa
   await expect(page).toHaveURL(/\/dashboard\/login$/);
 });
 
-test("an account that is not an owner is refused, with the right password", async ({ page }) => {
+test("an account that is not the configured owner is refused", async ({ page }) => {
   await signIn(page, STRANGER.email, STRANGER.password);
-  await expect(page.locator("#sign-in-error")).toHaveText("This account cannot open the dashboard.");
+  await expect(page.locator("#sign-in-error")).toHaveText("Wrong email or password.");
   await page.goto("/dashboard");
   await expect(page).toHaveURL(/\/dashboard\/login$/);
 });

@@ -9,7 +9,10 @@ export type ProjectDraft = {
   images: GalleryImage[];
   /** Contributor ids, in the order they were picked. */
   contributors: string[];
+  /** The case study's three parts, in reading order: overview, challenge, solution. */
   description: string;
+  problem: string;
+  solution: string;
   repo_url: string;
   live_url: string;
   download_url: string;
@@ -18,7 +21,7 @@ export type ProjectDraft = {
 };
 
 export type StepId = "name" | "images" | "contributors" | "description" | "links" | "tech";
-export type Issues = Partial<Record<"title" | "images" | "description" | "repo_url" | "live_url" | "download_url", string>>;
+export type Issues = Partial<Record<"title" | "images" | "description" | "problem" | "solution" | "repo_url" | "live_url" | "download_url", string>>;
 
 export const STEP_IDS: readonly StepId[] = ["name", "images", "contributors", "description", "links", "tech"];
 export const MAX_IMAGES = MAX_GALLERY_IMAGES + 1;
@@ -34,6 +37,8 @@ const STEP_OF: Record<keyof Issues, StepId> = {
   title: "name",
   images: "images",
   description: "description",
+  problem: "description",
+  solution: "description",
   repo_url: "links",
   live_url: "links",
   download_url: "links",
@@ -66,6 +71,8 @@ export const draftSchema = z.object({
     .max(MAX_IMAGES),
   contributors: z.array(z.uuid()).max(50),
   description: z.string().max(40000),
+  problem: z.string().max(40000),
+  solution: z.string().max(40000),
   repo_url: z.string().max(2048),
   live_url: z.string().max(2048),
   download_url: z.string().max(2048),
@@ -80,7 +87,9 @@ export function checkDraft(draft: ProjectDraft): Issues {
   if (title.length < 2) issues.title = "Give the project a name.";
   else if (title.length > 120) issues.title = "Keep the name under 120 characters.";
   if (draft.published && draft.images.length === 0) issues.images = "Add a cover image before it goes on the site.";
-  if (draft.description.length > 20000) issues.description = "Keep the description under 20,000 characters.";
+  if (draft.description.length > 20000) issues.description = "Keep the overview under 20,000 characters.";
+  if (draft.problem.length > 20000) issues.problem = "Keep the challenge under 20,000 characters.";
+  if (draft.solution.length > 20000) issues.solution = "Keep the solution under 20,000 characters.";
   const link = "This does not look like a web link.";
   if (!isWebLink(draft.repo_url)) issues.repo_url = link;
   if (!isWebLink(draft.live_url)) issues.live_url = link;
@@ -100,6 +109,8 @@ export function rowOf(draft: ProjectDraft) {
     title: draft.title.trim(),
     category: draft.category,
     description: draft.description.trim(),
+    problem: draft.problem.trim(),
+    solution: draft.solution.trim(),
     cover_url: cover?.url ?? null,
     gallery: normalizeGallery(gallery),
     live_url: fullUrl(draft.live_url) || null,
@@ -120,6 +131,8 @@ export function draftOf(project: DashboardProject | null): ProjectDraft {
     ],
     contributors: project?.contributors.map((c) => c.id) ?? [],
     description: project?.description ?? "",
+    problem: project?.problem ?? "",
+    solution: project?.solution ?? "",
     repo_url: project?.repo_url ?? "",
     live_url: project?.live_url ?? "",
     download_url: project?.download_url ?? "",

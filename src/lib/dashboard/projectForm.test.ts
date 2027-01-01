@@ -27,6 +27,13 @@ describe("checkDraft", () => {
     expect(checkDraft(draft({ category: "web", download_url: "nope" }))).toEqual({});
     expect(checkDraft(draft({ category: "mobile", download_url: "nope" })).download_url).toBeTruthy();
   });
+
+  it("keeps each of the three parts under 20,000 characters", () => {
+    for (const field of ["description", "problem", "solution"] as const) {
+      expect(checkDraft(draft({ [field]: "x".repeat(20001) }))[field]).toBeTruthy();
+      expect(checkDraft(draft({ [field]: "x".repeat(20000) }))[field]).toBeUndefined();
+    }
+  });
 });
 
 describe("firstStepWith", () => {
@@ -43,6 +50,11 @@ describe("rowOf", () => {
     expect(row.gallery).toEqual([image("https://a.test/2.png", "Home")]);
   });
 
+  it("carries the three parts, trimmed, as their own columns", () => {
+    const row = rowOf(draft({ description: " What it does. ", problem: "What wasn't working.", solution: "What I built. " }));
+    expect(row).toMatchObject({ description: "What it does.", problem: "What wasn't working.", solution: "What I built." });
+  });
+
   it("completes links, empties blank ones, and drops a download link that is not for an app", () => {
     const row = rowOf(draft({ repo_url: " github.com/a/b ", live_url: "", download_url: "https://a.test/x.apk" }));
     expect(row).toMatchObject({ repo_url: "https://github.com/a/b", live_url: null, download_url: null });
@@ -54,13 +66,14 @@ describe("rowOf", () => {
 describe("draftOf", () => {
   it("opens a project as it is, cover first, and gives back the same row", () => {
     const project = {
-      id: "1", slug: "glass", title: "Glass", category: "mobile", description: "Text", cover_url: "https://a.test/1.png",
+      id: "1", slug: "glass", title: "Glass", category: "mobile", description: "Text", problem: "The old way.", solution: "The new way.",
+      cover_url: "https://a.test/1.png",
       gallery: [{ url: "https://a.test/2.png", caption: "Home", captionAr: "الرئيسية" }], live_url: null,
       repo_url: "https://github.com/a/b", download_url: "https://a.test/x.apk", tech: ["React"], published: true,
       contributors: [{ id: "c1", name: "Sam", url: null, avatar_url: null }], views: 3,
     } satisfies DashboardProject;
-    const { title, category, description, cover_url, gallery, live_url, repo_url, download_url, tech, published } = project;
+    const { title, category, description, problem, solution, cover_url, gallery, live_url, repo_url, download_url, tech, published } = project;
     expect(draftOf(project).contributors).toEqual(["c1"]);
-    expect(rowOf(draftOf(project))).toEqual({ title, category, description, cover_url, gallery, live_url, repo_url, download_url, tech, published });
+    expect(rowOf(draftOf(project))).toEqual({ title, category, description, problem, solution, cover_url, gallery, live_url, repo_url, download_url, tech, published });
   });
 });
