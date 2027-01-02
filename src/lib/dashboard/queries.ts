@@ -6,7 +6,7 @@ import type { Contributor, DashboardProject, Tech } from "./types";
 // Everything is read as the signed-in person, so the database's rules decide what comes back.
 
 const COLUMNS =
-  "id, slug, title, category, description, problem, solution, cover_url, gallery, live_url, repo_url, download_url, tech, published, project_contributors(position, contributors(id, name, url, avatar_url))";
+  "id, slug, title, category, description, problem, solution, cover_url, gallery, live_url, repo_url, download_url, tech, priority_tech, published, project_contributors(position, contributors(id, name, url, avatar_url))";
 
 type ProjectRow = Omit<DashboardProject, "contributors" | "views"> & {
   project_contributors: { position: number; contributors: Contributor }[];

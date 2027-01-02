@@ -17,6 +17,8 @@ export type ProjectDraft = {
   live_url: string;
   download_url: string;
   tech: string[];
+  /** The subset of `tech` shown to clients on the project page; the rest stays in the stack only. */
+  priorityTech: string[];
   published: boolean;
 };
 
@@ -43,6 +45,21 @@ const STEP_OF: Record<keyof Issues, StepId> = {
   live_url: "links",
   download_url: "links",
 };
+
+/**
+ * Picking the stack keeps the two lists in step: a tech just picked joins the
+ * prioritized subset shown on the page, one unpicked leaves both lists, and
+ * the marks on the rest stay as they were. Names match ignoring case.
+ */
+export function pickTech(current: string[], priority: string[], picked: string[]): { tech: string[]; priorityTech: string[] } {
+  const known = new Set(current.map((name) => name.toLowerCase()));
+  const marked = new Set(priority.map((name) => name.toLowerCase()));
+  const key = (name: string) => name.toLowerCase();
+  return {
+    tech: picked,
+    priorityTech: picked.filter((name) => marked.has(key(name)) || !known.has(key(name))),
+  };
+}
 
 /** Only an app has something to download. */
 export const hasDownload = (category: ProjectCategory) => category === "mobile" || category === "tool";
@@ -77,6 +94,7 @@ export const draftSchema = z.object({
   live_url: z.string().max(2048),
   download_url: z.string().max(2048),
   tech: z.array(z.string().trim().min(1).max(80)).max(40),
+  priorityTech: z.array(z.string().trim().min(1).max(80)).max(40),
   published: z.boolean(),
 });
 
@@ -117,6 +135,8 @@ export function rowOf(draft: ProjectDraft) {
     repo_url: fullUrl(draft.repo_url) || null,
     download_url: (hasDownload(draft.category) && fullUrl(draft.download_url)) || null,
     tech: draft.tech,
+    // In stack order, in the stack's own spelling: a priority with no stack entry behind it shows nowhere.
+    priority_tech: draft.tech.filter((name) => draft.priorityTech.some((p) => p.toLowerCase() === name.toLowerCase())),
     published: draft.published,
   };
 }
@@ -137,6 +157,10 @@ export function draftOf(project: DashboardProject | null): ProjectDraft {
     live_url: project?.live_url ?? "",
     download_url: project?.download_url ?? "",
     tech: project?.tech ?? [],
+    // No prioritization saved yet (null) means the whole stack shows today, so open with every tech marked; an explicit [] stays empty.
+    priorityTech: (project?.priority_tech ?? project?.tech ?? []).filter((name) =>
+      (project?.tech ?? []).some((t) => t.toLowerCase() === name.toLowerCase()),
+    ),
     published: project?.published ?? false,
   };
 }

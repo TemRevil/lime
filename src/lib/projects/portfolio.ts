@@ -30,6 +30,7 @@ export type ProjectExtraRow = Partial<
     | "solution_ar"
     | "features_ar"
     | "result_ar"
+    | "priority_tech"
   >
 >;
 
@@ -141,10 +142,23 @@ export function toProjectSummary(row: ProjectSummaryRecord & ProjectExtraRow, lo
   };
 }
 
+/**
+ * The tech a project's page shows: the prioritized subset when one is set, in
+ * stack order. An unset list (null, or a row read before the column existed)
+ * shows the whole stack; an empty one shows none.
+ */
+export function shownTech(row: Pick<ProjectRecord, "tech" | "priority_tech">): string[] {
+  const tech = list(row.tech);
+  if (row.priority_tech == null) return tech;
+  const wanted = new Set(list(row.priority_tech).map((name) => name.toLowerCase()));
+  return tech.filter((name) => wanted.has(name.toLowerCase()));
+}
+
 /** Map a published `projects` row to its full page, in the given locale (Arabic falls back to English). */
 export function toProjectPage(row: ProjectRecord, locale: Locale = "en"): ProjectPageModel {
   return {
     ...toProjectSummary(row, locale),
+    tech: shownTech(row),
     details: {
       summary: localizedText(row.summary, row.summary_ar, locale),
       heroPhoneImage: text(row.hero_phone_image) || null,

@@ -20,6 +20,8 @@ export type DashboardProject = {
   repo_url: string | null;
   download_url: string | null;
   tech: string[];
+  /** The subset of `tech` shown on the public project page; null shows the whole stack. */
+  priority_tech: string[] | null;
   published: boolean;
   contributors: Contributor[];
   views: number;

@@ -41,6 +41,8 @@ export type Project = {
   result_ar: string;
   category: ProjectCategory;
   tech: string[];
+  /** The subset of `tech` shown on the public project page. Null (rows from before prioritization existed) shows the whole stack; [] shows none. */
+  priority_tech: string[] | null;
   status: ProjectStatus;
   live_url: string | null;
   repo_url: string | null;

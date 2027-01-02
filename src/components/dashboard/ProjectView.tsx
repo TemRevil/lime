@@ -162,12 +162,16 @@ export function ProjectView({
               <Fact title="Tech stack" icon={icons.layers}>
                 {project.tech.length ? (
                   <ul className={styles.tags} role="list">
-                    {project.tech.map((name) => (
-                      <li key={name} className={styles.tag}>
-                        <TechMark name={name} icon={icon.get(name.toLowerCase()) ?? null} />
-                        {name}
-                      </li>
-                    ))}
+                    {project.tech.map((name) => {
+                      const hidden =
+                        project.priority_tech !== null && !project.priority_tech.some((p) => p.toLowerCase() === name.toLowerCase());
+                      return (
+                        <li key={name} className={styles.tag} data-hidden={hidden || undefined} title={hidden ? "Hidden on the project page" : undefined}>
+                          <TechMark name={name} icon={icon.get(name.toLowerCase()) ?? null} />
+                          {name}
+                        </li>
+                      );
+                    })}
                   </ul>
                 ) : null}
               </Fact>

@@ -324,6 +324,11 @@ a.name:hover {
   padding: 0 10px;
 }
 
+/* In the stack but not prioritized for the project page (ProjectView). */
+.tag[data-hidden] {
+  opacity: 0.5;
+}
+
 .mark {
   display: grid;
   flex: none;

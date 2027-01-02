@@ -10,6 +10,7 @@ import {
   hasDownload,
   KINDS,
   MAX_IMAGES,
+  pickTech,
   STEP_IDS,
   type Issues,
   type ProjectDraft,
@@ -29,7 +30,7 @@ const STEPS: Record<StepId, { label: string; icon: ReactNode; lead: string }> = 
   contributors: { label: "Contributors", icon: icons.people, lead: "Everyone who worked on it." },
   description: { label: "Description", icon: icons.text, lead: "Its story in three parts: what it does, what wasn't working, what you built. Markdown works here." },
   links: { label: "Links", icon: icons.link, lead: "Leave out the ones it does not have." },
-  tech: { label: "Tech stack", icon: icons.layers, lead: "What it is built with. These are its tags in the table." },
+  tech: { label: "Tech stack", icon: icons.layers, lead: "What it is built with — and which of it clients see on the project page." },
 };
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
@@ -232,13 +233,52 @@ export function ProjectModal({
             ) : null}
 
             {step === "tech" ? (
-              <Picker
-                legend="Tech stack"
-                options={techOptions.map((t) => ({ value: t.name, label: t.name, mark: <TechMark name={t.name} icon={t.icon} /> }))}
-                picked={draft.tech.map((name) => techOptions.find((t) => same(t.name, name))?.name ?? name)}
-                onChange={(picked) => set({ tech: picked })}
-                manage={{ href: "/dashboard/settings/tech-stack", label: "Manage the tech stack", empty: "The list is empty. Add technologies in Settings, then come back here." }}
-              />
+              <>
+                <Picker
+                  legend="Tech stack"
+                  options={techOptions.map((t) => ({ value: t.name, label: t.name, mark: <TechMark name={t.name} icon={t.icon} /> }))}
+                  picked={draft.tech.map((name) => techOptions.find((t) => same(t.name, name))?.name ?? name)}
+                  onChange={(picked) => set(pickTech(draft.tech, draft.priorityTech, picked))}
+                  manage={{ href: "/dashboard/settings/tech-stack", label: "Manage the tech stack", empty: "The list is empty. Add technologies in Settings, then come back here." }}
+                />
+                <fieldset className={styles.picker}>
+                  <legend className={styles.legend}>Show on project page</legend>
+                  <p className={styles.hint}>
+                    Only the marked tech shows to clients on the project page. Unmarked tech stays in the stack above but is hidden there —
+                    unmark everything and no tech shows.
+                  </p>
+                  {draft.tech.length === 0 ? (
+                    <p className={styles.note}>Pick tech above first.</p>
+                  ) : (
+                    <div className={styles.options}>
+                      {draft.tech.map((name) => {
+                        const option = techOptions.find((t) => same(t.name, name));
+                        const label = option?.name ?? name;
+                        const shown = draft.priorityTech.some((p) => same(p, label));
+                        return (
+                          <label key={label} className={styles.option}>
+                            <input
+                              type="checkbox"
+                              checked={shown}
+                              aria-label={`Show ${label} on the project page`}
+                              onChange={(e) =>
+                                set({
+                                  priorityTech: e.target.checked
+                                    ? [...draft.priorityTech.filter((p) => !same(p, label)), label]
+                                    : draft.priorityTech.filter((p) => !same(p, label)),
+                                })
+                              }
+                            />
+                            <TechMark name={label} icon={option?.icon ?? null} />
+                            <span className={styles.optionLabel}>{label}</span>
+                            <span className={styles.tick}>{icons.check}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
+                </fieldset>
+              </>
             ) : null}
           </fieldset>
         </div>

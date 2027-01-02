@@ -11,7 +11,7 @@ export const PROJECT_SUMMARY_COLUMNS =
 export const LEGACY_PUBLIC_PROJECT_COLUMNS = `${PROJECT_SUMMARY_COLUMNS}, description, gallery, problem_image, solution_image, mobile_screens, live_url, repo_url, role, problem, solution, features, result, learnings`;
 
 /** The summary plus the case study, for one project's page. */
-export const PUBLIC_PROJECT_COLUMNS = `${LEGACY_PUBLIC_PROJECT_COLUMNS}, summary, hero_phone_image, title_ar, tagline_ar, summary_ar, description_ar, problem_ar, solution_ar, features_ar, result_ar`;
+export const PUBLIC_PROJECT_COLUMNS = `${LEGACY_PUBLIC_PROJECT_COLUMNS}, summary, hero_phone_image, title_ar, tagline_ar, summary_ar, description_ar, problem_ar, solution_ar, features_ar, result_ar, priority_tech`;
 
 type QueryResult = { data: unknown[] | null; error: { message: string } | null };
 
