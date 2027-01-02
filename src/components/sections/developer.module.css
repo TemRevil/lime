@@ -53,38 +53,10 @@
   white-space: nowrap;
 }
 
-/* Arabic letters run wider, and IBM Plex Sans Arabic's 1.5em box needs more air than the English
-   line-heights here (1 to 1.5) give it. */
+/* Arabic uses the English font sizes and line-heights exactly. Stat boxes keep a touch less
+   inline padding so the wider Arabic labels clear the card edges. */
 :global([data-locale="ar"]) .stat {
   padding-inline: 12px;
-}
-
-:global([data-locale="ar"]) .tagline {
-  font-size: 17px;
-  line-height: 1.75;
-}
-
-:global([data-locale="ar"]) .label {
-  line-height: 1.6;
-}
-
-:global([data-locale="ar"]) .stat dt {
-  gap: 4px;
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-:global([data-locale="ar"]) .months {
-  line-height: 1.5;
-}
-
-:global([data-locale="ar"]) .legend {
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-:global([data-locale="ar"]) .burning p span {
-  line-height: 1.6;
 }
 
 .stat dd {

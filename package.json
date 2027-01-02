@@ -2,6 +2,7 @@
   "name": "lime",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "description": "A calm one-page developer portfolio with four full-screen sections, one scroll gesture apart.",
   "license": "MIT",
   "author": "Tem Revil",

@@ -63,10 +63,8 @@ body {
 .arLocale {
   --font: var(--font-ibm-plex-arabic), var(--font-inter-tight), "Helvetica Neue", Arial, sans-serif;
   font-family: var(--font);
-  /* IBM Plex Sans Arabic's own box is 1.5em tall (ascenders, dots and descenders), so the English 1.45
-     lets neighbouring lines touch. 1.7 gives the glyphs their air; elements with their own line-height
-     override this in their Arabic blocks. */
-  line-height: 1.7;
+  /* Sizes and line-heights stay exactly the English ones (body inherits 1.45): Arabic differs only in
+     face, no letter-spacing and no uppercase transforms (see the per-module Arabic blocks). */
 }
 
 a {
@@ -87,7 +85,8 @@ a {
 .skipLink {
   position: fixed;
   top: 8px;
-  left: 8px;
+  /* Logical: sits at the inline start (left in English, right in Arabic). */
+  inset-inline-start: 8px;
   z-index: 100;
   padding: 10px 16px;
   border: 1.5px solid var(--ink);
@@ -95,6 +94,11 @@ a {
   color: var(--ink);
   font-weight: 600;
   transform: translateY(-160%);
+}
+
+/* The link lives outside the /ar wrapper, so name the Arabic face directly (its variable is global on <html>). */
+.skipLink[lang="ar"] {
+  font-family: var(--font-ibm-plex-arabic), var(--font-inter-tight), "Helvetica Neue", Arial, sans-serif;
 }
 
 .skipLink:focus-visible {

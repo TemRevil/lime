@@ -3,10 +3,45 @@ import type { ProjectCategory, ProjectStatus } from "./projects/schema";
 
 /**
  * The two languages of the portfolio: English at `/` (database content, exactly as before) and Arabic at
- * `/ar/` (this file). Arabic copy lives in code on purpose: the database rows are English, and `/ar/` must
- * show only Arabic, so its content is the Arabic counterpart below rather than a fallback mix.
+ * `/ar`. The chrome strings and the about/stack copy live here by hand (those `entries` rows are English and
+ * have no Arabic columns). The Projects slide and project pages read the same published `projects` rows in
+ * both languages: the Arabic mapping uses the `*_ar` fields and falls back to English for a blank field, and
+ * `AR_CONTENT.projects` stays as the offline/no-database fallback for the deck.
  */
 export type Locale = "en" | "ar";
+
+/**
+ * Arabic count words. The stat already renders the numeral in its own element, so these are the
+ * unit words that follow it, chosen with the locale's plural rules (zero/one/two/few/many).
+ */
+function arContributionWord(n: number): string {
+  switch (new Intl.PluralRules("ar").select(n)) {
+    case "zero":
+    case "few":
+      return "مساهمات";
+    case "two":
+      return "مساهمتان";
+    default:
+      // 1 and 11+ both take the singular (the latter as tamyiz), unvowelled in the UI.
+      return "مساهمة";
+  }
+}
+
+function arStreakWord(n: number): string {
+  switch (new Intl.PluralRules("ar").select(n)) {
+    case "zero":
+    case "few":
+      return "أيام متتالية";
+    case "one":
+      return "يوم متتالي";
+    case "two":
+      return "يومان متتاليان";
+    case "many":
+      return "يومًا متتاليًا";
+    default:
+      return "يوم متتالي";
+  }
+}
 
 export type UiStrings = {
   nav: { about: string; stack: string; projects: string; developer: string };
@@ -81,7 +116,8 @@ export type UiStrings = {
     repositories: string;
     followers: string;
     activity: string;
-    contributions: string;
+    /** The noun after the total, pluralized for the count. */
+    contributions: (count: number) => string;
     older: string;
     newer: string;
     graph: (total: string, year: string) => string;
@@ -167,7 +203,7 @@ export const UI: Record<Locale, UiStrings> = {
       repositories: "Repositories",
       followers: "Followers",
       activity: "Activity",
-      contributions: "contributions",
+      contributions: (n) => (n === 1 ? "contribution" : "contributions"),
       older: "Previous year",
       newer: "Next year",
       graph: (total, year) => `${total} contributions in ${year}, day by day`,
@@ -245,21 +281,21 @@ export const UI: Record<Locale, UiStrings> = {
       },
     },
     developer: {
-      tagline: "أبني وأجرّب وأنشر علنًا. لمحة حيّة عن العمل والاستمرارية والمشاريع.",
+      tagline: "أبني وأجرّب وأنشر علنًا. لمحة حيّة عن العمل والزخم والمشاريع.",
       stars: "النجوم",
-      forks: "النسخ",
+      forks: "التفرّعات",
       repositories: "المستودعات",
       followers: "المتابعون",
       activity: "النشاط",
-      contributions: "مساهمة",
+      contributions: (n) => arContributionWord(n),
       older: "العام السابق",
       newer: "العام التالي",
-      graph: (total, year) => `المساهمات في ${year} يومًا بيوم: ${total}`,
-      onDate: (count, date) => `${count} في ${date}`,
+      graph: (total, year) => `إجمالي المساهمات في ${year}، يومًا بيوم: ${total}`,
+      onDate: (count, date) => `${count} ${arContributionWord(count)} في ${date}`,
       less: "أقل",
       more: "أكثر",
       streak: "الاستمرارية",
-      days: () => "أيام متتالية",
+      days: (n) => arStreakWord(n),
       featured: "مشاريع مختارة",
       loading: "جاري تحميل أحدث الأعمال…",
       unavailable: "أحدث الأعمال غير متاحة الآن.",
@@ -275,8 +311,9 @@ export const UI: Record<Locale, UiStrings> = {
  *
  * A project entry's `slug` must be the same slug its `projects` row has: that is
  * what pairs `/projects/<slug>` with `/ar/projects/<slug>` and lets the language
- * switch stay on the same project. The cover URL is copied by hand too, since
- * `/ar` never reads the database. Tech names stay Latin: they are proper nouns,
+ * switch stay on the same project. These cards are the Arabic deck's fallback when
+ * the database is unavailable or empty; when published rows exist the deck maps those
+ * with the `*_ar` fields instead. Tech names stay Latin: they are proper nouns,
  * and IBM Plex Sans Arabic carries Latin too. `sample` stays true until the owner replaces
  * the copy with their own words.
  */

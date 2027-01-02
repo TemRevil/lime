@@ -105,7 +105,7 @@ export function ProjectLightbox({
       }}
     >
       <div className={styles.lbBar}>
-        <span className={styles.lbCount} aria-live="polite">
+        <span className={styles.lbCount} aria-live="polite" dir="ltr">
           {twoDigits(index + 1)} / {twoDigits(items.length)}
         </span>
         <div className={styles.lbNav}>

@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
+import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { Deck } from "@/components/Deck";
@@ -8,6 +9,16 @@ import { ContentError, getContent, type Content } from "@/lib/content";
 import { ERRORS } from "@/lib/errors";
 import { toProjectSummary, type ProjectSummaryRecord } from "@/lib/projects/portfolio";
 import { getPublishedProjects } from "@/lib/projects/public";
+
+export const metadata: Metadata = {
+  alternates: {
+    canonical: "/",
+    languages: {
+      en: "/",
+      ar: "/ar",
+    },
+  },
+};
 
 export default function Home() {
   return (

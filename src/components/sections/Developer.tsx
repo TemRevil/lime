@@ -150,7 +150,7 @@ function Snapshot({ data, locale, contained }: { data: Data; locale: Locale; con
           <header className={styles.bar}>
             <Label icon="activity">{t.activity}</Label>
             <p className={styles.total}>
-              <strong>{number(total)}</strong> {t.contributions}
+              <strong>{number(total)}</strong> {t.contributions(total)}
             </p>
             {/* One year has nowhere to go. */}
             <div className={styles.years}>

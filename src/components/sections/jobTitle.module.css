@@ -14,14 +14,8 @@
   letter-spacing: -0.035em;
 }
 
-/* The Arabic lines already carry their own air. */
-[dir="rtl"] .row {
-  margin-bottom: 0;
-}
-
 [dir="rtl"] .role {
   letter-spacing: normal;
-  line-height: 1.5;
 }
 
 /* The Arabic glyphs sit low in their tall line box, so the paint stroke drops to sit on the word body. */

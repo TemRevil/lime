@@ -18,11 +18,14 @@ export function ErrorScreen({
   info,
   retry,
   detail,
+  homeHref = "/",
 }: {
   info: ErrorInfo;
   retry?: () => void;
   /** Developer-only text (the underlying message); pass it only in development. */
   detail?: string;
+  /** Where the home button returns; the Arabic route points this at `/ar`. */
+  homeHref?: string;
 }) {
   const at = info.title.indexOf(info.mark);
   const before = info.title.slice(0, at);
@@ -57,7 +60,7 @@ export function ErrorScreen({
           <p className={styles.text}>{info.text}</p>
 
           <div className={styles.actions}>
-            <Link href="/" className={styles.primary}>
+            <Link href={homeHref} className={styles.primary}>
               <Doodle name="home" className={styles.icon} delay={0.2} />
               Back home
             </Link>

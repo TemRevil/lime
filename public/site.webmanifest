@@ -2,6 +2,8 @@
   "name": "Mohand Darwish | Software Engineer",
   "short_name": "Mohand",
   "description": "Developer portfolio of Mohand Darwish.",
+  "lang": "en",
+  "dir": "ltr",
   "start_url": "/",
   "display": "standalone",
   "theme_color": "#ebeee0",

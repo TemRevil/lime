@@ -11,12 +11,17 @@ export type DashboardProject = {
   title: string;
   category: ProjectCategory;
   description: string;
+  /** The case study's parts: the overview is `description`, the challenge is `problem`, the fix is `solution`. */
+  problem: string;
+  solution: string;
   cover_url: string | null;
   gallery: GalleryImage[];
   live_url: string | null;
   repo_url: string | null;
   download_url: string | null;
   tech: string[];
+  /** The subset of `tech` shown on the public project page; null shows the whole stack. */
+  priority_tech: string[] | null;
   published: boolean;
   contributors: Contributor[];
   views: number;

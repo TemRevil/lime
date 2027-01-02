@@ -12,7 +12,12 @@ export function SkipLink() {
   const pathname = usePathname();
   const arabic = pathname === "/ar" || pathname.startsWith("/ar/");
   return (
-    <a className="skipLink" href="#main">
+    <a
+      className="skipLink"
+      href="#main"
+      // It renders outside the Arabic route wrapper, so carry its language and direction itself.
+      {...(arabic ? { lang: "ar", dir: "rtl" } : {})}
+    >
       {(arabic ? UI.ar : UI.en).skipToContent}
     </a>
   );

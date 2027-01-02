@@ -3,6 +3,7 @@ import { AR_CONTENT } from "@/lib/i18n";
 import type { Project as ContentProject } from "@/lib/content";
 import {
   contentProjectSlug,
+  shownTech,
   staticProjectCards,
   staticProjectPage,
   toProjectPage,
@@ -106,6 +107,22 @@ describe("toProjectPage", () => {
     expect(bare.details.repoUrl).toBeNull();
     expect(bare.details.gallery).toEqual([]);
     expect(bare.details.features).toEqual([]);
+  });
+});
+
+describe("shownTech", () => {
+  it("shows the whole stack when nothing was prioritized, and none when the choice was explicitly empty", () => {
+    expect(shownTech(row)).toEqual(["Next.js", "Supabase"]);
+    expect(shownTech({ ...row, priority_tech: null })).toEqual(["Next.js", "Supabase"]);
+    expect(shownTech({ ...row, priority_tech: [] })).toEqual([]);
+  });
+
+  it("shows only the prioritized subset on the page, in stack order, while the summary keeps the whole stack", () => {
+    const prioritized = { ...row, priority_tech: ["supabase"] };
+    expect(shownTech(prioritized)).toEqual(["Supabase"]);
+    expect(toProjectPage(prioritized).tech).toEqual(["Supabase"]);
+    expect(toProjectSummary(prioritized).tech).toEqual(["Next.js", "Supabase"]);
+    expect(shownTech({ ...row, priority_tech: ["Gone"] })).toEqual([]);
   });
 });
 
